@@ -21,31 +21,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Detect app
+        id: app
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No package.json yet, so the app checks are skipped."
+          fi
+
       - uses: pnpm/action-setup@v4
+        if: steps.app.outputs.present == 'true'
 
       - uses: actions/setup-node@v4
+        if: steps.app.outputs.present == 'true'
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install
+        if: steps.app.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Lint
+        if: steps.app.outputs.present == 'true'
         run: pnpm lint
 
       - name: Typecheck
+        if: steps.app.outputs.present == 'true'
         run: pnpm typecheck
 
       - name: Unit tests
+        if: steps.app.outputs.present == 'true'
         run: pnpm test
 
       - name: Build
+        if: steps.app.outputs.present == 'true'
         run: pnpm build
         env:
           APP_ORIGIN: http://localhost:3000
 
       - name: Brand name is not hard-coded
+        if: steps.app.outputs.present == 'true'
         run: |
           set -e
           hits=$(grep -rIn --include='*.ts' --include='*.tsx' -e 'Brasspin' src \
@@ -60,6 +78,9 @@ jobs:
     name: secret-scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
