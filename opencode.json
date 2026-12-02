@@ -25,7 +25,11 @@
         { "action": "shell", "resource": "git push *", "effect": "ask" },
         { "action": "shell", "resource": "gh pr create*", "effect": "ask" },
 
-        { "action": "shell", "resource": "git push *main*", "effect": "deny" },
+        { "action": "shell", "resource": "git push * main", "effect": "deny" },
+        { "action": "shell", "resource": "git push *:main", "effect": "deny" },
+        { "action": "shell", "resource": "git push *+main", "effect": "deny" },
+        { "action": "shell", "resource": "git push * refs/heads/main", "effect": "deny" },
+        { "action": "shell", "resource": "git push *:refs/heads/main", "effect": "deny" },
         { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
         { "action": "shell", "resource": "git push * -f*", "effect": "deny" },
         { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
@@ -35,20 +39,6 @@
         { "action": "shell", "resource": "gh repo *", "effect": "deny" },
         { "action": "shell", "resource": "gh secret *", "effect": "deny" },
         { "action": "shell", "resource": "rm -rf *", "effect": "deny" }
-      ]
-    },
-    "reviewer": {
-      "description": "Read-only reviewer. Reports findings in severity order. Never edits, never approves, never merges.",
-      "mode": "subagent",
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "shell", "resource": "git diff*", "effect": "allow" },
-        { "action": "shell", "resource": "git log*", "effect": "allow" },
-        { "action": "shell", "resource": "git status*", "effect": "allow" },
-        { "action": "shell", "resource": "pnpm test*", "effect": "allow" },
-        { "action": "shell", "resource": "pnpm lint*", "effect": "allow" },
-        { "action": "shell", "resource": "pnpm typecheck*", "effect": "allow" }
       ]
     }
   }
