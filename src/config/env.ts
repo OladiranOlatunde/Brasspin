@@ -33,7 +33,7 @@ const enabledSchema = z.object({
   // Signs and encrypts Auth.js cookies and tokens.
   AUTH_SECRET: z.string().min(32),
   AUTH_RESEND_KEY: z.string().startsWith("re_"),
-  // For example: Brasspin <login@mail.example.com>
+  // A display name and address, for example: Sender Name <login@mail.example.com>
   AUTH_EMAIL_FROM: z.string().min(3).includes("@"),
   DATABASE_URL: z.url(),
   APP_ORIGIN: z.url(),
