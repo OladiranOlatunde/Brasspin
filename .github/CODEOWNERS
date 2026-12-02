@@ -1,0 +1,12 @@
+# Replace @YOUR_GITHUB_USERNAME with your GitHub handle before enabling
+# "Require review from Code Owners" in the main branch ruleset.
+
+*                         @YOUR_GITHUB_USERNAME
+/.github/                 @YOUR_GITHUB_USERNAME
+/AGENTS.md                @YOUR_GITHUB_USERNAME
+/CLAUDE.md                @YOUR_GITHUB_USERNAME
+/opencode.json            @YOUR_GITHUB_USERNAME
+/.opencode/               @YOUR_GITHUB_USERNAME
+/src/lib/settlement/      @YOUR_GITHUB_USERNAME
+/src/lib/money/           @YOUR_GITHUB_USERNAME
+/drizzle/                 @YOUR_GITHUB_USERNAME
