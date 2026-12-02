@@ -11,6 +11,11 @@ describe("buttonStyles", () => {
     expect(classes).toContain("shadow-key");
   });
 
+  it.each(variants)("%s: keeps the label type size next to its text colour", (variant) => {
+    expect(buttonStyles({ variant })).toContain("text-label");
+    expect(buttonStyles({ variant, inactive: true })).toContain("text-label");
+  });
+
   it("defaults to the primary variant", () => {
     expect(buttonStyles()).toBe(buttonStyles({ variant: "primary" }));
   });

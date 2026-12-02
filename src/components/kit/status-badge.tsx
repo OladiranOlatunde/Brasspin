@@ -1,7 +1,7 @@
 import { StatusIcon } from "@/components/status/status-icon";
 import { STATUS_TONES, type StatusTone } from "@/components/status/status-tones";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { resolveStatusLabel } from "./status-badge-logic";
 
 type StatusBadgeProps = {
