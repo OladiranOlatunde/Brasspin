@@ -20,6 +20,15 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 
+// `user` is the row the adapter read from `users`, so it carries `status` and `deletedAt`
+// for an existing account. A brand-new account has neither and may sign in.
+export function isAccountAllowedToSignIn(user: object): boolean {
+  const { status, deletedAt } = user as { status?: string | null; deletedAt?: Date | string | null };
+  if (status === "suspended") return false;
+  if (deletedAt !== null && deletedAt !== undefined) return false;
+  return true;
+}
+
 // Pure: builds the Auth.js config from validated settings and an adapter. No I/O.
 export function buildAuthConfig(env: EnabledEnv, adapter: Adapter): NextAuthConfig {
   const secure = env.appOrigin.startsWith("https://");
@@ -57,6 +66,11 @@ export function buildAuthConfig(env: EnabledEnv, adapter: Adapter): NextAuthConf
         }
       : {}),
     callbacks: {
+      // Auth.js knows nothing about users.status or users.deleted_at. Without this check a
+      // suspended or deleted account could still sign in with a fresh magic link.
+      signIn({ user }) {
+        return isAccountAllowedToSignIn(user);
+      },
       session({ session, user }) {
         session.user.id = user.id;
         return session;

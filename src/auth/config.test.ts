@@ -1,6 +1,11 @@
 import type { Adapter } from "next-auth/adapters";
 import { describe, expect, it } from "vitest";
-import { AUTH_BASE_PATH, SESSION_COOKIE_NAME_HOST, buildAuthConfig } from "@/auth/config";
+import {
+  AUTH_BASE_PATH,
+  SESSION_COOKIE_NAME_HOST,
+  buildAuthConfig,
+  isAccountAllowedToSignIn,
+} from "@/auth/config";
 import { MAGIC_LINK_TTL_MINUTES, SESSION_MAX_AGE_DAYS } from "@/config/constants";
 
 const adapter = { name: "fake-adapter" } as unknown as Adapter;
@@ -80,6 +85,17 @@ describe("buildAuthConfig", () => {
     }) => Promise<{ user: { id?: string } }> | { user: { id?: string } };
     const result = await callback({ session, user: { id: "11111111-1111-1111-1111-111111111111" } });
     expect(result.user.id).toBe("11111111-1111-1111-1111-111111111111");
+  });
+
+  it("refuses sign-in for a suspended or deleted account, and allows an active or new one", () => {
+    expect(isAccountAllowedToSignIn({ status: "active", deletedAt: null })).toBe(true);
+    expect(isAccountAllowedToSignIn({})).toBe(true);
+    expect(isAccountAllowedToSignIn({ status: "suspended", deletedAt: null })).toBe(false);
+    expect(isAccountAllowedToSignIn({ status: "active", deletedAt: new Date() })).toBe(false);
+    expect(isAccountAllowedToSignIn({ status: "suspended", deletedAt: new Date() })).toBe(false);
+    const signIn = config.callbacks?.signIn as unknown as (args: { user: object }) => boolean;
+    expect(signIn({ user: { status: "suspended" } })).toBe(false);
+    expect(signIn({ user: { status: "active", deletedAt: null } })).toBe(true);
   });
 
   it("does not add Google or any other provider (the task is the magic link only)", () => {
