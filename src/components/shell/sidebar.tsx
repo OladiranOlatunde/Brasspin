@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SHELL_COPY } from "@/components/copy/shell";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { isActivePath, NAV_ITEMS, type Role } from "./nav-config";
 import { NavIcon } from "./nav-icon";
 import { Wordmark } from "./wordmark";
