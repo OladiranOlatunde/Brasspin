@@ -1,3 +1,5 @@
+> **Note:** Protected branches and rulesets are not enforced on private repositories under GitHub Free. While this repo is private on the Free plan, the rules below are advisory only, until the repo is made public or moved to a paid plan.
+
 # Brasspin repository protection: founder checklist
 
 Only the repository owner can switch these on. An agent cannot, and its config denies `gh api` and `gh repo` so it cannot change them either.
