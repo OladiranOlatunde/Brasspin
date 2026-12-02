@@ -1,0 +1,518 @@
+# Open questions: conflicts and gaps found during the architecture baseline
+
+**Status:** Open. **No item below has been resolved.** The Principal Software Architect recorded each one and made no choice. Where `AGENTS.md` §2 says two authoritative documents that conflict must be escalated to the founder, "Decision owner" says so.
+**Scope:** every conflict or gap found between PRD v1.3 and FES-001 v1.1 (Part 1). Parts 2 and 3 record related conflicts found between those documents and the repository instructions, and gaps inside the PRD that block the data model. They are separate because they came up during the same read and would otherwise be lost.
+**Date:** 2 December 2026.
+
+How to read an entry: **Sources** gives the locations. **Finding** says what conflicts or is missing. **Impact** says what goes wrong if it is left. **Decision owner** says who must decide. **Blocks** names the first work that cannot proceed safely.
+
+Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, components and UI copy; the PRD governs behaviour, money, states, data and scope. Many findings below fall across that line, which is why they are escalated and not settled.
+
+## Index
+
+| ID | Title | Part | Blocks |
+|---|---|---|---|
+| OQ-01 | Source root: `src/` versus root-level folders | 1 | D1 scaffold |
+| OQ-02 | Layering: `lib/domain` + `lib/services` versus `server/` + `lib/` | 1 | D1 scaffold, all backend work |
+| OQ-03 | Location of the config constants file | 1 | D1 scaffold |
+| OQ-04 | Placement of `db/`, `emails/`, `tests/`, `drizzle/` and `cn()` | 1 | D1 scaffold, first migration |
+| OQ-05 | Mutation channel: REST `/api/v1` versus server actions | 1 | Every write path |
+| OQ-06 | Upload endpoint, kinds and limits | 1 | Evidence and logo upload |
+| OQ-07 | `/try/[code]` runtime, route shape and split ownership | 1 | US-07 |
+| OQ-08 | ISR caching versus private and voided receipts | 1 | `/r/[id]` |
+| OQ-09 | Route inventory differs between PRD and FES tree | 1 | Route scaffold |
+| OQ-10 | Field length and range rules differ | 1 | Offer builder, schema checks |
+| OQ-11 | Offer title and pitch: builder fields do not match the schema | 1 | Offer builder |
+| OQ-12 | Default payment timing: 7 days versus 14 days | 1 | Offer builder |
+| OQ-13 | Usage rights: FES options versus PRD JSON shape | 1 | Offer builder |
+| OQ-14 | Deliverable rows: FES fields have no column | 1 | Offer builder, deals |
+| OQ-15 | Draft persistence and concurrent edits versus NOT NULL offer columns | 1 | Offer builder |
+| OQ-16 | Platform lists differ across FES, `applications` and `social_accounts` | 1 | Onboarding, apply |
+| OQ-17 | Creator quick profile does not collect required creator columns | 1 | Creator onboarding |
+| OQ-18 | F-49 pay preference and the `creator_profiles` table | 1 | Creator onboarding |
+| OQ-19 | Product URL fetch needs an SSRF design that does not exist | 1 | Founder onboarding |
+| OQ-20 | FES money lint rule versus the settlement module | 1 | CI lint, settlement |
+| OQ-21 | Payout simulator: client import versus `POST /api/v1/simulate` | 1 | Offer builder |
+| OQ-22 | Zero-applicant extension: "no complete application" versus "0 applications" | 1 | T13 |
+| OQ-23 | Founding slots: hard-coded 30, public counter, race and constraint | 1 | Paywall, publish |
+| OQ-24 | Checkout return route, polling endpoint and "return signature" | 1 | Paywall |
+| OQ-25 | FES tooling and docs files absent from the agent docs skeleton | 1 | CI, docs |
+| OQ-26 | "Performance only" pay mode versus C-16 and the rev-share non-goal | 1 | Offer builder, `validateTerms` |
+| OQ-27 | Where ADRs and the open-questions file live | 2 | Docs |
+| OQ-28 | Status of the stack decision (D-01 versus D-32) | 2 | ADR-001 |
+| OQ-29 | Old `BD` / `bd` identifiers versus the `bp_` prefix rule | 2 | `p.js`, event API |
+| OQ-30 | Settlement and money paths in `CODEOWNERS` versus PRD | 2 | CODEOWNERS, scaffold |
+| OQ-31 | Folders with no owner, or two owners | 2 | Role boundaries |
+| OQ-32 | Role prompts require docs that do not exist | 2 | Every agent start |
+| OQ-33 | Dependency rules: "latest stable" versus pinned lockfile | 2 | D1 scaffold |
+| OQ-34 | Ingest `ref` field and link-code format | 3 | Tracking |
+| OQ-35 | PRD schema editorial defects | 3 | First migration |
+| OQ-36 | `deals.status` default versus the confirmation step | 3 | Accept flow |
+| OQ-37 | Deal and deliverable transitions and tick steps the PRD does not specify | 3 | State machines |
+| OQ-38 | Offer states: missing exits and slot reopening | 3 | State machines |
+| OQ-39 | Statement revision and supersession | 3 | US-11 |
+| OQ-40 | Money columns without CHECK constraints; currency casing | 3 | First migration |
+| OQ-41 | `integrity_flags` cannot reference `bigserial` entities | 3 | Integrity engine |
+| OQ-42 | Delete behaviour and account deletion versus retention | 3 | First migration |
+| OQ-43 | Storage the PRD needs but does not define | 3 | Backend slices |
+| OQ-44 | Status columns with values but no transitions | 3 | State machines |
+| OQ-45 | Overlapping columns on `offers` and `deals` | 3 | First migration |
+| OQ-46 | Free rebooks: `offer_id`, slots and invitation | 3 | US-14 |
+| OQ-47 | `settle_after` has two definitions | 3 | T8 |
+| OQ-48 | Auth.js adapter shape versus the PRD `users` table | 3 | Auth |
+| OQ-49 | Per-table RLS policy set is not specified | 3 | Auth, tenant isolation |
+
+---
+
+# Part 1. PRD v1.3 versus FES-001 v1.1
+
+### OQ-01. Source root: `src/` versus root-level folders
+
+- **Sources:** PRD §10.2 "Repo layout" (`/app`, `/lib/...`, `/db`, `/emails`, `/tests`, `/docs`). FES-001 §5 (`src/app`, `src/lib`, `src/server`, ...). `AGENTS.md` §3 "Layout" uses root-style paths. `AGENTS.md` §1 and §8 use `src/config/brand.ts` and `src/styles/tokens.css`.
+- **Finding:** Two roots are specified. `AGENTS.md` uses both. Another agent's uncommitted scaffold in the main checkout uses `src/` (unverified, not on `main`).
+- **Impact:** Every import alias, `tsconfig` path, Drizzle config, ESLint boundary rule, CODEOWNERS path and ownership rule depends on this.
+- **Decision owner:** Founder (two authoritative documents).
+- **Blocks:** D1 scaffold.
+
+### OQ-02. Layering: `lib/domain` + `lib/services` versus `server/` + `lib/`
+
+- **Sources:** PRD §10.1 and §10.2: `/lib/domain` (pure, no I/O) and `/lib/services` (I/O). FES-001 §5: `src/server/` ("db, actions, queries, settlement import, auth") and `src/lib/` ("pure utilities: cn, money, dates, urls, a11y, analytics"). FES ER-03 dependency direction is `app -> flows -> kit -> ui -> lib`, with no `domain` layer.
+- **Finding:** The FES tree has no home for pure domain modules (settlement, states, integrity, validation) and no `services` layer. `lib/` in the FES means UI utilities. The PRD uses `lib/` for the domain. "Settlement import" under `server/` implies settlement lives elsewhere.
+- **Impact:** Where the single settlement implementation sits, and whether the ER-03 import rule allows `kit` and `flows` to reach it (the simulator needs it, see OQ-21).
+- **Decision owner:** Founder.
+- **Blocks:** D1 scaffold; all Backend work.
+
+### OQ-03. Location of the config constants file
+
+- **Sources:** PRD §10.2, §10.3 and `AGENTS.md` §3, §4.6: `/lib/config.ts`. FES-001 §5 and ER-09: `src/config/constants.ts`. Role prompt (Architect step 2): `/lib/config.ts`.
+- **Finding:** Two names for the one file that holds every C-xx constant. FES also adds `config/feature-flags.ts` (see OQ-43).
+- **Impact:** Duplicate constant files would let two values drift.
+- **Decision owner:** Founder.
+- **Blocks:** D1 scaffold.
+
+### OQ-04. Placement of `db/`, `emails/`, `tests/`, `drizzle/` and `cn()`
+
+- **Sources:** PRD §10.2: `/db/schema.ts`, `/db/migrations`, `/emails`, `/tests/{unit,property,integration,e2e}`. FES-001 §5: none of these; `e2e/` at the repository root and `server/` for `db`. `.github/CODEOWNERS`: `/drizzle/`. FES §4.1 names `src/lib/cn.ts`; the shadcn default is `lib/utils.ts` (seen in the unverified scaffold).
+- **Finding:** Migrations are at `/db/migrations` (PRD) and `/drizzle/` (CODEOWNERS). Email templates have no FES home (`content/emails.ts` holds copy only). Test locations differ.
+- **Impact:** The first migration and the CODEOWNERS review gate must point to the same folder, or founder review of migrations is silently skipped.
+- **Decision owner:** Founder.
+- **Blocks:** D1 scaffold; first migration.
+
+### OQ-05. Mutation channel: REST `/api/v1` versus server actions
+
+- **Sources:** PRD §10.6: every mutation is a REST endpoint under `/api/v1`, with `Idempotency-Key` (24 h replay), a same-origin check plus the Auth.js CSRF token, and error codes. FES ER-14 and §10.1: mutations are server actions validated by the same Zod schema, returning `Result<T>`. FES ER-07: every `flows/*` module exposes a server action. `AGENTS.md` §12 lists budgets for both "API p95" and "server actions p95". Role prompts: Backend owns `/app/api/*`; Frontend does not change APIs.
+- **Finding:** The documents do not say whether server actions are the browser-facing mutation path with REST kept only for webhooks, cron and ingest, or whether both exist. PRD idempotency, CSRF, `409 state_conflict` with `details.allowed`, and cursor pagination are defined only for REST.
+- **Impact:** Where `can()` is called, where idempotency keys are enforced, what E2E and authorization tests target, and which role owns each write path.
+- **Decision owner:** Founder.
+- **Blocks:** Every write path.
+
+### OQ-06. Upload endpoint, kinds and limits
+
+- **Sources:** PRD §10.6.2 `POST /deliverables/{id}/evidence/presign`; C-19 (5 files, 5 MB, png/jpeg/webp, EXIF stripped); `evidence_uploads` (deliverable-scoped, `bytes <= 5242880`). FES-001 §10.4: `POST /api/upload/sign {kind,size,mime}` with kinds `logo`, `avatar`, `evidence`, `payment-proof`; PDF allowed for payment proof; client accepts 10 MB raw; evidence at most 1.5 MB; product images and avatars.
+- **Finding:** Different endpoint shape. FES has four upload kinds. The PRD schema has storage for one (`evidence_uploads`) plus `startups.logo_key`. There is no column or table for avatar, product image or payment proof. PDF is outside the C-19 type list. The PRD has no payment-proof feature: `mark-paid` takes method, reference and amount only.
+- **Impact:** Possible new tables, columns and a changed upload policy. `AGENTS.md` §19 forbids inventing tables.
+- **Decision owner:** Founder.
+- **Blocks:** Evidence upload; logo upload.
+
+### OQ-07. `/try/[code]` runtime, route shape and split ownership
+
+- **Sources:** FES-001 §5 and §5.2.1: edge runtime, own layout, under 15 KB JS. PRD §10.1: "Next.js app (App Router, Node runtime)"; §10.8.1: DB lookup, `after()` to insert the click, `302` in direct mode. Role prompts: Backend owns the redirect and telemetry; Frontend owns the page UI. FES §13.3: service worker uses `NetworkOnly` for `/try/*`.
+- **Finding:** (a) Runtime conflict. DB access and `after()` behaviour from the edge with the chosen Postgres driver are unspecified. (b) One URL serves both the wrapper page and the direct redirect (`link_mode`, per offer and per deal). A route handler and a page cannot share a segment, and the document set does not say how this is structured. (c) One folder with two owners.
+- **Impact:** The p95 ≤ 150 ms redirect budget and the "never blocked by logging" rule depend on this.
+- **Decision owner:** Founder (runtime); Architect and Backend (structure, after the runtime is decided).
+- **Blocks:** US-07.
+
+### OQ-08. ISR caching versus private and voided receipts
+
+- **Sources:** FES-001 §5.2.1: `/offers/[slug]`, `/c/[handle]`, `/s/[slug]`, `/r/[id]` are ISR with tag revalidation. PRD US-12 and `receipts`: a receipt is private until the creator publishes (`is_public`), `show_spend` and `allow_search_engines` toggle independently, and a voided receipt shows "withdrawn". PRD §10.10: private receipts are readable only by the two parties.
+- **Finding:** A cached, shared render cannot also serve a private receipt to its two parties only. How private, public, spend-hidden and voided states combine with ISR is not specified. The same question applies to paused or closed offers on `/offers/[slug]`.
+- **Impact:** Risk of leaking private deal data or amounts through a shared cache (`AGENTS.md` §6, privacy).
+- **Decision owner:** Founder; QA/Security must review the answer.
+- **Blocks:** `/r/[id]`.
+
+### OQ-09. Route inventory differs between PRD and the FES tree
+
+- **Sources:** PRD §10.6.2, §10.10, §9.4 (S-33 `/tools/creator-roi-calculator`), §10.8.2 (`p.js`). FES-001 §5, §16.5.
+- **Finding:** Routes named by one document and absent from the other, or named differently:
+
+  | Route | Named by | Missing from |
+  |---|---|---|
+  | `/ops` operator console (separate credential, IP allowlist) | PRD §10.10 | FES tree |
+  | Sign-in screen S-02 | FES §14.3 | PRD route list; FES tree |
+  | `/checkout/return?session=...` | FES §16.5 | PRD; FES tree |
+  | `/roi` | FES tree | PRD uses `/tools/creator-roi-calculator` (S-33) |
+  | `/p.js`, `/api/track/event`, `/api/health`, `/api/webhooks/polar`, `/api/cron/tick` | PRD | FES `api/` lists only "cron tick, webhooks, upload sign" |
+  | `/api/upload/sign` | FES | PRD |
+  | `/api/v1/*` | PRD §10.6.1 | FES tree |
+
+  The PRD itself mixes `/api/v1/...` with unversioned `/api/track/event`, `/api/cron/tick`, `/api/webhooks/polar`, `/api/health`.
+- **Impact:** Route scaffolding, CSP and rate-limit rules, CODEOWNERS and tests.
+- **Decision owner:** Founder.
+- **Blocks:** Route scaffold.
+
+### OQ-10. Field length and range rules differ
+
+- **Sources:** PRD §10.4.2 versus FES-001 §10.1, §14.4 F-2, §15.3.
+- **Finding:**
+
+  | Field | PRD | FES |
+  |---|---|---|
+  | `startups.name` | 2 to 80 | 2 to 60 |
+  | `startups.pitch` | at most 120 | "10 to 140 characters" (builder "Pitch") |
+  | `offers.title` | 5 to 100 | 8 to 80 (example schema in §10.1) |
+  | `offers.audience_problem` | at most 600 | 20 to 400 |
+
+  `AGENTS.md` §8 says one Zod schema per form is shared with the server action (FES §4.2), and the database also enforces CHECKs. A value valid in one layer is rejected in the other.
+- **Impact:** Users can enter data the database rejects, or the stricter FES range is used and the database range is never exercised.
+- **Decision owner:** Founder (a value change touches the data model: PRD §1.5).
+- **Blocks:** Offer builder; first migration.
+
+### OQ-11. Offer title and pitch: builder fields do not match the schema
+
+- **Sources:** PRD `offers.title` NOT NULL; `startups.pitch` nullable (on the startup, not the offer); PRD §10.6.3 sample body has `title`. FES-001 §15.3 Section 1 collects "Product URL" and "Pitch" (required) and has no title field. FES §14.4 F-2 collects product URL and startup name.
+- **Finding:** The builder never asks for an offer title, which the schema requires. The builder's "Pitch" is required, but the PRD stores it on `startups` as optional and has no `offers.pitch`. The FES says the `OfferPage` shows the title (offer-drop card uses "offer title"). Whether the title is generated, asked elsewhere or derived is not stated.
+- **Impact:** Offer cannot be created from the builder as specified, or a new field is needed.
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder.
+
+### OQ-12. Default payment timing: 7 days versus 14 days
+
+- **Sources:** PRD `offers.payment_due_days` default 14, allowed 7, 14, 30 (v1.2); C-12 and C-13 (reminder at 7 days, overdue at 14). FES-001 §15.3 Section 4: "Paid within 7 days of the statement." shown as the PRD default.
+- **Finding:** FES describes 7 days as the PRD default. The PRD default is 14.
+- **Impact:** Creators are told a different due date from the one stored.
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder; statement copy.
+
+### OQ-13. Usage rights: FES options versus PRD JSON shape
+
+- **Sources:** PRD `offers.usage_rights` `{organic_repost, paid_ads_days, spark_code, cross_post, collab_post}` and `rights_detail`. FES-001 §15.3 Section 5: radio `none` / `repost` / `ads`, with detail in Advanced.
+- **Finding:** No mapping is given between the three FES values and the five PRD keys. `cross_post` and `collab_post` have no FES control. `ads` implies `paid_ads_days` and `spark_code` values the FES does not collect.
+- **Impact:** Terms frozen at acceptance (`terms_snapshot`) must be unambiguous.
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder; terms.
+
+### OQ-14. Deliverable rows: FES fields have no column
+
+- **Sources:** FES-001 §15.3 Section 3: each row has "format (from `/formats`), quantity, due date"; soft cap 5 in the UI, hard cap C-18 (30). PRD `deliverables` has `seq`, `title`, `due_at`; §10.6.3 `deliverable_schedule: [{ seq, due_at }]`; `terms.deliverablesTotal`.
+- **Finding:** Per-row format and quantity are not stored. A row with quantity above 1 has no defined expansion into `deliverables` rows. `deliverables.title` has no source in the builder.
+- **Impact:** Deal creation, per-deliverable settlement and tracking-link creation (one per deliverable).
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder; accept flow.
+
+### OQ-15. Draft persistence and concurrent edits versus NOT NULL offer columns
+
+- **Sources:** FES-001 §10.3, §15.6, §16.6: server draft saved on every section completion; stale-device banner on concurrent edit; checkout "bound to the draft revision". PRD `offers`: `title`, `product_url`, `objective`, `deliverable_type`, `audience_problem`, `must_show`, `no_go`, `platforms`, `usage_rights`, `terms`, `slots_total` are NOT NULL without defaults; no `updated_at`, no revision or version column; `POST /offers` creates a draft with a full body.
+- **Finding:** A half-complete builder cannot be stored as an `offers` row. Concurrent-edit detection and draft-revision binding need a column the PRD lacks. Where a partial draft lives is not specified.
+- **Impact:** Drafts are lost, or the schema changes. `AGENTS.md` §19 forbids inventing columns.
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder; paywall.
+
+### OQ-16. Platform lists differ across FES, `applications` and `social_accounts`
+
+- **Sources:** FES-001 §14.5 C-2: YouTube, TikTok, Instagram, X, LinkedIn, Newsletter, Other. PRD `social_accounts.platform` CHECK: youtube, tiktok, instagram, x. `deliverable_posts.platform` CHECK: youtube, tiktok, instagram, x, other. `applications.platform`: unconstrained text. `offers.platforms`: unconstrained text array. PRD F-41: newsletter is a channel.
+- **Finding:** LinkedIn and Newsletter cannot be stored in `social_accounts`. Three platform vocabularies exist.
+- **Impact:** Creator profile save fails for two of seven options.
+- **Decision owner:** Founder.
+- **Blocks:** Creator onboarding; apply.
+
+### OQ-17. Creator quick profile does not collect required creator columns
+
+- **Sources:** FES-001 §14.5 C-2: main platform and handle, content formats (maximum 3); optional pay preference. PRD `creators`: `handle` (slug, 3 to 30 characters, NOT NULL, UNIQUE), `display_name` NOT NULL; `users.adult_attested_at`; `creators.formats` (no limit).
+- **Finding:** The quick profile asks for a social handle but not the Brasspin `creators.handle` slug or `display_name`. No FES screen collects `adult_attested_at`. The FES limit of 3 formats is not in the schema.
+- **Impact:** A creator row cannot be created from the specified flow.
+- **Decision owner:** Founder.
+- **Blocks:** Creator onboarding.
+
+### OQ-18. F-49 pay preference and the `creator_profiles` table
+
+- **Sources:** PRD §10.4.6: if F-49 is approved, `alter table creator_profiles add column pay_preference ...`. No table named `creator_profiles` exists; the table is `creators`. PRD §7.3.1, Appendix J row 7: F-49 is not approved. FES-001 §14.5 C-2: "hide this field until approved".
+- **Finding:** The conditional migration names a non-existent table. The FES field is gated on an approval not yet given.
+- **Impact:** Low now. The migration would fail if copied as written.
+- **Decision owner:** Founder (approval of F-49).
+- **Blocks:** Nothing until F-49 is approved.
+
+### OQ-19. Product URL fetch needs an SSRF design that does not exist
+
+- **Sources:** FES-001 §14.4 F-2 and §15.5: the server fetches the product URL's title, favicon and OG image, checks it "responds", and the publish check "Product reachable" blocks publish. `AGENTS.md` §6: no server-side fetch of a user-supplied URL without a documented SSRF design (allowlist, timeout, no private ranges, no redirects to private ranges). PRD §10.8: no such design. PRD §10.11 T19 checks destination reachability ("warn only").
+- **Finding:** A required FES behaviour is forbidden by the repository rules until a design exists. FES mentions "SSRF protection" without defining it. The FES reachability check blocks publish; PRD T19 only warns.
+- **Impact:** Security. This is the one user-URL fetch path in the product.
+- **Decision owner:** Founder; QA/Security reviews the design.
+- **Blocks:** Founder onboarding; publish gate.
+
+### OQ-20. FES money lint rule versus the settlement module
+
+- **Sources:** FES-001 §9.5 "Float money": ESLint forbids `parseFloat`, `toFixed` and **arithmetic on identifiers matching `/(cents|amount|price|pay)/i` outside `lib/money.ts`**. `AGENTS.md` §17: CI checks "float money outside `lib/money.ts`". PRD Appendix E settlement reference code does integer arithmetic on `baseCents` and similar identifiers (`Math.floor((terms.baseCents * k) / terms.deliverablesTotal)`) in `/lib/domain/settlement`.
+- **Finding:** The FES rule as written would flag the settlement engine. The AGENTS wording targets floats only.
+- **Impact:** CI fails on correct code, or the rule is loosened without review. `AGENTS.md` §11 forbids loosening a check to get green.
+- **Decision owner:** Founder.
+- **Blocks:** CI lint config; settlement port.
+
+### OQ-21. Payout simulator: client import versus `POST /api/v1/simulate`
+
+- **Sources:** FES-001 §15.3: the founder-side `PayoutSimulator` "calls the same pure settlement function as the backend". PRD §10.6.5: `POST /api/v1/simulate` (no auth, pure, no storage, rate-limited). `AGENTS.md` §4.3: one implementation, used by the simulator, the statement and the backend. FES ER-03: `kit` may not import `server`. FES §20.1 JS budgets.
+- **Finding:** Two mechanisms are possible: bundling the pure engine into the client, or calling a server endpoint. The documents name both. The first affects bundle size and the layering rule; the second adds latency to a slider.
+- **Impact:** Bundle budget, layering, and a public unauthenticated endpoint that needs rate limiting.
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder (Pay card).
+
+### OQ-22. Zero-applicant extension: "no complete application" versus "0 applications"
+
+- **Sources:** PRD §10.5.1: extend when `listing_ends_at <= now`, **0 applications**, `extension_used = false`. FES-001 §16.6: "Day 30, **no complete application**: automatic extension".
+- **Finding:** "Complete application" implies a draft or partial application state that `applications` does not have (its states start at `submitted`). Withdrawn, declined and auto-closed applications are also not addressed by either text.
+- **Impact:** A founder with only withdrawn or declined applications is treated inconsistently.
+- **Decision owner:** Founder.
+- **Blocks:** Tick T13.
+
+### OQ-23. Founding slots: hard-coded 30, public counter, race and constraint
+
+- **Sources:** PRD C-01 `FOUNDING_COHORT_SIZE = 30`; `startups.founding_partner_number int unique` (comment "1..30", no CHECK). FES-001 §14.2 `land.founding` and §16.4 `pw.founding.counter`: "{n} of 30"; §16.6 and §23: `founding_slot_lost_race`. `AGENTS.md` §4.6: no literals where a C-xx exists.
+- **Finding:** (a) The FES copy has "30" written in the string, not injected from C-01. (b) No endpoint or contract returns the remaining founding count to the public landing page and the paywall. (c) How the claim is made atomic, and what enforces the 1..30 range, is not specified. (d) PRD says the first listing is free for the first 30 founders; which table records a founder having used their free listing (`is_founding_listing` on `offers` versus `founding_partner_number` on `startups`) is not stated.
+- **Impact:** Two founders can take the last slot; the counter can lie; copy can drift from config.
+- **Decision owner:** Founder; Backend designs the mechanism.
+- **Blocks:** Paywall; publish.
+
+### OQ-24. Checkout return route, polling endpoint and "return signature"
+
+- **Sources:** FES-001 §16.5: return to `/checkout/return?session=...`; TanStack Query polls until the webhook marks the listing paid (90 s timeout); copy depends on "the return signature prove[s] payment"; "second click reopens the same session"; checkout "bound to the draft revision". PRD §10.6: only `POST /offers/{id}/publish` (returns `checkout_url`) and the Polar webhook.
+- **Finding:** No route, status endpoint or return-signature mechanism is defined in the PRD. Idempotent checkout reuse is described in the FES; the PRD only has unique `polar_checkout_id`. Draft revision is not stored (OQ-15).
+- **Impact:** The paywall cannot be built to the FES without new API surface.
+- **Decision owner:** Founder.
+- **Blocks:** Paywall.
+
+### OQ-25. FES tooling and docs files absent from the agent docs skeleton
+
+- **Sources:** FES-001 §4.3, §9.4, §9.5: `docs/approved-deps.json` (read by the dependency allowlist script), `docs/exceptions.md` (expiring exceptions, expired ones fail CI), Storybook "or Ladle", Stylelint on `tokens.css`, `depcheck`, `size-limit`, Renovate or Dependabot weekly, a generated component registry. Role prompts (Architect step 3): docs skeleton lists `STATUS.md`, `OPEN_QUESTIONS.md`, `HANDOVER.md`, `adr/`, `components.md`, `runbooks/`. `AGENTS.md` §3 allowlist.
+- **Finding:** The Architect owns the package allowlist, but the files FES CI scripts read are not in the skeleton and no owner is named. "Storybook (or Ladle)" is an unmade choice. The FES allowlist (clsx, tailwind-merge, class-variance-authority, `date-fns-tz`, Recharts via shadcn Chart, `web-vitals`, `@tanstack/react-virtual` if added under §9.4 first) is broader than the PRD §10.2 table, which points to FES §4 for some of them.
+- **Impact:** CI gates cannot be wired until the files exist and have owners.
+- **Decision owner:** Founder (allowlist); Architect (CI wiring).
+- **Blocks:** CI pipeline.
+
+### OQ-26. "Performance only" pay mode versus C-16 and the rev-share non-goal
+
+- **Sources:** FES-001 §15.3 Section 4: three modes, including **Performance only** (ladder editor only, no base). PRD C-16: `MIN_BASE_CENTS` 2500 "unless rev-share-only". `AGENTS.md` §5 lists "rev-share-only defaults" as a V1 non-goal; PRD Appendix F and `AGENTS.md` §19 prohibit "removing base protection". PRD §10.7 rule 2: base from `baseCents`.
+- **Finding:** The FES offers a mode with no base. The PRD allows a base below C-16 "unless rev-share-only" but does not define a rev-share-only offer, and the settlement rules assume a base. The agent rules prohibit removing base protection.
+- **Impact:** `validateTerms` cannot be written without knowing whether `baseCents = 0` is valid. Money logic is locked (`AGENTS.md` §18).
+- **Decision owner:** Founder.
+- **Blocks:** Offer builder; `validateTerms`; settlement tests.
+
+---
+
+# Part 2. Documents and instructions in the repository
+
+### OQ-27. Where ADRs and the open-questions file live
+
+- **Sources:** Task brief: `docs/architecture/ADR-001-stack.md` and `docs/architecture/open-questions.md`. `AGENTS.md` §2 and §13: ADRs in `docs/adr/`; open questions in `docs/OPEN_QUESTIONS.md`. PRD §1.5: `/docs/adr/`; §1.4: `OPEN_QUESTIONS.md`. Role prompts: Technical Documentation owns `docs/adr/` formatting and `docs/OPEN_QUESTIONS.md` triage.
+- **Finding:** This PR follows the task brief. The repository rules name different paths. Neither `docs/adr/` nor `docs/OPEN_QUESTIONS.md` exists yet.
+- **Impact:** Two homes for ADRs and open items. Agents that read `docs/OPEN_QUESTIONS.md` first (role prompt preamble) will not see this file.
+- **Decision owner:** Founder; Technical Documentation implements.
+- **Blocks:** Docs.
+
+### OQ-28. Status of the stack decision (D-01 versus D-32)
+
+- **Sources:** Task brief calls it "PRD D-01". PRD Appendix B: D-01 "Default; founder may override"; D-32 "Default; founder confirms (O-1)". PRD Appendix C: O-1 "Confirm the stack, before D1", default Next.js + TS + Postgres. `AGENTS.md` §3: "option A, decision D-32", Option B "not active unless the founder confirms it (open item O-1)".
+- **Finding:** The founder has not confirmed. Both IDs are a default. `AGENTS.md` treats A as the working stack. ADR-001 is therefore **Proposed**, not Approved.
+- **Impact:** Anything that describes the stack as approved overstates the record.
+- **Decision owner:** Founder.
+- **Blocks:** ADR-001 approval.
+
+### OQ-29. Old `BD` / `bd` identifiers versus the `bp_` prefix rule
+
+- **Sources:** `AGENTS.md` header: wire identifiers use `bp_` (`bp_ref`, `bp_verify`, `bp_site_`). PRD §10.6.3: header `X-BD-Signature`. PRD §10.8.2: `window.bd`, `bd.track`, `bd.consent`; install snippet. PRD D-14 records that Brasspin replaced the working name BountyDash.
+- **Finding:** Residue of the old name remains in the public script API and a request header, while the same sections use `bp_ref` and `bp_site_`. The brand name is itself pending clearance (D-14, O-4, O-22), which is why wire names were meant to be stable.
+- **Impact:** A public, hard-to-change contract (`p.js` global and signing header) is being fixed with the old prefix.
+- **Decision owner:** Founder (PRD change control).
+- **Blocks:** `p.js`; server-event signing.
+
+### OQ-30. Settlement and money paths in `CODEOWNERS` versus PRD
+
+- **Sources:** `.github/CODEOWNERS`: `/src/lib/settlement/`, `/src/lib/money/`, `/drizzle/`. PRD §1.4 item 2: `/lib/settlement`. PRD §10.7 and §10.2: `/lib/domain/settlement`. PRD and FES: `lib/money.ts` (a file, not a directory). PRD §10.4.4: migrations in `/db/migrations`.
+- **Finding:** Three different settlement paths (`/lib/settlement`, `/lib/domain/settlement`, `/src/lib/settlement/`). `lib/money.ts` is a file in the PRD and FES; CODEOWNERS covers a `money/` directory. The migrations path differs (OQ-04).
+- **Impact:** If code lands at a path CODEOWNERS does not match, founder review is silently not required for money code.
+- **Decision owner:** Founder.
+- **Blocks:** CODEOWNERS; scaffold.
+
+### OQ-31. Folders with no owner, or two owners
+
+- **Sources:** `docs/agents/ROLE_PROMPTS.md` ownership table and role prompts; FES-001 §5, ER-07; `folder-structure.md` §3.
+- **Finding:**
+  - `src/app/try/[code]/` is owned by Backend (redirect, telemetry) and Frontend (page UI).
+  - Each `flows/*` module contains a server action (ER-07). Frontend "does not change schema or APIs"; Backend owns APIs and `/lib/services`.
+  - `src/schemas/` (shared Zod): no owner.
+  - `src/lib/money.ts`, `result.ts`, `env.ts`: no owner.
+  - `/emails` template code: no owner (Growth owns copy).
+  - `/ops` operator console: no owner.
+  - `config/feature-flags.ts`: no owner for flag values.
+  - `claim/[token]` and the claim API: not named.
+- **Impact:** Builders either stop (role prompts say stay in ownership and file a handoff) or edit across boundaries.
+- **Decision owner:** Architect proposes; Founder approves.
+- **Blocks:** Parallel Backend and Frontend work.
+
+### OQ-32. Role prompts require docs that do not exist
+
+- **Sources:** Role prompts preamble and `CLAUDE.md`: read `docs/STATUS.md`, `docs/OPEN_QUESTIONS.md` and the latest `docs/HANDOVER.md` before work. `AGENTS.md` §2: "if a document is missing, stop and report".
+- **Finding:** On `main`, `docs/` contains only `Brasspin_PRD.md`, `FES-001.md` and `agents/ROLE_PROMPTS.md`. `STATUS.md`, `OPEN_QUESTIONS.md`, `HANDOVER.md`, `adr/`, `components.md` and `runbooks/` do not exist. They are Architect step 3 and Technical Documentation step 1.
+- **Impact:** Every agent that follows the preamble literally will stop.
+- **Decision owner:** Architect and Technical Documentation (already in their start lists).
+- **Blocks:** Agent start-up.
+
+### OQ-33. Dependency rules: "latest stable" versus pinned lockfile
+
+- **Sources:** FES-001 ER-01: versions are "latest stable at install time". PRD §10 intro: "Package names and versions must be verified against the registry on Day 1 before install". `AGENTS.md` §3: pin from the lockfile; do not upgrade majors without recording compatibility. FES §4.1: "Next.js 15+". PRD §10.2: "Next.js 15".
+- **Finding:** "15+" and "latest stable" allow Next.js 16 or a Tailwind or Zod major the PRD stack table does not name; AGENTS asks for pinned versions. The Day-1 verification has not been done (this PR installs nothing).
+- **Impact:** Major-version drift in the first install.
+- **Decision owner:** Architect (verification); Founder if a major differs from the PRD.
+- **Blocks:** D1 scaffold.
+
+---
+
+# Part 3. Gaps and defects inside the PRD that block the data model
+
+These are not PRD-versus-FES conflicts. They were found while building `data-model.md`.
+
+### OQ-34. Ingest `ref` field and link-code format
+
+- **Sources:** PRD §10.6.3 ingest example: `"ref": "7K3M9QXA"`, and accept example tracking URL `/try/7K3M9QXA` (8-character Crockford code). PRD §10.8.1 and v1.2 (§10.4.5, D-30): per-click opaque `click_token` is passed as `bp_ref`; link codes are readable slugs such as `alex-supademo`.
+- **Finding:** The examples still show the base-schema code in a field that v1.2 redefines as a per-click token. Whether `ref` in the event body is the link code or the click token is ambiguous in the examples. `conversion_events` resolves `link_id` from `click_token` and applies IR-03 when the token is missing or unknown.
+- **Impact:** The public ingest contract.
+- **Decision owner:** Founder (PRD change control).
+- **Blocks:** Tracking ingest.
+
+### OQ-35. PRD schema editorial defects
+
+- **Sources:** PRD §10.4.2, §10.4.4, §10.4.6, §10.11.
+- **Finding:**
+  - The v1.1 delta `alter table creators ... add column languages` repeats a column already in the base `creators` table. The migration would fail.
+  - Two sections are numbered 10.4.4 (Migrations and v1.1 schema additions).
+  - T16 runs "INV-01..12" but INV-13 also exists (INV-13 is checked at statement issue, so this may be intended).
+  - `offer_payments.currency` default is `'USD'`; `purchases.currency` CHECK is `'usd'` (see OQ-40).
+- **Impact:** First migration cannot be generated verbatim from the PRD.
+- **Decision owner:** Founder (PRD change control).
+- **Blocks:** First migration.
+
+### OQ-36. `deals.status` default versus the confirmation step
+
+- **Sources:** PRD §10.4.2 `deals.status default 'active'`. v1.2 delta (§10.4.5) replaces the CHECK but not the default. PRD §10.5.3: an accepted application becomes `awaiting_confirmation`.
+- **Finding:** The column default contradicts the accept transition. A deal created without an explicit status would skip creator confirmation (D-31).
+- **Impact:** Money-adjacent: work could start on unconfirmed terms.
+- **Decision owner:** Founder.
+- **Blocks:** Accept flow.
+
+### OQ-37. Deal and deliverable transitions and tick steps the PRD does not specify
+
+- **Sources:** PRD §10.5.3, §10.5.4, §10.11, C-23, C-53, C-55, C-56, F-45, §10.5.4 "founder-caused delay" rule.
+- **Finding:**
+  - **No tick step** is listed for: `awaiting_confirmation` to `expired_unconfirmed` after 72 h (C-53); auto-grant of an extension after 48 h (C-55); founder reminders at day 3 and day 6 (C-56); the 48 h draft reminder (C-23); the founder-caused delay extension of due dates. T1 only auto-closes applications.
+  - `invited` has an accept endpoint and a `decline-invite` endpoint, but there is no state for a declined or expired invite.
+  - `disputed` has no exit. `completed_unacknowledged` has no stated path to `completed` if the creator later acknowledges.
+  - `awaiting_confirmation` has no cancel path (cancel is drawn from `active` only).
+  - `measuring` to `lapsed` when no deliverable is approved appears in the §10.7.2 decision tree, and `active` to `lapsed` appears in §10.5.3; these overlap.
+  - The deliverable diagram shows no transition to `cancelled`, though the status exists.
+- **Impact:** Stuck states, and INV-05 (no deal past its deadline by more than 1 hour) cannot be satisfied for the missing timers.
+- **Decision owner:** Founder (state machines are locked by `AGENTS.md` §18).
+- **Blocks:** State machine implementation.
+
+### OQ-38. Offer states: missing exits and slot reopening
+
+- **Sources:** PRD §10.5.1; §10.5.3 (`expired_unconfirmed`: "slot reopens"; `lapsed`: slot reopen); INV-01.
+- **Finding:** `filled` has no exit back to `live` when a slot reopens. `expired` and `closed` are not stated as terminal. The effect of `closed`, `expired` or `paused` on `submitted` applications is not stated. A refund pauses the offer (live to paused); the exit from that pause is the same `resume` as other pauses.
+- **Impact:** `slots_filled` and the offer state can disagree (INV-01).
+- **Decision owner:** Founder.
+- **Blocks:** State machine implementation.
+
+### OQ-39. Statement revision and supersession
+
+- **Sources:** PRD US-11 edge case, §10.5.5, `settlements` (`version`, `revision_reason`, `unique (deal_id, version)`), `receipts.settlement_id`.
+- **Finding:** v2 "supersedes" v1, but `settlements` is append-only and has no `superseded_at` or `is_current` column. It is not stated: which deal state applies while v2 awaits acknowledgement; whether a prior `founder_marked_paid` carries over; what happens to a receipt that points to v1 (receipts are unique per deal); whether revision is allowed after `paid_marked`, `completed` or `disputed`.
+- **Impact:** Ledger integrity and the receipt hash.
+- **Decision owner:** Founder.
+- **Blocks:** US-11.
+
+### OQ-40. Money columns without CHECK constraints; currency casing
+
+- **Sources:** PRD §10.4.2 and §10.4.4. `AGENTS.md` §7: explicit check constraints.
+- **Finding:** Of ten money columns, only `purchases.amount_cents` and `refunded_cents` have a non-negative CHECK. `offer_payments.amount_cents`, `conversion_events.value_cents`, `settlements.*_cents`, `payment_confirmations.amount_cents` and `bonus_unlocks.amount_cents` have none. There is no table CHECK that `total_cents = base_cents + bonus_cents` or `total_cents <= cap` (the latter lives in `terms_snapshot`; INV-02 and INV-03 are nightly checks). `integer` is 32-bit, so values above about 21 million dollars overflow; C-17 caps a deal at $10,000. `offer_payments.currency` is `'USD'` and `purchases.currency` is `'usd'`.
+- **Impact:** Negative or inconsistent money values can be stored if only application code guards them.
+- **Decision owner:** Founder (data model change); Backend implements.
+- **Blocks:** First migration.
+
+### OQ-41. `integrity_flags` cannot reference `bigserial` entities
+
+- **Sources:** PRD `integrity_flags.entity_id uuid not null`; `click_events.id`, `conversion_events.id`, `reliability_events.id`, `audit_log.id` are `bigserial`. PRD §10.1: "integrity_flags attach to any entity". IR-02, IR-04, IR-10 and IR-20 act on clicks and conversions. `reports.entity_id` is also `uuid`. `reliability_events.subject_id` has no FK.
+- **Finding:** Flags and reports cannot point at click or conversion rows by key.
+- **Impact:** Integrity rules IR-02 and similar cannot record which event they flagged.
+- **Decision owner:** Founder.
+- **Blocks:** Integrity engine.
+
+### OQ-42. Delete behaviour and account deletion versus retention
+
+- **Sources:** `AGENTS.md` §7: explicit delete behaviour. PRD §10.4.2: no `ON DELETE` clause on any FK; `users.deleted_at`. §10.4.3: records kept "until account deletion + 24 months", ledger rows 7 years. §10.4.2 footer: no update or delete on trust tables.
+- **Finding:** No FK states delete behaviour. Account deletion is not specified as soft delete, hard delete or anonymisation, and the append-only grants prevent deleting rows that point at the user.
+- **Impact:** Privacy and legal obligations (O-8, counsel review).
+- **Decision owner:** Founder with counsel.
+- **Blocks:** First migration.
+
+### OQ-43. Storage the PRD needs but does not define
+
+- **Sources:** PRD §10.6.1, §10.8.1, §10.8.4, §10.11 T2, §10.6.5; `AGENTS.md` §6 and §7; FES ER-10.
+- **Finding:** Behaviour with no table or column:
+  - `Idempotency-Key` store (replays for 24 h).
+  - Rate-limit counters (auth, applications, uploads, tracking; 120 per minute per site) and a store for them, since no cache or Redis is on the allowlist.
+  - The daily IP salt ("rotates every 24 hours and is not stored with the hash").
+  - Pixel key rotation: the old key keeps working 24 h, but `pixel_sites` has one `secret_enc`; keys are scoped to an environment (`production` or `test`) and `pixel_sites` has no environment column.
+  - `PATCH /deliverables/{id}/winner`: no `winner` column on `deliverables`.
+  - T2 "not reminded": no reminder flag on `deliverables`.
+  - Feature flags (`featured_boost`, platform adapters, Stripe, equity label): no flag storage or evaluation described; FES uses `config/feature-flags.ts`.
+  - Operator identity and credential (`/ops`, "separate credential, IP allowlist").
+  - A report's resolution (`reports` has only an `open` default).
+  - Level and Proof Record derivations (C-49): presumably computed, not stored. Not stated.
+- **Impact:** Each is either a new table or column (forbidden to invent, `AGENTS.md` §19), or the behaviour is dropped.
+- **Decision owner:** Founder.
+- **Blocks:** Backend slices touching tracking, API idempotency, ops.
+
+### OQ-44. Status columns with values but no transitions
+
+- **Sources:** PRD §10.4.2 and §10.4.4. See `data-model.md` §6 for the full list.
+- **Finding:** `users.status`, `social_accounts.verification`, `offer_payments.status`, `notifications_outbox.status`, `integrity_flags.status`, `reports.status` (also lacks a CHECK), `stripe_connections.status`, `purchases.status`, `bonus_unlocks.state` and `deadline_extensions.status` have allowed values and, in places, tick behaviour, but no transition table. `AGENTS.md` §4.5 requires named transition functions with an `audit_log` row for state changes. `bonus_unlocks.ladder` has no value for the per-conversion ladder named in D-16.
+- **Impact:** Backend cannot write guarded transition functions without inventing guards.
+- **Decision owner:** Founder.
+- **Blocks:** State machine implementation.
+
+### OQ-45. Overlapping columns on `offers` and `deals`
+
+- **Sources:** PRD `offers.link_mode` and `deals.link_mode`; `offers.coupon_code`, `offers.coupon_text`, `offers.uses_promo_codes` and `deals.promo_code`; `offers.measurement_days` and `deals.measurement_days`.
+- **Finding:** The relationship is not stated: which overrides which, and when `deals.link_mode` is copied from the offer. `coupon_code` (base) and `coupon_text` (v1.1) both exist.
+- **Impact:** Two sources of truth for the same business fact.
+- **Decision owner:** Founder.
+- **Blocks:** First migration; accept flow.
+
+### OQ-46. Free rebooks: `offer_id`, slots and invitation
+
+- **Sources:** PRD `deals.offer_id NOT NULL`; `application_id` null for free rebooks; `rebooked_from_deal_id`; INV-01 (`slots_filled` equals non-cancelled deals for the offer); D-07; US-14.
+- **Finding:** A rebook deal must point at an offer, but the PRD does not say whether it reuses the original offer, a duplicate (`POST /offers/{id}/duplicate`) or a new offer, nor whether it consumes a slot or a listing. The terms for a rebook are not stated to be frozen from which source.
+- **Impact:** INV-01 and the $39 listing rule.
+- **Decision owner:** Founder.
+- **Blocks:** US-14.
+
+### OQ-47. `settle_after` has two definitions
+
+- **Sources:** PRD §10.4.2 `deals.settle_after` comment: "last post + measurement window". C-52 and §10.7.4: `settle_after` = last window end + `LATE_EVENT_GRACE_HOURS` (48 h).
+- **Finding:** The column comment omits the grace period.
+- **Impact:** Settlement could run before late events count.
+- **Decision owner:** Founder (PRD change control).
+- **Blocks:** Tick T8.
+
+### OQ-48. Auth.js adapter shape versus the PRD `users` table
+
+- **Sources:** PRD §10.4.2 header comment: Auth.js adapter tables (`accounts`, `sessions`, `verification_tokens`) "are created by the adapter and are not repeated". PRD `users`: `id uuid`, `email_verified_at`, `is_founder`, `is_creator`, `status`, `deleted_at`. PRD §10.10: database sessions, magic link tokens single-use and hashed, cookies `__Host-` where possible, `SET LOCAL app.user_id` per request.
+- **Finding:** The Drizzle Auth.js adapter expects its own `users` columns (for example `emailVerified`, `image`). The mapping to the PRD table is not defined. Auth.js tables are tenant-adjacent (sessions) and need RLS or revoked access. `SET LOCAL` requires a per-request transaction, which interacts with pooled connections (Neon).
+- **Impact:** Auth wiring and the RLS defence-in-depth design.
+- **Decision owner:** Architect and Backend; Founder only if the PRD must change.
+- **Blocks:** Auth.
+
+### OQ-49. Per-table RLS policy set is not specified
+
+- **Sources:** `AGENTS.md` §7: every tenant-owned table needs a reviewed policy set (select, insert, update, delete) and a cross-tenant test. PRD §10.10 gives a visibility matrix and names RLS for `stripe_connections`, `purchases`, `bonus_unlocks` and `deal_feedback` only.
+- **Finding:** No document lists which of the 32 tables are tenant-owned, or the policy for each. Examples with a rule but no policy: `click_events` and `conversion_events` (counts per link), `receipts` (private, public, spend hidden), `applications` (founder of the offer, own creator), `evidence_uploads`, `metric_snapshots`.
+- **Impact:** The access matrix tests (QA step 3) have nothing to be written against.
+- **Decision owner:** Backend drafts; Architect approves; QA/Security reviews.
+- **Blocks:** Tenant isolation; access matrix tests.
