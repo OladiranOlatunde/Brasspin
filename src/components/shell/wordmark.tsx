@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BRAND } from "@/config/brand";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 
 type WordmarkProps = {
   className?: string;

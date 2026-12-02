@@ -35,6 +35,15 @@ describe("UI source guard (FES-001 DR-13, DR-20, section 9.5)", () => {
   });
 });
 
+describe("class merging", () => {
+  it.each(codeFiles.map((file) => [file.slice(srcRoot.length), file]))(
+    "%s: uses components/cn, which knows our custom type sizes, not lib/utils",
+    (_name, file) => {
+      expect(readFileSync(file as string, "utf8")).not.toContain('"@/lib/utils"');
+    },
+  );
+});
+
 describe("brand name rule (AGENTS.md)", () => {
   it.each(codeFiles.map((file) => [file.slice(srcRoot.length), file]))(
     "%s: the product name is imported, never typed",
