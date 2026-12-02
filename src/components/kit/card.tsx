@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { EmptyState } from "./empty-state";
 import { InlineNotice } from "./inline-notice";
 

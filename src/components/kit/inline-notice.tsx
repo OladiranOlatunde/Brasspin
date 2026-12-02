@@ -3,7 +3,7 @@ import { AlertCircleIcon } from "@/components/icons/alert-circle-icon";
 import { AlertTriangleIcon } from "@/components/icons/alert-triangle-icon";
 import { CheckCircleIcon } from "@/components/icons/check-circle-icon";
 import { InfoIcon } from "@/components/icons/info-icon";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { NOTICE_TONES, type NoticeIconName, type NoticeTone } from "./inline-notice-tones";
 
 type InlineNoticeProps = {
