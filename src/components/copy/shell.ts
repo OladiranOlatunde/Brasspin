@@ -27,6 +27,7 @@ export const SHELL_COPY = {
   "empty.founder.results.body":
     "Once a creator's post is live and gets views, you'll see what it brought you.",
   "empty.founder.results.action": "Open my offer",
+  "offline.banner": "You're offline. You can read what's here. Changes wait until you're back.",
   "error.title": "Something went wrong on our side",
   "error.retry": "Try again",
   "error.home": "Back to home",

@@ -24,6 +24,31 @@ export const OFFERS_COPY = {
   "of.avoid": "Must avoid", // unworded
   "of.deliverable.line": "{quantity} × {format}, due {date}", // unworded
   "of.disclosure": "Posts must say they're paid.", // unworded
+  "of.back": "All offers", // unworded
+  "of.similar": "Offers that are open now", // unworded
+  "of.notfound.title": "We couldn't find that offer", // unworded
+  "of.notfound.body": "It may have ended. Browse the offers that are open now.", // unworded
+  "of.notfound.action": "Browse offers", // unworded
+
+  "board.hero.title": "Get paid by startups that want you",
+  "board.hero.sub": "Every offer shows the pay, the deliverables and the usage rights up front.",
+  "board.hero.range": "Offers pay {min} to {max}",
+  "board.mock.notice": "Sample offers only. None of these is a real offer.", // unworded
+  "board.filters": "Filters", // unworded
+  "board.filters.active": "Filters ({n})", // unworded
+  "board.filter.format": "Format", // unworded
+  "board.filter.pay": "Pay", // unworded
+  "board.filter.goal": "Goal", // unworded
+  "board.filter.rights": "Usage rights", // unworded
+  "board.pay.under": "Under {max}", // unworded
+  "board.pay.between": "{min} to {max}", // unworded
+  "board.pay.over": "{min} and up", // unworded
+  "board.empty.filtered.title": "Nothing matches yet",
+  "board.empty.filtered.body": "Try fewer filters.", // FES adds "or set an alert"; alerts are not built
+  "board.empty.filtered.action": "Clear filters",
+  "board.empty.first.title": "No offers yet", // unworded
+  "board.empty.first.body": "New offers appear here as soon as startups publish them.", // unworded
+  "board.results": "Offers", // unworded
 } as const;
 
 export type OffersCopyKey = keyof typeof OFFERS_COPY;

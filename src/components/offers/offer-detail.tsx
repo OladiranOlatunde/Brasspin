@@ -6,6 +6,7 @@ import { Card } from "@/components/kit/card";
 import { CardTitle } from "@/components/kit/card-title";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { Money } from "@/components/kit/money";
+import { BRAND } from "@/config/brand";
 import { deliverableLine, deliverableTypeLabel, objectiveLabel, slotsLabel, usageRightsLabel } from "./offer-labels";
 import type { OfferView } from "./offer-types";
 
@@ -104,6 +105,12 @@ export function OfferDetail({ offer, headingLevel: Heading = "h1", action }: Off
         <p className="mt-2 max-w-prose text-body text-ink-soft">
           {fillCopy(copy["of.paid.how.body"], { startup: offer.startupName })}
         </p>
+      </Card>
+
+      <Card>
+        <CardTitle as="h2">{fillCopy(copy["of.record.title"], { startup: offer.startupName })}</CardTitle>
+        <p className="mt-2 text-label text-ink">{fillCopy(copy["record.new"], { brand: BRAND.name })}</p>
+        <p className="mt-1 text-body text-ink-soft">{copy["of.record.empty"]}</p>
       </Card>
 
       {action ? <div>{action}</div> : null}
