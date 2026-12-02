@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { AlertTriangleIcon } from "@/components/icons/alert-triangle-icon";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { describedBy, fieldIds, shouldShowCounter } from "./form-field-logic";
 
 export type FieldControlProps = {

@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { Icon, type IconProps } from "./icon";
 
 export function SpinnerIcon({ className, ...props }: IconProps) {

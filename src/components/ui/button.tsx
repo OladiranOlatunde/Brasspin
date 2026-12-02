@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { SpinnerIcon } from "@/components/icons/spinner-icon";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 import { buttonStyles, type ButtonSize, type ButtonVariant } from "./button-styles";
 
 type LoadingProps =

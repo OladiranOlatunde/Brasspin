@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { InboxIcon } from "@/components/icons/inbox-icon";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/cn";
 
 type EmptyStateProps = {
   title: string;
