@@ -1,0 +1,55 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-5-5",
+  "default_agent": "build",
+  "agents": {
+    "build": {
+      "description": "Implements one story or task on a feature branch and opens a PR. Never merges.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": ".env*", "effect": "deny" },
+        { "action": "edit", "resource": ".github/**", "effect": "ask" },
+        { "action": "edit", "resource": "AGENTS.md", "effect": "ask" },
+        { "action": "edit", "resource": "opencode.json", "effect": "ask" },
+        { "action": "edit", "resource": ".opencode/**", "effect": "ask" },
+
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git log*", "effect": "allow" },
+        { "action": "shell", "resource": "git add *", "effect": "allow" },
+        { "action": "shell", "resource": "git commit *", "effect": "allow" },
+        { "action": "shell", "resource": "git switch -c *", "effect": "allow" },
+        { "action": "shell", "resource": "git checkout -b *", "effect": "allow" },
+        { "action": "shell", "resource": "pnpm *", "effect": "allow" },
+        { "action": "shell", "resource": "git push *", "effect": "ask" },
+        { "action": "shell", "resource": "gh pr create*", "effect": "ask" },
+
+        { "action": "shell", "resource": "git push *main*", "effect": "deny" },
+        { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
+        { "action": "shell", "resource": "git push * -f*", "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
+        { "action": "shell", "resource": "gh pr merge*", "effect": "deny" },
+        { "action": "shell", "resource": "gh pr review*--approve*", "effect": "deny" },
+        { "action": "shell", "resource": "gh api *", "effect": "deny" },
+        { "action": "shell", "resource": "gh repo *", "effect": "deny" },
+        { "action": "shell", "resource": "gh secret *", "effect": "deny" },
+        { "action": "shell", "resource": "rm -rf *", "effect": "deny" }
+      ]
+    },
+    "reviewer": {
+      "description": "Read-only reviewer. Reports findings in severity order. Never edits, never approves, never merges.",
+      "mode": "subagent",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git log*", "effect": "allow" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "pnpm test*", "effect": "allow" },
+        { "action": "shell", "resource": "pnpm lint*", "effect": "allow" },
+        { "action": "shell", "resource": "pnpm typecheck*", "effect": "allow" }
+      ]
+    }
+  }
+}
