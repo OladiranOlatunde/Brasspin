@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconSize = 16 | 20 | 24;
+export type IconSize = 16 | 20 | 24 | 40;
 
 export type IconProps = {
   size?: IconSize;
