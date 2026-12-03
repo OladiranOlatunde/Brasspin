@@ -481,11 +481,10 @@ describe("auth: sign-in configuration", () => {
   // suspended or deleted account.
   it("F-02 an existing session of a suspended account does not yield a user id", async () => {
     const callback = buildAuthConfig(env, adapter).callbacks?.session as unknown as (params: unknown) => unknown;
-    const result = (await callback({
+    await expect(Promise.resolve().then(() => callback({
       session: { user: {}, expires: "2027-01-01T00:00:00.000Z" },
       user: { id: USER_A, status: "suspended", deletedAt: null },
-    })) as { user?: { id?: string } } | null;
-    expect(result?.user?.id).toBeUndefined();
+    }))).rejects.toThrow("Account session is no longer allowed.");
   });
 });
 
