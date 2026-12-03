@@ -140,6 +140,7 @@ describe("POST /api/v1/offers", () => {
     it("answers 422 with the PRD error shape and a field-level detail for a float in the terms", async () => {
       const { handlers, repo } = setup();
       const body = validCreateBody();
+      // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
       (body.terms as Record<string, unknown>).baseCents = 2500.5;
       const response = await handlers.create(post("/api/v1/offers", body));
       expect(response.status).toBe(422);
