@@ -38,10 +38,12 @@ describe("termsSchema: money is integer cents", () => {
   });
 
   it.each([
+    // float-ok: deliberately non-integer input to prove the schema rejects it
     ["a float base", { baseCents: 2500.5 }],
     ["a negative base", { baseCents: -1 }],
     ["a base as text", { baseCents: "50000" }],
     ["a base beyond the safe integer range", { baseCents: Number.MAX_SAFE_INTEGER + 1 }],
+    // float-ok: deliberately non-integer input to prove the schema rejects it
     ["a float total cap", { totalCapCents: 100000.01 }],
     ["a non-USD currency", { currency: "EUR" }],
     ["zero deliverables", { deliverablesTotal: 0 }],
@@ -52,12 +54,15 @@ describe("termsSchema: money is integer cents", () => {
 
   it("rejects a float anywhere in the bonus block", () => {
     const withFloatTier = base();
+    // float-ok: deliberately non-integer input to prove the schema rejects it
     (withFloatTier.bonus.views?.tiers[0] as { amountCents: number }).amountCents = 99.5;
     expect(termsSchema.safeParse(withFloatTier).success).toBe(false);
+    // float-ok: deliberately non-integer input to prove the schema rejects it
     expect(termsSchema.safeParse({ ...base(), bonus: { capCents: 1.5 } }).success).toBe(false);
     expect(
       termsSchema.safeParse({
         ...base(),
+        // float-ok: deliberately non-integer input to prove the schema rejects it
         bonus: { capCents: 10, conversions: { event: "signup", perConversionCents: 0.5, maxPaidConversions: 3 } },
       }).success,
     ).toBe(false);

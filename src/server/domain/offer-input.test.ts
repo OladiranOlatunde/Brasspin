@@ -136,6 +136,7 @@ describe("createOfferSchema", () => {
   describe("terms", () => {
     it("rejects a float in the terms with the PRD error shape: field and rule", () => {
       const body = validCreateBody();
+      // float-ok: deliberately non-integer input to prove the server rejects it
       (body.terms as Record<string, unknown>).baseCents = 2500.5;
       const [detail] = detailsFor(body);
       expect(detail?.field).toBe("terms.baseCents");
