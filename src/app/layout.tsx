@@ -5,6 +5,8 @@ import { BRAND } from "@/config/brand";
 import { geistMono, geistSans, instrumentSerif } from "./fonts";
 import "./globals.css";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
 };
