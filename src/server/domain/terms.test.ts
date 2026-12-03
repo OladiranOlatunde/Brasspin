@@ -123,6 +123,69 @@ describe("validateTerms (port of PRD Appendix E)", () => {
   });
 });
 
+// Founder ruling R10 (ADR-011): strictly increasing thresholds and non-decreasing amounts.
+describe("validateTerms: ruling R10, tier amounts never fall", () => {
+  const ladderTerms = (ladder: "views" | "customers" | "revenue", amounts: number[]): Terms => {
+    const tiers = amounts.map((amountCents, i) => ({ threshold: (i + 1) * 10, amountCents }));
+    if (ladder === "views") {
+      return {
+        ...base(),
+        bonus: {
+          capCents: 100000,
+          views: {
+            mode: "best_deliverable_only",
+            minViewsGate: 0,
+            tiers: tiers.map((tier) => ({ thresholdViews: tier.threshold, amountCents: tier.amountCents })),
+          },
+        },
+      };
+    }
+    return { ...base(), bonus: { capCents: 100000, [ladder]: { tiers } } };
+  };
+
+  it.each(["views", "customers", "revenue"] as const)("rejects descending amounts on the %s ladder", (ladder) => {
+    // 100,000 views paying $200 and 250,000 paying $100 is the ADR-011 example.
+    expect(validateTerms(ladderTerms(ladder, [20000, 10000]))).toEqual([`${ladder}.tiers amounts must be non-decreasing`]);
+  });
+
+  it.each(["views", "customers", "revenue"] as const)("allows equal and rising amounts on the %s ladder", (ladder) => {
+    expect(validateTerms(ladderTerms(ladder, [5000, 5000, 9000]))).toEqual([]);
+    expect(validateTerms(ladderTerms(ladder, [0, 0]))).toEqual([]);
+  });
+
+  it("finds a drop anywhere in the ladder, not only at the start", () => {
+    expect(validateTerms(ladderTerms("revenue", [100, 200, 300, 250]))).toEqual([
+      "revenue.tiers amounts must be non-decreasing",
+    ]);
+  });
+
+  it("reports a drop in amount and a bad threshold separately", () => {
+    const terms = ladderTerms("customers", [300, 200]);
+    (terms.bonus.customers?.tiers[1] as { threshold: number }).threshold = 10;
+    expect(validateTerms(terms)).toEqual([
+      "customers.tiers thresholds must be strictly ascending",
+      "customers.tiers amounts must be non-decreasing",
+    ]);
+  });
+
+  it("has no effect on the per-conversion bonus, which has no tiers", () => {
+    const terms = {
+      ...base(),
+      bonus: { capCents: 100, conversions: { event: "signup", perConversionCents: 100, maxPaidConversions: 3 } },
+    } as Terms;
+    expect(validateTerms(terms)).toEqual([]);
+  });
+
+  it("is enforced where an offer is published and created, since both call validateOfferTerms", () => {
+    const issues = validateOfferTerms({
+      terms: ladderTerms("views", [20000, 10000]),
+      deliverableType: "sponsored_distribution",
+      commercialSource: null,
+    });
+    expect(issues.map((issue) => issue.message)).toContain("views.tiers amounts must be non-decreasing");
+  });
+});
+
 describe("validateOfferTerms: the PRD rules on top of the reference validator", () => {
   const check = (terms: Terms, deliverableType = "sponsored_distribution", commercialSource: string | null = null) =>
     validateOfferTerms({ terms, deliverableType, commercialSource });
