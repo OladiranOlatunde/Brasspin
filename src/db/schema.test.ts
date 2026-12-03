@@ -72,9 +72,14 @@ const EXPECTED_TABLES = [
   "deadline_extensions",
 ];
 
+// Created for the Auth.js adapter. The PRD does not specify them (OQ-48).
+const ADAPTER_TABLES = ["accounts", "sessions", "verification_tokens"];
+
 describe("schema shape", () => {
-  it("defines exactly the 32 PRD tables", () => {
-    expect(configs.map((config) => config.name).sort()).toEqual([...EXPECTED_TABLES].sort());
+  it("defines exactly the 32 PRD tables plus the 3 Auth.js adapter tables", () => {
+    expect(configs.map((config) => config.name).sort()).toEqual(
+      [...EXPECTED_TABLES, ...ADAPTER_TABLES].sort(),
+    );
   });
 
   it("uses timestamptz for every timestamp", () => {
