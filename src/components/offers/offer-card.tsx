@@ -53,7 +53,7 @@ export function OfferCard({ offer, href, className }: OfferCardProps) {
       </ul>
       <div className="flex items-center justify-between gap-2 text-caption text-ink-muted">
         <span className="text-label text-ink">{offer.startupName}</span>
-        <span>{slotsLabel(offer.slotsLeft, offer.slotsTotal)}</span>
+        <span>{offer.status === "full" ? copy["of.closed"] : slotsLabel(offer.slotsLeft, offer.slotsTotal)}</span>
       </div>
     </article>
   );
