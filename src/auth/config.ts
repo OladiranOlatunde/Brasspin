@@ -73,7 +73,7 @@ export function buildAuthConfig(env: EnabledEnv, adapter: Adapter): NextAuthConf
       },
       session({ session, user }) {
         if (!isAccountAllowedToSignIn(user)) {
-          return { expires: session.expires, user: { ...session.user, id: undefined } } as typeof session;
+          throw new Error("Account session is no longer allowed.");
         }
         session.user.id = user.id;
         return session;
