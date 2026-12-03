@@ -27,6 +27,8 @@ export type ApiErrorInit = {
   details?: unknown;
   requestId?: string;
   headers?: Record<string, string>;
+  // Fields that sit beside `error` in the body, such as the 402 response's amount_cents (PRD 10.6.3).
+  extra?: Record<string, unknown>;
 };
 
 export function newRequestId(): string {
@@ -41,6 +43,7 @@ export function errorResponse(init: ApiErrorInit): Response {
       ...(init.details === undefined ? {} : { details: init.details }),
       request_id: init.requestId ?? newRequestId(),
     },
+    ...init.extra,
   };
   return new Response(JSON.stringify(body), {
     status: STATUS_BY_CODE[init.code],

@@ -39,6 +39,21 @@ const enabledSchema = z.object({
   APP_ORIGIN: z.url(),
 });
 
+export type RuntimeEnv = { databaseUrl: string; appOrigin: string };
+
+const runtimeSchema = z.object({ DATABASE_URL: z.url(), APP_ORIGIN: z.url() });
+
+// What the REST API needs whether or not sign-in is on: the database, and the public origin
+// used by the same-origin check. Read per request, never at import, so builds need neither.
+export function readRuntimeEnv(source: Source = process.env): RuntimeEnv {
+  const parsed = runtimeSchema.safeParse({ DATABASE_URL: source.DATABASE_URL, APP_ORIGIN: source.APP_ORIGIN });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { databaseUrl: parsed.data.DATABASE_URL, appOrigin: new URL(parsed.data.APP_ORIGIN).origin };
+}
+
 export function readAuthEnv(source: Source = process.env): AuthEnv {
   const rawFlag = source.AUTH_ENABLED?.trim();
   if (rawFlag === undefined || rawFlag === "") return { enabled: false };
