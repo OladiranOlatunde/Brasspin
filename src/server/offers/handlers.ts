@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from "@/config/constants";
-import { createOfferSchema, issuesToDetails, type ValidationDetail } from "@/server/domain/offer-input";
+import { createOfferSchema, issuesToDetails } from "@/server/domain/offer-input";
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
+import { invalid, json, readJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
 import { decodeCursor } from "@/server/offers/cursor";
 import type { OfferService, ServiceFailure } from "@/server/offers/service";
@@ -16,23 +17,8 @@ export type OfferHandlerDeps = {
   appOrigin: string;
 };
 
-const MAX_BODY_BYTES = 256 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
-
-const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", ...headers },
-  });
-
-const invalid = (requestId: string, details: ValidationDetail[]) =>
-  errorResponse({
-    code: "validation_error",
-    message: details[0]?.message ?? "The request is not valid.",
-    details,
-    requestId,
-  });
 
 const failure = (result: ServiceFailure, requestId: string) =>
   errorResponse({
@@ -52,19 +38,6 @@ const listQuerySchema = z.strictObject({
   platform: z.string().trim().min(1).max(40).optional(),
   beginner: z.enum(["true", "false"]).optional(),
 });
-
-async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; detail: ValidationDetail }> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  const tooLarge: ValidationDetail = { field: "body", rule: "too_large", message: "The request body is too large." };
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, detail: tooLarge };
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return { ok: false, detail: tooLarge };
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false, detail: { field: "body", rule: "json", message: "The request body must be valid JSON." } };
-  }
-}
 
 export function createOfferHandlers(deps: OfferHandlerDeps) {
   // Same-origin and JSON content type, for every state-changing request (PRD 10.6.1).
