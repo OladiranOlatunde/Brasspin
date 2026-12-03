@@ -6,7 +6,7 @@ import { OFFER_LIMITS } from "../offer-limits";
 import { summarisePay } from "../pay-summary";
 import { fieldDomId, fieldError, type SectionProps } from "../section-props";
 
-// Flat fee only for now. The bonus ladder, the payout simulator and measurement setup need the settlement
+// Flat fee only for now. The bonus ladder, the earnings simulator and measurement setup need the settlement
 // engine and a verified source (backend); they are not built here.
 export function PaySection(props: SectionProps) {
   const { draft, onChange, onBlur } = props;
