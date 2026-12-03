@@ -38,9 +38,31 @@ function escapeForRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Exact allowlist, whole-identifier match only (founder decision, 3 Dec 2026, logged as an open decision):
+ *   <name>_recorded   evidence class named by PRD 9.3.2 and 10.4.5 (data value, no CHECK in the schema).
+ * Built from BRAND.name so this file never contains the name itself. Renaming the value is a PRD change-control
+ * item for the founder; until then this is the only exemption.
+ */
+function allowedIdentifiers(name: string): string[] {
+  return [`${name.toLowerCase()}_recorded`];
+}
+
+function enclosingIdentifier(text: string, index: number, length: number): string {
+  const isIdentifierChar = (char: string | undefined) => char !== undefined && /[A-Za-z0-9_]/.test(char);
+  let start = index;
+  let end = index + length;
+  while (start > 0 && isIdentifierChar(text[start - 1])) start -= 1;
+  while (isIdentifierChar(text[end])) end += 1;
+  return text.slice(start, end);
+}
+
 function findProductName(text: string, name: string): number[] {
   const pattern = new RegExp(escapeForRegExp(name), "gi");
-  return [...text.matchAll(pattern)].map((match) => lineOf(text, match.index ?? 0));
+  const allowed = allowedIdentifiers(name);
+  return [...text.matchAll(pattern)]
+    .filter((match) => !allowed.includes(enclosingIdentifier(text, match.index ?? 0, match[0].length)))
+    .map((match) => lineOf(text, match.index ?? 0));
 }
 
 describe("invariant: the product name is not hard-coded outside src/config/brand.ts", () => {
@@ -73,6 +95,20 @@ describe("brand detector: seeded violations are caught", () => {
 
   it("reports the line of the hit", () => {
     expect(findProductName(`const a = 1;\n\nconst b = "${name}";\n`, name)).toEqual([3]);
+  });
+
+  it("allows the PRD evidence class value, exactly", () => {
+    expect(findProductName(`export const x = ["${name.toLowerCase()}_recorded"];`, name)).toEqual([]);
+  });
+
+  it.each([
+    ["a longer identifier", `const ${name.toLowerCase()}_recorded_at = 1;`],
+    ["a prefixed identifier", `const my_${name.toLowerCase()}_recorded = 1;`],
+    ["a different suffix", `const ${name.toLowerCase()}_verified = 1;`],
+    ["upper case", `const X = "${name.toUpperCase()}_RECORDED";`],
+    ["the name in the same line as the allowed value", `["${name.toLowerCase()}_recorded", "${name}"]`],
+  ])("still flags %s next to the allowlisted value", (_label, code) => {
+    expect(findProductName(code, name).length).toBeGreaterThan(0);
   });
 
   it("does not flag the wire prefix or the brand import", () => {

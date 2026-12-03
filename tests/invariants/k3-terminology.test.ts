@@ -12,6 +12,9 @@ import { lineOf, readSourceFiles } from "./helpers/source-files";
  *   payout_schedule, payout_batch_size   PRD section 10.4.4 offers columns (F-38 "payout schedule labels": a label for
  *                                        when the founder pays the creator). Constraint names such as
  *                                        offers_payout_schedule_check are covered by the same pattern.
+ *   PAYOUT_SCHEDULES                     The exact constant (src/server/domain/enums.ts) that lists the allowed values of
+ *                                        the payout_schedule column ('on_completion', 'batch'). Plural of the same
+ *                                        PRD-mandated name; added after it failed main on 2 Dec 2026.
  *   PayoutSimulator                      FES-001 section 9.3 component name (calls the settlement function).
  *   payout_simulator_used                FES-001 analytics event.
  * Open decision for the founder: whether to rename these. Until then the allowlist is the narrowest that lets
@@ -45,6 +48,7 @@ const FORBIDDEN = /escrow|wallet|payout/i;
 const ALLOWED_IDENTIFIERS: readonly RegExp[] = [
   /^(?:[a-z0-9]+_)*payout_(?:schedule|batch_size)(?:_[a-z0-9]+)*$/i,
   /^[A-Za-z0-9]*[Pp]ayout(?:Schedule|BatchSize)[A-Za-z0-9]*$/,
+  /^PAYOUT_SCHEDULES$/,
   /^[A-Za-z0-9]*PayoutSimulator[A-Za-z0-9]*$/,
   /^payout_simulator_used$/,
 ];
@@ -105,6 +109,7 @@ describe("K3 detector: only the PRD-required identifiers are allowed", () => {
     "payoutSchedule",
     "payoutBatchSize",
     "OfferPayoutSchedule",
+    "PAYOUT_SCHEDULES",
     "PayoutSimulator",
     "payout_simulator_used",
   ];
@@ -112,4 +117,11 @@ describe("K3 detector: only the PRD-required identifiers are allowed", () => {
   it.each(allowed)("allows %s", (identifier) => {
     expect(findMoneyHoldingTerms(`const x = ${identifier};`)).toEqual([]);
   });
+
+  it.each(["PAYOUT_SCHEDULES_NOW", "MY_PAYOUT_SCHEDULES", "PAYOUT_DELAY", "PAYOUT"])(
+    "does not widen the allowlist to %s",
+    (identifier) => {
+      expect(findMoneyHoldingTerms(`const x = ${identifier};`).map((hit) => hit.word)).toContain(identifier);
+    },
+  );
 });
