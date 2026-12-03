@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BRAND } from "@/config/brand";
 import { MARKETING_COPY } from "./marketing";
+import { OFFER_BUILDER_COPY } from "./offer-builder";
+import { OFFERS_COPY } from "./offers";
 import { SHELL_COPY } from "./shell";
 
 // FES-001 section 19.4, DR-12 and DR-17. CI will grep src/content; this covers the interim copy files.
@@ -40,11 +42,13 @@ const BANNED = [
 const entries = [
   ...Object.entries(MARKETING_COPY),
   ...Object.entries(SHELL_COPY),
+  ...Object.entries(OFFER_BUILDER_COPY),
+  ...Object.entries(OFFERS_COPY),
 ] as Array<[string, string]>;
 
 describe("interim copy files", () => {
   it("contain entries", () => {
-    expect(entries.length).toBeGreaterThan(40);
+    expect(entries.length).toBeGreaterThan(150);
   });
 
   it.each(entries)("%s: no banned word, no exclamation mark, no hard-coded product name", (_id, text) => {
