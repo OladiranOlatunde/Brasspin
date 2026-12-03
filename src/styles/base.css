@@ -34,6 +34,13 @@
   --text-num--line-height: 1.375rem;
 }
 
+@theme inline {
+  --container-form: 40rem; /* 640px */
+  --container-list: 67.5rem; /* 1080px */
+  --container-marketing: 75rem; /* 1200px */
+  --container-link: 30rem; /* 480px */
+}
+
 @utility num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
