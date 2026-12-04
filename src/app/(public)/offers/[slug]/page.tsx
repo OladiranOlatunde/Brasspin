@@ -6,6 +6,7 @@ import { findMockOffer, MOCK_OFFERS } from "@/components/offers/mock-offers";
 import { OfferCard } from "@/components/offers/offer-card";
 import { OfferDetail } from "@/components/offers/offer-detail";
 import { listBoard, NO_FILTERS } from "@/components/offers/offer-filters";
+import { buttonStyles } from "@/components/ui/button-styles";
 
 type OfferPageProps = {
   params: Promise<{ slug: string }>;
@@ -43,7 +44,18 @@ export default async function OfferPage({ params }: OfferPageProps) {
       <Link href="/offers" className="inline-flex min-h-11 items-center text-label text-brand underline underline-offset-2">
         {copy["of.back"]}
       </Link>
-      <OfferDetail offer={offer} />
+      <OfferDetail
+        offer={offer}
+        action={
+          offer.status === "live" ? (
+            <div className="pb-safe sticky bottom-0 z-10 border-t border-line bg-paper py-3">
+              <Link href={`/offers/${offer.slug}/apply`} className={buttonStyles({ className: "w-full sm:w-auto" })}>
+                {copy["of.apply"]}
+              </Link>
+            </div>
+          ) : undefined
+        }
+      />
       {similar.length > 0 ? (
         <section aria-labelledby="similar-offers" className="flex flex-col gap-4">
           <h2 id="similar-offers" className="text-title-2 font-semibold text-ink">
