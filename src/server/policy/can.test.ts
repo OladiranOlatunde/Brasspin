@@ -14,6 +14,14 @@ describe("can: offer:create", () => {
   });
 });
 
+describe("can: startup:write", () => {
+  it("lets any signed-in user write their own profile, and nobody else", () => {
+    expect(can(owner, "startup:write")).toBe(true);
+    expect(can(stranger, "startup:write")).toBe(true);
+    expect(can(null, "startup:write")).toBe(false);
+  });
+});
+
 describe("can: offer:read (PRD 10.10)", () => {
   it("lets the owner read their offer in every status", () => {
     for (const status of OFFER_STATUSES) expect(can(owner, "offer:read", offer(status))).toBe(true);

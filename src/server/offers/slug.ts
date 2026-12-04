@@ -3,7 +3,7 @@ const SUFFIX_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const SUFFIX_LENGTH = 4;
 
 // "Make 5 short videos!" -> "make-5-short-videos". ASCII only; never empty.
-export function slugify(title: string): string {
+export function slugify(title: string, fallback = "offer"): string {
   const base = title
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -12,7 +12,7 @@ export function slugify(title: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, MAX_BASE_LENGTH)
     .replace(/-+$/g, "");
-  return base === "" ? "offer" : base;
+  return base === "" ? fallback : base;
 }
 
 // Four unguessable-enough characters so two offers with the same title do not collide,

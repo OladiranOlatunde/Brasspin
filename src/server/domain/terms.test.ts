@@ -38,10 +38,12 @@ describe("termsSchema: money is integer cents", () => {
   });
 
   it.each([
+    // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
     ["a float base", { baseCents: 2500.5 }],
     ["a negative base", { baseCents: -1 }],
     ["a base as text", { baseCents: "50000" }],
     ["a base beyond the safe integer range", { baseCents: Number.MAX_SAFE_INTEGER + 1 }],
+    // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
     ["a float total cap", { totalCapCents: 100000.01 }],
     ["a non-USD currency", { currency: "EUR" }],
     ["zero deliverables", { deliverablesTotal: 0 }],
@@ -52,12 +54,15 @@ describe("termsSchema: money is integer cents", () => {
 
   it("rejects a float anywhere in the bonus block", () => {
     const withFloatTier = base();
+    // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
     (withFloatTier.bonus.views?.tiers[0] as { amountCents: number }).amountCents = 99.5;
     expect(termsSchema.safeParse(withFloatTier).success).toBe(false);
+    // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
     expect(termsSchema.safeParse({ ...base(), bonus: { capCents: 1.5 } }).success).toBe(false);
     expect(
       termsSchema.safeParse({
         ...base(),
+        // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
         bonus: { capCents: 10, conversions: { event: "signup", perConversionCents: 0.5, maxPaidConversions: 3 } },
       }).success,
     ).toBe(false);
@@ -120,6 +125,69 @@ describe("validateTerms (port of PRD Appendix E)", () => {
       bonus: { capCents: 100, conversions: { event: "signup", perConversionCents: 100, maxPaidConversions: 0 } },
     } as Terms;
     expect(validateTerms(terms)).toContain("conversions.maxPaidConversions must be an integer >= 1");
+  });
+});
+
+// Founder ruling R10 (ADR-011): strictly increasing thresholds and non-decreasing amounts.
+describe("validateTerms: ruling R10, tier amounts never fall", () => {
+  const ladderTerms = (ladder: "views" | "customers" | "revenue", amounts: number[]): Terms => {
+    const tiers = amounts.map((amountCents, i) => ({ threshold: (i + 1) * 10, amountCents }));
+    if (ladder === "views") {
+      return {
+        ...base(),
+        bonus: {
+          capCents: 100000,
+          views: {
+            mode: "best_deliverable_only",
+            minViewsGate: 0,
+            tiers: tiers.map((tier) => ({ thresholdViews: tier.threshold, amountCents: tier.amountCents })),
+          },
+        },
+      };
+    }
+    return { ...base(), bonus: { capCents: 100000, [ladder]: { tiers } } };
+  };
+
+  it.each(["views", "customers", "revenue"] as const)("rejects descending amounts on the %s ladder", (ladder) => {
+    // 100,000 views paying $200 and 250,000 paying $100 is the ADR-011 example.
+    expect(validateTerms(ladderTerms(ladder, [20000, 10000]))).toEqual([`${ladder}.tiers amounts must be non-decreasing`]);
+  });
+
+  it.each(["views", "customers", "revenue"] as const)("allows equal and rising amounts on the %s ladder", (ladder) => {
+    expect(validateTerms(ladderTerms(ladder, [5000, 5000, 9000]))).toEqual([]);
+    expect(validateTerms(ladderTerms(ladder, [0, 0]))).toEqual([]);
+  });
+
+  it("finds a drop anywhere in the ladder, not only at the start", () => {
+    expect(validateTerms(ladderTerms("revenue", [100, 200, 300, 250]))).toEqual([
+      "revenue.tiers amounts must be non-decreasing",
+    ]);
+  });
+
+  it("reports a drop in amount and a bad threshold separately", () => {
+    const terms = ladderTerms("customers", [300, 200]);
+    (terms.bonus.customers?.tiers[1] as { threshold: number }).threshold = 10;
+    expect(validateTerms(terms)).toEqual([
+      "customers.tiers thresholds must be strictly ascending",
+      "customers.tiers amounts must be non-decreasing",
+    ]);
+  });
+
+  it("has no effect on the per-conversion bonus, which has no tiers", () => {
+    const terms = {
+      ...base(),
+      bonus: { capCents: 100, conversions: { event: "signup", perConversionCents: 100, maxPaidConversions: 3 } },
+    } as Terms;
+    expect(validateTerms(terms)).toEqual([]);
+  });
+
+  it("is enforced where an offer is published and created, since both call validateOfferTerms", () => {
+    const issues = validateOfferTerms({
+      terms: ladderTerms("views", [20000, 10000]),
+      deliverableType: "sponsored_distribution",
+      commercialSource: null,
+    });
+    expect(issues.map((issue) => issue.message)).toContain("views.tiers amounts must be non-decreasing");
   });
 });
 

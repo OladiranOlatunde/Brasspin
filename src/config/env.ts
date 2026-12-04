@@ -54,6 +54,20 @@ export function readRuntimeEnv(source: Source = process.env): RuntimeEnv {
   return { databaseUrl: parsed.data.DATABASE_URL, appOrigin: new URL(parsed.data.APP_ORIGIN).origin };
 }
 
+export type TrackingEnv = { saltSecret: string };
+
+const trackingSchema = z.object({ TRACKING_SALT_SECRET: z.string().min(32) });
+
+// The secret the daily visitor-hash salt is derived from (PRD 10.8.1 step 3). Read per request,
+// never at import. The error names the variable, never its value.
+export function readTrackingEnv(source: Source = process.env): TrackingEnv {
+  const parsed = trackingSchema.safeParse({ TRACKING_SALT_SECRET: source.TRACKING_SALT_SECRET });
+  if (!parsed.success) {
+    throw new EnvError("TRACKING_SALT_SECRET is missing or invalid.", ["TRACKING_SALT_SECRET"]);
+  }
+  return { saltSecret: parsed.data.TRACKING_SALT_SECRET };
+}
+
 export function readAuthEnv(source: Source = process.env): AuthEnv {
   const rawFlag = source.AUTH_ENABLED?.trim();
   if (rawFlag === undefined || rawFlag === "") return { enabled: false };

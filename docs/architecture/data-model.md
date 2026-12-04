@@ -1,8 +1,8 @@
 # Data model baseline
 
-**Status:** Baseline for review. Nothing here has been verified against a running database, because no schema exists in the repository yet.
+**Status:** Baseline for review, updated 3 December 2026 for founder rulings R1 to R16 (`docs/adr/`). Nothing here has been verified against a running database. A Drizzle schema and migrations 0000 to 0002 exist on `origin/main`; this file was **not** reconciled against them in this update.
 **Source:** PRD v1.3 Â§10.4.2 (base schema), Â§10.4.4 (v1.1 additions), Â§10.4.5 (v1.2 deltas), Â§10.4.6 (v1.3: none), Â§10.5 (state machines), Â§10.7 to Â§10.11.
-**Rule:** this file restates the PRD. It adds no tables, columns or states. Where the PRD is silent, inconsistent or wrong, the item is listed in `open-questions.md` (OQ-xx) and left unresolved.
+**Rule:** this file restates the PRD, plus the changes the founder ordered in rulings R1 to R16. Each such change is marked **R<n>** and summarised in section 12, and none is written as a migration yet. Rulings R3, R6, R10 and R14 change PRD text and wait for founder change control (PRD §1.5). Where the PRD is silent, inconsistent or wrong and no ruling covers it, the item is listed in `open-questions.md` (OQ-xx) and left unresolved. Items an Architect **proposal** shapes (not a ruling) are labelled so.
 
 ## 1. Conventions (PRD Â§10.4.2, `AGENTS.md` Â§7)
 
@@ -69,6 +69,7 @@ Tables the PRD defines: **32** (26 in the base schema, 5 added in v1.1, 1 added 
 | 30 | `deal_feedback` | One-tap feedback chips | v1.1 | No |
 | 31 | `claim_tokens` | Seeded-draft claim tokens | v1.1 | No |
 | 32 | `deadline_extensions` | Deliverable deadline extension requests | v1.2 | `status` (values only) |
+| 33 | `rate_limit_counters` | Sign-in rate-limit counts (R15; shape is a proposal) | R15 | No |
 
 "Values only" means the PRD lists allowed values but does not define transitions. See Â§6.
 
@@ -167,26 +168,26 @@ State machine: **Offer** (Â§5.1). Money inside `terms` (jsonb) is in integer c
 | `startup_id` | uuid | NN, FK `startups(id)` | |
 | `slug` | text | NN, UQ | |
 | `status` | text | NN, default `'draft'` | CHECK in (`draft`, `pending_payment`, `live`, `paused`, `filled`, `expired`, `closed`) |
-| `title` | text | NN | CHECK length 5 to 100 |
-| `product_url` | text | NN | |
-| `objective` | text | NN | CHECK in (`signups`, `trials`, `purchases`, `ugc_assets`, `traffic`) |
-| `deliverable_type` | text | NN | CHECK in (`ugc_production`, `sponsored_distribution`, `affiliate`, `hybrid`) |
-| `audience_problem` | text | NN | CHECK length <= 600 |
-| `must_show` | text | NN | CHECK length <= 400 |
-| `no_go` | text | NN | CHECK length <= 400 |
+| `title` | text | null while `draft`; NN once published (R3) | CHECK length 5 to 100. Prefilled from `startups.name`, editable (R3). Bounds still OQ-10 |
+| `product_url` | text | null while `draft`; NN once published (R3) | Format-only check; never fetched (R4) |
+| `objective` | text | null while `draft`; NN once published (R3) | CHECK in (`signups`, `trials`, `purchases`, `ugc_assets`, `traffic`) |
+| `deliverable_type` | text | null while `draft`; NN once published (R3) | CHECK in (`ugc_production`, `sponsored_distribution`, `affiliate`, `hybrid`) |
+| `audience_problem` | text | null while `draft`; NN once published (R3) | CHECK length <= 600 |
+| `must_show` | text | null while `draft`; NN once published (R3) | CHECK length <= 400 |
+| `no_go` | text | null while `draft`; NN once published (R3) | CHECK length <= 400 |
 | `angle_cards` | jsonb | NN, default `'[]'` | CHECK array length <= 3 (C-15) |
 | `content_formats` | text[] | NN, default `'{}'` | |
 | `target_regions` | text[] | NN, default `'{}'` | |
 | `target_languages` | text[] | NN, default `'{}'` | |
-| `platforms` | text[] | NN | CHECK cardinality >= 1 |
+| `platforms` | text[] | null while `draft`; NN once published (R3) | CHECK cardinality >= 1 (passes on NULL) |
 | `min_followers` | int | null | |
 | `follower_min_is_required` | boolean | NN, default false | |
 | `beginner_friendly` | boolean | NN, default false | |
-| `usage_rights` | jsonb | NN | `{organic_repost, paid_ads_days, spark_code, cross_post, collab_post}` |
-| `terms` | jsonb | NN | Terms (PRD Appendix E), validated by Zod and `validateTerms`. **Money in cents.** |
+| `usage_rights` | jsonb | null while `draft`; NN once published (R3) | `{organic_repost, paid_ads_days, spark_code, cross_post, collab_post}` |
+| `terms` | jsonb | null while `draft`; NN once published (R3) | Terms (PRD Appendix E), validated by Zod and `validateTerms`. **Money in cents.** |
 | `measurement_days` | smallint | NN, default 14 | CHECK in (7, 14, 30) |
 | `attribution_days` | smallint | NN, default 14 | CHECK in (7, 14, 30) |
-| `slots_total` | smallint | NN | CHECK 1 to 10 |
+| `slots_total` | smallint | null while `draft`; NN once published (R3) | CHECK 1 to 10 |
 | `slots_filled` | smallint | NN, default 0 | CHECK 0 to 10 |
 | `require_draft_link` | boolean | NN, default false | |
 | `disclosure_required` | boolean | NN, default true | CHECK (`disclosure_required`), so always true |
@@ -223,7 +224,9 @@ State machine: **Offer** (Â§5.1). Money inside `terms` (jsonb) is in integer c
 
 Keys and checks: PK `id`; FK `startup_id`; UQ `slug`; table CHECK `slots_filled <= slots_total`; index `offers_live(status, listing_ends_at)`.
 
-Business rules the schema does not enforce (they live in `validateTerms` and transition guards): UGC deals have no performance ladders (D-34); a commercial ladder requires `commercial_source` (D-17); base is at least `MIN_BASE_CENTS` (C-16).
+**R3 check.** Table CHECK `offers_published_complete_check`: `status = 'draft'` or all eleven columns marked "NN once published" are non-null. "Published" is every status other than `draft`, including `pending_payment` (Architect's reading; ADR-004). `slug` stays NOT NULL, so a draft needs a provisional slug (OQ-51). Concurrent-edit detection still has no column (OQ-15).
+
+Business rules the schema does not enforce (they live in `validateTerms` and transition guards): UGC deals have no performance ladders (D-34); a commercial ladder requires `commercial_source` (D-17); base is at least `MIN_BASE_CENTS` (C-16) for every offer, with no rev-share-only exemption (R6); every tiered ladder has strictly increasing thresholds and non-decreasing amounts (R10).
 
 ### 4.7 `offer_payments`
 
@@ -274,7 +277,7 @@ State machine: **Deal** (Â§5.3). `terms_snapshot` holds money in cents.
 | `rebooked_from_deal_id` | uuid | null, FK `deals(id)` | |
 | `startup_id` | uuid | NN, FK `startups(id)` | |
 | `creator_id` | uuid | NN, FK `creators(id)` | |
-| `status` | text | NN, default `'active'` | v1.2 CHECK in (`invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`, `measuring`, `awaiting_founder_review`, `statement_issued`, `paid_marked`, `completed`, `completed_unacknowledged`, `disputed`, `cancelled`, `lapsed`). Default is still `active` (OQ-36) |
+| `status` | text | NN, default `'awaiting_confirmation'` (R9) | v1.2 CHECK in (`invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`, `measuring`, `awaiting_founder_review`, `statement_issued`, `paid_marked`, `completed`, `completed_unacknowledged`, `disputed`, `cancelled`, `lapsed`). The PRD default was `active`; R9 changes it. Free rebooks set `invited` explicitly |
 | `terms_snapshot` | jsonb | NN | Frozen at acceptance. **Money in cents.** |
 | `terms_hash` | text | NN | Must equal hash of `terms_snapshot` at settlement (INV-13) |
 | `founder_decision_accept_reported` | boolean | null | Null until decided |
@@ -457,7 +460,7 @@ Append-only.
 | `voided_at` | timestamptz | null | Operator action |
 | `created_at` | timestamptz | NN, default `now()` | |
 
-Append-only, except `is_public`, `show_spend`, `allow_search_engines` and `voided_at`.
+Append-only, except `is_public`, `show_spend`, `allow_search_engines` and `voided_at`. R9: a receipt is also written when a `disputed` deal is resolved (proposal awaiting confirmation, OQ-54); `deal_id` is still unique because a disputed deal has none.
 
 ### 4.20 `reliability_events`
 
@@ -646,6 +649,18 @@ Keys: UQ `(deal_id, from_role)`. Private; counts become public at C-43 (3 respon
 | `requested_at` | timestamptz | NN, default `now()` | |
 | `decided_at` | timestamptz | null | |
 
+### 4.33 `rate_limit_counters` (R15)
+
+R15 ordered a Postgres counter for sign-in rate limiting (ADR-016). **The columns are an Architect proposal** for Backend to confirm at the schema PR. Limits are 5 per hour per email and 20 per hour per IP (PRD §11.3), read from config (no C-xx exists yet).
+
+| Column | Type | Null / default | Notes |
+|---|---|---|---|
+| `key` | text | NN | Keyed hash of scope and value, for example HMAC of `signin_email:` plus the lower-cased email. Raw email and IP are never stored |
+| `window_start` | timestamptz | NN | Start of the hour |
+| `count` | integer | NN, default 0 | CHECK >= 0 |
+
+Keys: PK `(key, window_start)`. Increment with one atomic `insert ... on conflict do update`. **Not append-only**: the application role needs `UPDATE` and `DELETE`. Old rows are purged (mechanism open; a new tick step is a PRD §10.11 change).
+
 ## 5. State machines (PRD Â§10.5)
 
 Rule (PRD Â§10.5, `AGENTS.md` Â§4.5): every transition is a **named function** that validates the guard, writes the row and an `audit_log` row in one transaction, and enqueues any email through the outbox (idempotency key = template + entity + version). No direct `UPDATE ... SET status`. The browser never decides a transition.
@@ -690,7 +705,7 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 
 | From | To | Actor / trigger | Guard and effects |
 |---|---|---|---|
-| (application accepted) | `awaiting_confirmation` | Founder accepts | v1.2 (F-47, D-31). Slot taken. `confirm_by` is expected to be 72 h out (C-53). The schema default is still `active` (OQ-36) |
+| (application accepted) | `awaiting_confirmation` | Founder accepts | v1.2 (F-47, D-31). Slot taken. `confirm_by` is expected to be 72 h out (C-53). The schema default is now this state (R9) |
 | `awaiting_confirmation` | `active` | Creator confirms | Within 72 h (C-53). `confirmed_at` set |
 | `awaiting_confirmation` | `expired_unconfirmed` | Timer | 72 h. Slot reopens. **No reliability event.** No tick step is listed for this (OQ-37) |
 | (invited) | `active` | Creator accepts | Free rebooks only (D-07) |
@@ -706,7 +721,16 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 | `active` | `lapsed` | System | All deliverables lapsed or cancelled. Slot may reopen |
 | `measuring` | `lapsed` | Tick T8 | No deliverable approved at `settle_after`. No statement (PRD Â§10.7.2). This overlaps the previous row (OQ-37) |
 
-Not specified by the PRD: any exit from `disputed`; whether `completed_unacknowledged` can later become `completed`; a state for a declined or expired invite; cancel from `awaiting_confirmation`; what the revise-once flow does to `deals.status` (OQ-37, OQ-39).
+**R9: exits from `disputed`.** The founder ruled that `disputed` gets explicit exits to resolved states, each writing a signed receipt, using PRD state names (ADR-010). The ruling names no destination, actor or guard. Architect **proposal**, not approved:
+
+| From | To | Actor | Receipt |
+|---|---|---|---|
+| `disputed` | `completed` | Creator confirms it is settled | Written; counts as confirmed (INV-04) |
+| `disputed` | `completed_unacknowledged` | Founder marks it resolved | Written; resolution in `payload`; does not count as confirmed |
+
+Open: windows, the dispute count after resolution, and a "resolved" value for `payment_confirmations.kind` (OQ-54).
+
+Not specified by the PRD and not covered by R9: whether `completed_unacknowledged` can later become `completed`; a state for a declined or expired invite; cancel from `awaiting_confirmation`; what a statement revision does to `deals.status` (OQ-37, OQ-39).
 
 Payment reminders: tick T10 sends E-17 at 7 days after the statement and logs `payment_overdue` at 14 days (C-12, C-13). These do not change `deals.status`.
 
@@ -739,7 +763,8 @@ There is **no status column** on `settlements`. Statement state is derived from 
 ```
 settlement v1 issued
    -> founder marks paid -> creator acknowledges | disputes | silence (7 days)
-   -> founder may "revise" ONCE with a reason -> v2 supersedes v1 -> creator must acknowledge v2
+   -> founder may "revise" with a reason -> next version supersedes the previous -> creator must acknowledge the latest   (R14: no limit; the PRD said ONCE)
+   -> integrity correction after cleared flags -> next version                                                           (R14: no limit; the PRD said once)
 ```
 
 | Record | Written by | Meaning |
@@ -749,7 +774,7 @@ settlement v1 issued
 | `payment_confirmations.kind = creator_acknowledged` | Creator | Deal becomes `completed`; receipt created. Brasspin never claims to have moved money |
 | `payment_confirmations.kind = creator_disputed` | Creator | `reason` in (`not_received`, `wrong_amount`, `other`) with a note of at most 300 characters. Deal becomes `disputed` |
 | `payment_confirmations.kind = auto_unacknowledged` | Tick T11 | After 7 days of silence |
-| `settlements` row, `version = 2` | Founder revise, once, with `revision_reason` | Supersedes v1. Both stay visible. How supersession is represented is not specified (OQ-39) |
+| `settlements` row, `version = n + 1` | Founder revision with `revision_reason`, or an integrity correction | R14: versions are sequential (`max + 1`, no gaps) and uncapped; a revision and a correction each add one. Earlier versions stay visible. **Proposal:** the current statement is the highest version, no new column, and the two causes differ only in `audit_log.action`. Other points are open (OQ-39) |
 
 Invariants: INV-02 (total equals the sum of lines), INV-03 (total at most the cap), INV-04 (every `completed` deal has exactly one receipt), INV-09 (`inputs_hash` recomputes), INV-13 (terms hash matches at issue).
 
@@ -808,6 +833,8 @@ Revoke `UPDATE` and `DELETE` from the application database role on:
 - `click_events`
 - `conversion_events`
 
+**R15: how it is enforced (ADR-016).** The application connects as a runtime role that is not the owner, not a superuser and has no `BYPASSRLS`. A separate owner role runs migrations. On the six tables above the runtime role has `SELECT` and `INSERT` only; `UPDATE`, `DELETE` and `TRUNCATE` are revoked. `receipts` gets a column-level `UPDATE` grant on `is_public`, `allow_search_engines`, `show_spend` and `voided_at`. Grants are explicit per table. This is a design proposal inside the ruling. It stops the application role from rewriting these tables; it does not stop someone holding the owner credentials. Retention purges and account deletion need a third path (OQ-42).
+
 Other immutability rules:
 
 - `deals.terms_snapshot` and `terms_hash` are frozen at acceptance. A statement issues only if the hash of `terms_snapshot` equals `terms_hash` (INV-13).
@@ -842,3 +869,24 @@ Retention (PRD Â§10.4.3, unconfirmed with counsel, O-8): offers, applications 
 | T20 | `claim_tokens`, `offers` (delete unclaimed seeded drafts), `startups` (`median_reply_hours`) |
 
 Every tick step selects due rows, locks them with `FOR UPDATE SKIP LOCKED`, and is safe to re-run. Tick steps the PRD does not list but its constants imply (terms-confirmation expiry, extension auto-grant, founder reminders, draft reminder) are in OQ-37.
+
+## 12. Changes ordered by founder rulings (3 December 2026)
+
+None of these is written as a migration yet. Migrations are append-only: each is a new file in `drizzle/`, never an edit of an applied one. Existing rows are expected to satisfy every new constraint (unverified; no deployed database was inspected).
+
+| Ruling | Data-model effect | Where | New migration needed |
+|---|---|---|---|
+| R3 (PRD change) | Eleven `offers` columns nullable while `draft`; CHECK `offers_published_complete_check` | §4.6 | Yes: drop NOT NULL on eleven columns, add the CHECK |
+| R4 | `offers.product_url` is never fetched; format-only | §4.6 | No |
+| R6 (PRD change) | Base is at least `MIN_BASE_CENTS` for every offer; enforced in `validateTerms`, not the schema | §4.6 | No |
+| R9 | `deals.status` default becomes `awaiting_confirmation`; `disputed` gains exits (proposal) | §4.9, §5.3 | Yes: set the default |
+| R9 | Resolution receipts; possible new `payment_confirmations.kind` value (open) | §4.19, OQ-54 | Only if the founder adds a kind |
+| R10 (PRD change) | Tier amounts non-decreasing; enforced in `validateTerms` | §4.6 | No |
+| R14 (PRD change) | Sequential, uncapped `settlements.version`; no new column proposed | §4.17, §5.5 | No |
+| R15 | New table `rate_limit_counters` (shape proposed) | §4.33 | Yes |
+| R15 | Owner and runtime roles; `SELECT`/`INSERT` only on six tables; column grants on `receipts` | §9 | Yes: roles and grants |
+| R15 | Idempotency-Key store: **not added**; recommendation only | OQ-43 | Not until the founder confirms |
+
+Not affecting the data model: R1, R2, R5, R7, R8, R11, R12, R13, R16 (ADR-017 notes that `users.status` suspension needs named transition functions, with no schema change).
+
+Table count: the PRD defines 32. With `rate_limit_counters` the model has 33, plus the Auth.js adapter tables (OQ-48).
