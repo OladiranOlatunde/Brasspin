@@ -17,7 +17,7 @@ import { termsSchema } from "@/server/domain/terms";
 
 // https only, no credentials, no bare host. The link page redirects to this URL, so a
 // `javascript:` or `data:` scheme must never be storable (AGENTS.md 6).
-const httpsUrl = z
+export const httpsUrl = z
   .string()
   .max(2048)
   .refine((value) => {

@@ -12,7 +12,7 @@ export type OfferWithStartup = { offer: OfferRow; startup: StartupRow };
 export type AuditEntry = {
   actorUserId: string;
   action: string;
-  entityType: "offer";
+  entityType: "offer" | "startup";
   entityId: string;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
