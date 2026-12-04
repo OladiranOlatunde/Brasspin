@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { guardAuthRoute } from "@/auth/guard";
 import { EnvError } from "@/config/env";
 
-const request = new Request("https://app.example.com/api/v1/auth/signin", { method: "POST" });
+const request = new Request("https://app.example.com/api/v1/auth/signin", {
+  method: "POST",
+  body: new URLSearchParams({ email: "creator@example.com" }),
+});
 
 const enabledEnv = {
   enabled: true as const,

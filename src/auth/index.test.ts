@@ -69,7 +69,7 @@ describe("@/auth with no environment, as during `next build`", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", body: new URLSearchParams({ email: "creator@example.com" }) }));
     expect(get.status).toBe(404);
     expect(post.status).toBe(404);
     expect((await get.json()).error.code).toBe("not_found");
@@ -110,7 +110,7 @@ describe("@/auth when enabled", () => {
     enable();
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", body: new URLSearchParams({ email: "creator@example.com" }) }));
     expect(await get.text()).toBe("inner get");
     expect(await post.text()).toBe("inner post");
   });
