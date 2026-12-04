@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted as a decision.** Founder ruling R3, 3 December 2026. **The PRD text does not yet say this. PRD §1.5 change control (version bump, Appendix B, founder approval) is pending.** |
+| **Status** | **Accepted as a decision.** Founder ruling R3, 3 December 2026. **The PRD text does not yet say this. PRD §1.5 change control was approved on 4 December 2026 (R31, [ADR-032](ADR-032-prd-change-control-approved.md)); the PRD edit itself is not yet made.** |
 | **Date** | 3 December 2026 |
 | **Author** | Principal Software Architect (records the ruling; did not make it) |
 | **Ruling (verbatim)** | "R3 (OQ-11, 15): offers get a required title at publish, prefilled from the product name. Offer columns are nullable while status is draft, with a database check that they are required once published." |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted as a decision.** Founder ruling R14, 3 December 2026. **The PRD says "once" in four places. PRD §1.5 change control is pending.** |
+| **Status** | **Accepted as a decision.** Founder ruling R14, 3 December 2026. **The PRD says "once" in four places. PRD §1.5 change control was approved on 4 December 2026 (R31, [ADR-032](ADR-032-prd-change-control-approved.md)); the PRD edit itself is not yet made. R29 ([ADR-030](ADR-030-no-revision-after-acknowledgement.md)) bars founder revision after acknowledgement.** |
 | **Date** | 3 December 2026 |
 | **Author** | Principal Software Architect (records the ruling; did not make it) |
 | **Ruling (verbatim)** | "R14: statement versions are sequential. A founder revision and an integrity correction each add a version, with no cap." |

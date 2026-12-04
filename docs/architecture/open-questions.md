@@ -1,8 +1,8 @@
 # Open questions: conflicts and gaps found during the architecture baseline
 
-**Status:** Partly resolved. On 3 December 2026 the founder ruled on R1 to R16. Each ruling has an ADR in `docs/adr/`. The "Resolution log" below lists which entries a ruling closed, which it closed in part, and what remains. Entries not in the log are still open. The Principal Software Architect recorded each question and made no choice; the rulings are the founder's. Where `AGENTS.md` §2 says two authoritative documents that conflict must be escalated to the founder, "Decision owner" says so.
+**Status:** Partly resolved. On 3 December 2026 the founder ruled on R1 to R16; on 4 December 2026 on R17 to R31. Each ruling has an ADR in `docs/adr/`. The "Resolution log" below lists which entries a ruling closed, which it closed in part, and what remains. Entries not in the log are still open. The Principal Software Architect recorded each question and made no choice; the rulings are the founder's. Where `AGENTS.md` §2 says two authoritative documents that conflict must be escalated to the founder, "Decision owner" says so.
 **Scope:** every conflict or gap found between PRD v1.3 and FES-001 v1.1 (Part 1). Parts 2 and 3 record related conflicts found between those documents and the repository instructions, and gaps inside the PRD that block the data model. They are separate because they came up during the same read and would otherwise be lost. Part 4 records questions raised by the rulings themselves.
-**Date:** 2 December 2026. Updated 3 December 2026 for rulings R1 to R16.
+**Date:** 2 December 2026. Updated 3 December 2026 for rulings R1 to R16 and 4 December 2026 for rulings R17 to R31.
 
 How to read an entry: **Sources** gives the locations. **Finding** says what conflicts or is missing. **Impact** says what goes wrong if it is left. **Decision owner** says who must decide. **Blocks** names the first work that cannot proceed safely.
 
@@ -34,6 +34,21 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 | Landing microcopy conflict (not an OQ entry) | R11 | [ADR-012](../adr/ADR-012-banned-word-negated-forms.md) | Resolved. O-18 wording is OQ-57 |
 | PRD §7.9 / R25 (not an OQ entry) | R13 | [ADR-014](../adr/ADR-014-soft-launch-outreach-limit.md) | Confirmed. Cap value is OQ-58 |
 | Runbook open items (refunds, suspension) | R16 | [ADR-017](../adr/ADR-017-draft-policy-defaults.md) | Draft only, pending counsel (O-21). Refund interaction is OQ-52 |
+| PRD §10.6.3 versus US-05, F-47 (not an OQ entry) | R17 (**PRD**) | [ADR-018](../adr/ADR-018-tracking-links-at-creator-confirmation.md) | Resolved. Links are created at creator confirmation |
+| `terms_hash` algorithm (not an OQ entry) | R18 | [ADR-019](../adr/ADR-019-terms-hash-sha256-canonical-json.md) | Resolved. Versioning of the canonical form is OQ-62 |
+| Metric validation (Backend GAP-11, not an OQ entry) | R19 | [ADR-020](../adr/ADR-020-settlement-rejects-invalid-metrics.md) | Resolved for negative, fractional and NaN. Other non-integers are OQ-63 |
+| Wrapper links (Backend, PR #44; EC-36) | R20 | [ADR-021](../adr/ADR-021-wrapper-links-fail-closed.md) | Resolved. Wrapper page is a launch blocker |
+| OQ-17 (part) | R21 | [ADR-022](../adr/ADR-022-prd-governs-apply-form.md) | Partly. Apply-form fields and the 18+ checkbox follow the PRD. Other creator-profile fields in OQ-17 are open |
+| Terms confirmation (Frontend, not an OQ entry) | R22 (**PRD**) | [ADR-023](../adr/ADR-023-creator-confirms-terms-within-72h.md) | Resolved. Creator-only, 72 h |
+| Apply label (Frontend, not an OQ entry) | R23 | [ADR-024](../adr/ADR-024-apply-label-strongest.md) | Resolved |
+| Sign-in `returnTo` (Frontend, not an OQ entry) | R24 | [ADR-025](../adr/ADR-025-signin-returnto-allowlist-and-hmac.md) | Resolved in principle. Payload, expiry and failure behaviour are OQ-61 |
+| OQ-05 (CSRF clause), QA F-07 | R25 (**PRD**) | [ADR-026](../adr/ADR-026-csrf-samesite-origin-sec-fetch-site.md) | Resolved for browser requests. Missing headers and signed endpoints are OQ-60 |
+| OQ-54 | R26 | [ADR-027](../adr/ADR-027-disputed-exits-confirmed.md) | Resolved for destinations and actors. Windows and the dispute count remain |
+| OQ-53 | R27 | [ADR-028](../adr/ADR-028-switch-off-reachability-check-t19.md) | Resolved. PRD T19 and EC-36 need editing |
+| OQ-55 | R28 | [ADR-029](../adr/ADR-029-open-questions-pointer-stub.md) | Resolved |
+| OQ-39 (part) | R29 | [ADR-030](../adr/ADR-030-no-revision-after-acknowledgement.md) | Partly. Founder revision after acknowledgement is closed. The integrity-correction path is OQ-59 |
+| ADR-011 consequence | R30 | [ADR-031](../adr/ADR-031-validate-terms-before-publish.md) | Resolved. Release-gate item |
+| PRD change control | R31 | [ADR-032](../adr/ADR-032-prd-change-control-approved.md) | Approved for ten rulings. PRD edits are a separate PR |
 
 ## Index
 
@@ -97,6 +112,11 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 | OQ-56 | Idempotency-Key scope and same-key behaviour | 4 | `/api/v1` handlers |
 | OQ-57 | Banned-word rule and the Polar request wording (O-18) | 4 | Polar request |
 | OQ-58 | Seeded-list cap: "about 15" versus 15 | 4 | F-34 script |
+| OQ-59 | "Platform integrity correction" after acknowledgement | 4 | Statement revise |
+| OQ-60 | Origin / Sec-Fetch-Site: missing headers and signed endpoints | 4 | `/api/v1` mutation check |
+| OQ-61 | Signed `returnTo`: payload, expiry, failure behaviour | 4 | Sign-in |
+| OQ-62 | Canonical JSON: version tag for stored hashes | 4 | Accept, receipts |
+| OQ-63 | Settlement metrics: Infinity and out-of-range values | 4 | Settlement engine |
 
 ---
 
@@ -491,6 +511,8 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 
 ### OQ-39. Statement revision and supersession
 
+- **Further ruling (R29, [ADR-030](../adr/ADR-030-no-revision-after-acknowledgement.md)).** After acknowledgement the founder cannot revise; only a platform integrity correction can (OQ-59).
+
 - **Partly resolved (R14, [ADR-015](../adr/ADR-015-statement-versions-sequential.md); PRD change control pending).** Versions are sequential. A founder revision and an integrity correction each add a version, with no cap. Still open: which deal state applies while a new version awaits acknowledgement; whether a prior "marked paid" carries over; what the receipt points to; whether revision is allowed after `paid_marked`, `completed` or `disputed`.
 
 - **Sources:** PRD US-11 edge case, §10.5.5, `settlements` (`version`, `revision_reason`, `unique (deal_id, version)`), `receipts.settlement_id`.
@@ -626,6 +648,8 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 
 ### OQ-53. Tick T19 reachability check under R4
 
+- **Resolved (R27, [ADR-028](../adr/ADR-028-switch-off-reachability-check-t19.md)).** T19 is switched off at launch. The PRD T19 and EC-36 text needs editing.
+
 - **Sources:** ADR-005; PRD §10.11 T19, EC-36.
 - **Finding:** T19 fetches a URL derived from the product URL. R4 says no product URL fetch at launch.
 - **Impact:** Either a user-URL fetch ships with no SSRF design, or EC-36's alert and "Temporarily unavailable" state are dropped.
@@ -635,6 +659,8 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 
 ### OQ-54. `disputed` exits: destinations, actors, windows
 
+- **Resolved in part (R26, [ADR-027](../adr/ADR-027-disputed-exits-confirmed.md)).** Destinations and actors are confirmed as in ADR-010. Windows, the `payment_confirmations.kind` value and the dispute count are still open.
+
 - **Sources:** ADR-010 section 3; PRD §10.5.3; FES-001 §17.4; E-18.
 - **Finding:** R9 gives `disputed` exits to resolved states, each writing a signed receipt, but names no destination, actor, guard or window. The Architect proposed `disputed` to `completed` (creator) and `disputed` to `completed_unacknowledged` (founder). `payment_confirmations.kind` has no "resolved" value. Whether the dispute count survives resolution is not stated.
 - **Impact:** Backend cannot write the transitions, and QA cannot write the matrix, without these.
@@ -642,6 +668,8 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 - **Blocks:** Deal state machine.
 
 ### OQ-55. `OPEN_QUESTIONS.md` stub versus the single list
+
+- **Resolved (R28, [ADR-029](../adr/ADR-029-open-questions-pointer-stub.md)).** The stub is a one-line pointer.
 
 - **Sources:** ADR-008 (R7), ADR-009 (R8).
 - **Finding:** R7 keeps the list in `docs/architecture/open-questions.md`. R8 asks for a `docs/OPEN_QUESTIONS.md` stub.
@@ -676,3 +704,48 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 - **Recommendation:** cap at 15, from config.
 - **Decision owner:** Founder.
 - **Blocks:** F-34 script.
+
+### OQ-59. "Platform integrity correction" after acknowledgement
+
+- **Sources:** ADR-030 (R29); ADR-015 (R14).
+- **Finding:** R29 allows a new statement version after acknowledgement only through a platform integrity correction. Nothing says who triggers it (operator, founder request, automatic), how it is audited, or what the creator sees and must re-acknowledge.
+- **Impact:** A genuine error after acknowledgement has no defined remedy, or the path gets built ad hoc.
+- **Recommendation:** operator-only, with a reason, an audit row, a new signed version and a fresh creator acknowledgement.
+- **Decision owner:** Founder.
+- **Blocks:** Statement revise endpoint.
+
+### OQ-60. Origin / Sec-Fetch-Site: missing headers and signed endpoints
+
+- **Sources:** ADR-026 (R25); PRD §10.6.1; QA finding F-07.
+- **Finding:** R25 checks `Origin` and `Sec-Fetch-Site` on every mutating request. It does not say what happens when both are absent (non-browser clients, old browsers), or whether signed machine endpoints (webhooks, cron, ingest) are exempt.
+- **Impact:** Either legitimate machine calls are rejected, or the check is bypassed by omitting headers.
+- **Recommendation:** reject a cookie-authenticated mutation with neither header; exempt only endpoints authenticated by a signature or secret, and test both.
+- **Decision owner:** Founder; QA/Security reviews.
+- **Blocks:** The shared mutation check.
+
+### OQ-61. Signed `returnTo`: payload, expiry, failure behaviour
+
+- **Sources:** ADR-025 (R24); FES-001 sign-in spec.
+- **Finding:** R24 requires an allowlist plus an HMAC with a server secret. Not stated: what is signed (path only or path and timestamp), expiry, the secret's name and rotation, and what happens on failure.
+- **Impact:** Replay of old links, or breakage when the secret rotates.
+- **Recommendation:** sign path and a short expiry; on any failure go to the default landing page.
+- **Decision owner:** Founder; Backend proposes.
+- **Blocks:** Sign-in redirect.
+
+### OQ-62. Canonical JSON: version tag for stored hashes
+
+- **Sources:** ADR-019 (R18).
+- **Finding:** `terms_hash` and receipt hashes are only verifiable while the canonicalisation never changes. No version tag is stored.
+- **Impact:** A future change to key order or number formatting makes old hashes unverifiable.
+- **Recommendation:** freeze the rules, publish fixed test vectors, and store a `canon_version` alongside any hash.
+- **Decision owner:** Founder; Architect and QA review.
+- **Blocks:** Accept endpoint, receipts.
+
+### OQ-63. Settlement metrics: Infinity and out-of-range values
+
+- **Sources:** ADR-020 (R19); PRD §10.7.1.
+- **Finding:** R19 names negative, fractional and NaN. `Infinity` and integers above the safe range are not named.
+- **Impact:** A value outside the named cases could still reach the engine.
+- **Recommendation:** accept only safe non-negative integers; reject everything else.
+- **Decision owner:** Founder.
+- **Blocks:** Settlement engine guard.
