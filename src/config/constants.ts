@@ -39,3 +39,6 @@ export const SESSION_MAX_AGE_DAYS = 30;
 // How often an active session's expiry is pushed forward (Auth.js `updateAge`).
 // The PRD does not specify it; one day keeps writes low and still gives a 30-day rolling window.
 export const SESSION_REFRESH_HOURS = 24;
+
+// C-20: a second open of the same link by the same visitor inside this window is not a unique click.
+export const CLICK_DEDUPE_MINUTES = 30;
