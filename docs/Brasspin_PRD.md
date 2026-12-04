@@ -9,7 +9,7 @@ date: "2026-12-01"
 
 | | |
 |---|---|
-| **Version** | 1.3 (consolidated build baseline; supersedes 1.2, 1.1 and 1.0). Aligned with **FES-001 v1.1**, the Frontend Design & Content Specification |
+| **Version** | 1.4 (founder change control of 4 December 2026, see §1.5.1; builds on 1.3, the consolidated build baseline that supersedes 1.2, 1.1 and 1.0). Aligned with **FES-001 v1.1**, the Frontend Design & Content Specification |
 | **Date** | Tuesday 1 December 2026 |
 | **Owner** | Founder (solo builder) |
 | **Build window** | Tuesday 1 December – Monday 14 December 2026 (14 days) |
@@ -128,6 +128,25 @@ These rules exist to stop gold-plating, hallucination and missed business logic.
 ## 1.5 Change control
 
 Any change to scope, money logic, data model or state machines requires: (a) a one-paragraph Architecture Decision Record in `/docs/adr/`, (b) an update to this document's version and Appendix B, (c) founder approval. Cosmetic copy and style fixes do not.
+
+### 1.5.1 Change log
+
+Version 1.4, 4 December 2026. The founder approved change control for rulings R3, R6, R9, R10, R12, R14, R15, R17, R22 and R25 (ruling R31, ADR-032). Each row says what changed in this document. The ADR holds the context and alternatives. Appendix B records one decision per ruling (D-40 to D-49).
+
+| Ruling | ADR | PRD location | Change |
+|---|---|---|---|
+| R3 | ADR-004 | §10.4.2 `offers` | Eleven columns (`title`, `product_url`, `objective`, `deliverable_type`, `audience_problem`, `must_show`, `no_go`, `platforms`, `usage_rights`, `terms`, `slots_total`) are nullable while the offer is a draft; the `offers_published_complete_check` constraint requires them once it is not |
+| R6 | ADR-007 | F-04; C-16; Appendix J row 35 | "Performance only" and the rev-share-only label are removed; `MIN_BASE_CENTS` has no exemption |
+| R9 | ADR-010 | §10.4.2 `deals.status`; §10.4.5; §10.5.3 | Default is `awaiting_confirmation`; `disputed` exits to `completed` (creator) or `completed_unacknowledged` (founder), each with an audit row and a signed receipt (destinations confirmed by R26, ADR-027) |
+| R10 | ADR-011 | Appendix E `validateTerms`; §7.5.2 | Tier amounts must be non-decreasing in the views, customers and revenue ladders; equal amounts are allowed |
+| R12 | ADR-013 | Appendix C O-15; Appendix J row 47 | Founding Partner is the badge, plus the free first listing; no priority |
+| R14 | ADR-015 | US-11 edge cases; US-10 edge cases; §10.5.5; §10.6.2 | "Once" is removed from statement revision; versions are sequential with no cap |
+| R15 | ADR-016 | §10.6.1 | `Idempotency-Key` is required on publish and on mark-paid, acknowledge, dispute and revise. The endpoint list is the ADR-016 proposal; open question OQ-56 asks the founder to confirm it |
+| R17 | ADR-018 | §10.6.3 accept example | `deliverables` is `[]`; tracking links are created at creator confirmation |
+| R22 | ADR-023 | F-47 | Renamed "Creator terms confirmation"; the founder's agreement is the published offer |
+| R25 | ADR-026 | §10.6.1 | The per-request CSRF token is replaced by `SameSite=Lax` cookies plus `Origin` and `Sec-Fetch-Site` checks on every mutating request |
+
+Not changed in this version, because they were not on the approved list: D-31 and §3 wording that says "mutual" (R22), T19 and EC-36 (R27, ADR-028), and the "revise" rules after acknowledgement (R29, ADR-030).
 
 ---
 
@@ -1094,10 +1113,10 @@ Scenario: Partial delivery is prorated
 
 - **Edge cases:**
   - No approved deliverables → no statement; deal becomes `lapsed`.
-  - Flagged conversions (integrity) → excluded and listed as "under review"; statement v1 issues without them; a corrected v2 may be issued when cleared (once).
+  - Flagged conversions (integrity) → excluded and listed as "under review"; statement v1 issues without them; a corrected version may be issued when cleared.
   - Refund after the statement → no clawback in V1 (stated in the terms the creator saw); the founder chose the measurement window knowing this.
   - Terms invalid at settlement time (should be impossible) → job fails loudly, operator alerted, no statement issued.
-  - Founder mismatch claims after issue → they use the one-time "Revise statement" with a reason (US-11).
+  - Founder mismatch claims after issue → they use "Revise statement" with a reason (US-11); each revision adds a version and there is no cap.
   - Rounding → integer cents, floor on proration; never fractional cents.
   - A tier is reached and then lost (refund before settlement) → the progress meter drops; the unlock email says "provisional"; only the statement is final.
   - Offer has a commercial ladder → the builder defaults the measurement window to 30 days and the Statement shows the date of the last data sync.
@@ -1145,7 +1164,7 @@ Scenario: Founder does not pay
   - Creator receives money but never clicks → `completed_unacknowledged`; no penalty to the founder's timeliness (the money was marked on time).
   - Founder clicks "paid" falsely → creator disputes; the Pay Record shows a dispute count (only counts, never free text).
   - Partial payment → founder enters the amount; creator may acknowledge or dispute.
-  - Revise statement once → v2 supersedes v1; both are visible; creator must acknowledge v2.
+  - Revise statement → a new version supersedes the previous one; every version stays visible; the creator must acknowledge the new version. Versions are sequential and there is no cap (R14).
   - Currency other than USD → V1 is USD statement only; payment method can be any, the founder converts off-platform.
   - Fraud suspicion → operator can void a receipt (audit logged).
 
@@ -1377,13 +1396,13 @@ Scenario: Email rules
 | **F-01** | Auth and roles | Zero-friction entry; one person can be founder and creator | Email magic link (15-min, single use), optional Google sign-in. Session 30 days rolling. `is_founder`, `is_creator` flags set by action. One onboarding question: "Post offers or get paid for content?" | US-01/04 sign-in tests pass; token reuse blocked | P0 · M · v1.0, T3 |
 | **F-02** | Startup profile | Trust context | Name, website, one-liner (≤120), logo, country. Optional "Show verified revenue" (F-33). | Fields validate; logo ≤1 MB png/jpg/webp | P0 · S · v1.0 |
 | **F-03** | Offer builder (single form) | Publish in ≤3 min | 8 required fields; Advanced: angle cards (≤3), proof vault (F-27), suggested CTA, "product in the first 15 seconds" toggle, link-page settings (F-13), formats, regions, languages, beginner-friendly, follower minimum, experiment mode (F-35). Templates by startup type and "Launch week push". Autosave. Split nudge for budgets ≥ C-46. | US-01 passes | P0 · L · v1.0, T1, T3 |
-| **F-04** | Pay block and Performance Escalator builder | Clear, settleable pay; the founder sees the maximum they can owe | Base pay for N deliverables. Ladders (§7.5): views, paid customers, net revenue, per-conversion. Caps (bonus, total). Window 7/14/30 days. Labels: Rev-share-only ("No guaranteed base pay"), "Cash + open to equity discussion" (F-37), payout schedule (F-38). Terms serialised as `Terms` (Appendix E). | Invalid combinations rejected with specific messages; golden tests and property tests pass | P0 · L · Diff · v1.0, ESC |
+| **F-04** | Pay block and Performance Escalator builder | Clear, settleable pay; the founder sees the maximum they can owe | Base pay for N deliverables. Ladders (§7.5): views, paid customers, net revenue, per-conversion. Caps (bonus, total). Window 7/14/30 days. Labels: "Cash + open to equity discussion" (F-37), payout schedule (F-38). Terms serialised as `Terms` (Appendix E). | Invalid combinations rejected with specific messages; golden tests and property tests pass | P0 · L · Diff · v1.0, ESC |
 | **F-05** | Listing payment and founding cohort | Only revenue | First 30 founders: first listing free + badge. Else Polar checkout $39 for 30 days. Webhook, idempotent, reconciliation. | US-02 passes | P0 · M · v1.0 |
 | **F-06** | Public board and offer pages | Free distribution | `/offers` filters (niche, format, region, language, beginner-friendly, pay type, "has performance bonus"), indexable pages with structured data, OG card. Hero copy is outcome-first ("Get paid $150–$1,000 to demo AI and SaaS tools. Zero cold DMs."), shown only while live offers match the range. | US-03 passes; Lighthouse SEO ≥ 90 | P0 · M · v1.0 |
 | **F-08** | Creator application and just-in-time profile | Lowest supply friction | US-04 form incl. angle pick, product-use answer, formats, audience countries (self-reported). | US-04 passes | P0 · M · v1.0, T2 |
 | **F-09** | Social handle verification | Trust signal without heavy integrations | YouTube: public API key and a code in the channel description (no creator login). X, TikTok and Instagram: a code in the bio where the platform allows it, otherwise self-reported with a clear label; API connection through F-40 once approved. The status label appears everywhere. | Verified or self-reported label correct on every surface | P0 · M · v1.0 |
 | **F-10** | Applicant review, slots, terms snapshot | Core decision | Cards with proof signals (F-31); accept/decline; slot counter; snapshot + hash; 7-day auto-close. | US-05 passes | P0 · M · v1.0 |
-| **F-47** | **Mutual terms confirmation** | Neither side can silently change the deal; the creator agrees before work starts | After the founder accepts, the deal waits in `awaiting_confirmation`; the creator sees the frozen terms (base, ladders, caps, window, rights, dates, payment timing) and presses "Confirm these terms" within C-53 hours; otherwise the slot reopens with no reliability event. Material changes after confirmation need a new terms version both parties accept (V1: deadline extension only, F-45). | US-05 confirmation scenario passes | P0 · S · ChatGPT PERD §12.3 |
+| **F-47** | **Creator terms confirmation** | Neither side can silently change the deal; the creator agrees before work starts; the founder's agreement is the published offer (R22) | After the founder accepts, the deal waits in `awaiting_confirmation`; the creator sees the frozen terms (base, ladders, caps, window, rights, dates, payment timing) and presses "Confirm these terms" within C-53 hours; otherwise the slot reopens with no reliability event. Material changes after confirmation need a new terms version both parties accept (V1: deadline extension only, F-45). | US-05 confirmation scenario passes | P0 · S · ChatGPT PERD §12.3 |
 | **F-11** | Deal workspace and deliverables | One place to run the deal | Due dates, status, draft link, post URL, disclosure checkbox, one-time fix request, 3-day auto-approve. | US-06 passes | P0 · M · v1.0 |
 | **F-12** | Overdue engine | Replaces chasing | Reminders, 3-day grace, auto-lapse at 7 days past due, reliability events. No suspensions. | US-13 passes | P0 · M · v1.0 |
 | **F-15** | Metric snapshots and evidence | Verified where possible; honest labels elsewhere | YouTube Data API snapshot at window end; creator-reported + screenshots otherwise; founder accept/exclude. Platform adapters in F-40. | US-09 passes | P0 · M · v1.0 |
@@ -1536,7 +1555,7 @@ Reference example (ChatGPT's): $150 base, +$150 at 10 paid customers, +$400 at $
 ### 7.5.2 Founder experience: the Escalator Builder
 
 - Presets: "Simple ($ base + one customer milestone)", "Revenue chaser", "Views and customers", "Custom".
-- Each ladder is a small table (threshold → amount) with inline validation (ascending, positive, whole dollars).
+- Each ladder is a small table (threshold → amount) with inline validation (thresholds ascending, amounts never decreasing, positive, whole dollars).
 - A fixed sticky box states, in plain language: "You will pay $150. You could pay up to $700 more if all targets are reached. The most you can pay is $700." and a "What if nothing happens?" line that equals the base.
 - Warnings, not blocks, for unusual combinations: bonuses more than 5 × base; a revenue tier above the founder's price × 10; windows shorter than the product's trial length.
 - Commercial ladders require a verified source (US-01 edge case) and default the window to 30 days.
@@ -2188,7 +2207,7 @@ All values live in `/lib/config.ts`. Changing one is a one-line change, never a 
 | C-13 | `PAYMENT_OVERDUE_DAYS` | 14 | Logged to Pay Record |
 | C-14 | `MAX_SLOTS_PER_OFFER` | 10 | |
 | C-15 | `MAX_ANGLE_CARDS` | 3 | |
-| C-16 | `MIN_BASE_CENTS` | 2500 | Unless rev-share-only |
+| C-16 | `MIN_BASE_CENTS` | 2500 | No exemption (R6); every offer has a base of at least this |
 | C-17 | `MAX_TOTAL_CAP_CENTS` | 1,000,000 | $10,000 |
 | C-18 | `MAX_DELIVERABLES_PER_DEAL` | 30 | |
 | C-19 | `EVIDENCE_LIMITS` | 5 files · 5 MB · png/jpeg/webp | EXIF stripped |
@@ -2327,27 +2346,27 @@ create table offers (
   slug text not null unique,
   status text not null default 'draft' check (status in
     ('draft','pending_payment','live','paused','filled','expired','closed')),
-  title text not null check (char_length(title) between 5 and 100),
-  product_url text not null,
-  objective text not null check (objective in ('signups','trials','purchases','ugc_assets','traffic')),
-  deliverable_type text not null check (deliverable_type in
+  title text check (char_length(title) between 5 and 100),
+  product_url text,
+  objective text check (objective in ('signups','trials','purchases','ugc_assets','traffic')),
+  deliverable_type text check (deliverable_type in
     ('ugc_production','sponsored_distribution','affiliate','hybrid')),
-  audience_problem text not null check (char_length(audience_problem) <= 600),
-  must_show text not null check (char_length(must_show) <= 400),
-  no_go text not null check (char_length(no_go) <= 400),
+  audience_problem text check (char_length(audience_problem) <= 600),
+  must_show text check (char_length(must_show) <= 400),
+  no_go text check (char_length(no_go) <= 400),
   angle_cards jsonb not null default '[]' check (jsonb_array_length(angle_cards) <= 3),
   content_formats text[] not null default '{}',
   target_regions text[] not null default '{}',
   target_languages text[] not null default '{}',
-  platforms text[] not null check (cardinality(platforms) >= 1),
+  platforms text[] check (cardinality(platforms) >= 1),
   min_followers int,
   follower_min_is_required boolean not null default false,
   beginner_friendly boolean not null default false,
-  usage_rights jsonb not null,                        -- {organic_repost, paid_ads_days, spark_code, cross_post, collab_post}
-  terms jsonb not null,                               -- Terms (Appendix E), validated by Zod + validateTerms
+  usage_rights jsonb,                                 -- {organic_repost, paid_ads_days, spark_code, cross_post, collab_post}
+  terms jsonb,                                        -- Terms (Appendix E), validated by Zod + validateTerms
   measurement_days smallint not null default 14 check (measurement_days in (7,14,30)),
   attribution_days smallint not null default 14 check (attribution_days in (7,14,30)),
-  slots_total smallint not null check (slots_total between 1 and 10),
+  slots_total smallint check (slots_total between 1 and 10),
   slots_filled smallint not null default 0 check (slots_filled between 0 and 10),
   require_draft_link boolean not null default false,
   disclosure_required boolean not null default true check (disclosure_required),
@@ -2358,7 +2377,16 @@ create table offers (
   listing_ends_at timestamptz,
   extension_used boolean not null default false,
   created_at timestamptz not null default now(),
-  check (slots_filled <= slots_total)
+  check (slots_filled <= slots_total),
+  -- R3 (ADR-004): the eleven columns above are nullable only while the offer is a draft.
+  constraint offers_published_complete_check check (
+    status = 'draft' or (
+      title is not null and product_url is not null and objective is not null
+      and deliverable_type is not null and audience_problem is not null
+      and must_show is not null and no_go is not null and platforms is not null
+      and usage_rights is not null and terms is not null and slots_total is not null
+    )
+  )
 );
 create index offers_live on offers(status, listing_ends_at);
 
@@ -2399,7 +2427,7 @@ create table deals (
   rebooked_from_deal_id uuid references deals(id),
   startup_id uuid not null references startups(id),
   creator_id uuid not null references creators(id),
-  status text not null default 'active' check (status in
+  status text not null default 'awaiting_confirmation' check (status in
     ('invited','active','measuring','awaiting_founder_review','statement_issued',
      'paid_marked','completed','completed_unacknowledged','disputed','cancelled','lapsed')),
   terms_snapshot jsonb not null,
@@ -2783,6 +2811,7 @@ alter table deals drop constraint deals_status_check,
     ('invited','awaiting_confirmation','expired_unconfirmed','active','measuring','awaiting_founder_review',
      'statement_issued','paid_marked','completed','completed_unacknowledged','disputed','cancelled','lapsed'));
 alter table deals add column confirm_by timestamptz, add column confirmed_at timestamptz;   -- F-47
+alter table deals alter column status set default 'awaiting_confirmation';                   -- R9 (ADR-010)
 
 -- Per-click attribution token (replaces deliverable-level bp_ref)
 alter table click_events add column click_token text unique;                                   -- minted on outbound/direct clicks only
@@ -2873,6 +2902,8 @@ awaiting_founder_review --decision or 3 days--> statement_issued
 statement_issued --founder marks paid--> paid_marked
 paid_marked --creator acknowledges--> completed  (receipt created)
 paid_marked --creator disputes--> disputed
+disputed --creator resolves--> completed                (R9, R26; writes an audit row and a signed receipt)
+disputed --founder resolves--> completed_unacknowledged (R9, R26; writes an audit row and a signed receipt)
 paid_marked --7 days--> completed_unacknowledged
 active --cancel (either, before any post)--> cancelled
 active --all deliverables lapsed/cancelled--> lapsed
@@ -2896,7 +2927,7 @@ pending|changes_requested --due + 3 days grace + founder cancel | +7 days auto--
 ```
 settlement v1 issued
    -> founder marks paid -> creator acknowledges | disputes | silence (7 days)
-   -> founder may "revise" ONCE with a reason -> v2 supersedes v1 -> creator must acknowledge v2
+   -> founder may "revise" with a reason -> the next version supersedes the previous one -> creator must acknowledge it (no cap on versions, R14)
 ```
 
 ## 10.6 API contracts
@@ -2904,8 +2935,8 @@ settlement v1 issued
 ### 10.6.1 Conventions
 
 - Base path `/api/v1`. JSON in and out. `application/json; charset=utf-8`.
-- Auth: session cookie (httpOnly, Secure, SameSite=Lax). CSRF: all state-changing requests require a same-origin check plus the Auth.js CSRF token.
-- **Idempotency:** `POST` endpoints that create things accept `Idempotency-Key`; repeats within 24 hours return the original result.
+- Auth: session cookie (httpOnly, Secure, SameSite=Lax). CSRF (R25, replaces the per-request token): every mutating request is checked for an allowed `Origin` and an allowed `Sec-Fetch-Site`, on top of `SameSite=Lax` cookies.
+- **Idempotency:** `POST` endpoints that create things accept `Idempotency-Key`; repeats within 24 hours return the original result. The header is **required** (R15) on `POST /offers/{id}/publish` and on `POST /deals/{id}/statement/mark-paid`, `/acknowledge`, `/dispute` and `/revise`; a request without it returns `422 validation_error` with `field: "Idempotency-Key"`, `rule: "required"`.
 - **Pagination:** cursor-based: `?limit=20&cursor=...`; response `{ items, next_cursor }`.
 - **Money:** integer cents, field names end with `_cents`.
 - **Time:** ISO 8601 UTC strings.
@@ -2958,7 +2989,7 @@ settlement v1 issued
 | Statement | `GET /deals/{id}/statement` | Parties | Latest + history |
 | | `POST /deals/{id}/statement/mark-paid` | Founder | |
 | | `POST /deals/{id}/statement/acknowledge` · `/dispute` | Creator | |
-| | `POST /deals/{id}/statement/revise` | Founder | Once |
+| | `POST /deals/{id}/statement/revise` | Founder | Requires `Idempotency-Key`; no limit on versions (R14) |
 | Receipts | `PATCH /receipts/{id}/visibility` | Creator (public/search), Founder (`show_spend`) | |
 | Pixel | `POST /pixel/site` · `POST /pixel/site/rotate-secret` · `GET /pixel/status` | Founder | |
 | Alerts | `POST /alerts/subscribe` · `GET /alerts/confirm` · `GET /alerts/unsubscribe` | Public | |
@@ -3015,7 +3046,7 @@ Response `201`: `{ "id": "...", "status": "draft", "slug": "make-5-short-videos-
 
 Response `201 { "application_id": "...", "status": "submitted" }`. `409 state_conflict` if offer not live or slots full; duplicate returns the existing application with `200`.
 
-**Accept** — `POST /api/v1/applications/{id}/accept` → `201 { "deal_id": "...", "terms_hash": "sha256...", "deliverables": [{ "id": "...", "tracking_url": "https://[APP_ORIGIN]/try/7K3M9QXA" }] }`
+**Accept** — `POST /api/v1/applications/{id}/accept` → `201 { "deal_id": "...", "terms_hash": "sha256...", "deliverables": [] }` (R17: tracking links are created when the creator confirms the terms, US-05 and F-47, not at accept)
 
 **Log a post** — `POST /api/v1/deliverables/{id}/posts`
 
@@ -3745,6 +3776,16 @@ Commercial ladders are available at launch through **signed server events** (Wav
 | D-37 | **Proposed revision of D-13:** dark tokens are defined now; dark mode ships in Wave 2; V1 still ships light only. D-13 remains Locked until the founder confirms | **Pending founder** |
 | D-38 | Document precedence: FES-001 governs visuals, components and UI copy; this PRD governs behaviour, money, states, data and scope. Conflicts are resolved by editing both | **Locked** |
 | D-39 | Offline and local storage policy (§9.8): offline cache of private deal data is opt-in and off by default; drafts hold form values only; consequential actions are never queued | **Locked** |
+| D-40 | Offer columns are nullable while draft; a CHECK requires them once published (R3, ADR-004) | **Locked** |
+| D-41 | V1 pay modes are Flat fee and Flat + bonus; no "Performance only"; no base exemption (R6, ADR-007) | **Locked** |
+| D-42 | Deal status defaults to `awaiting_confirmation`; `disputed` exits to `completed` or `completed_unacknowledged` with a signed receipt (R9, ADR-010; R26, ADR-027) | **Locked** |
+| D-43 | Bonus tier amounts are non-decreasing (R10, ADR-011) | **Locked** |
+| D-44 | Founding Partner is the badge plus the free first listing (R12, ADR-013) | **Locked** |
+| D-45 | Statement versions are sequential with no cap (R14, ADR-015) | **Locked** |
+| D-46 | `Idempotency-Key` is required on publish and payment-adjacent POSTs (R15, ADR-016) | **Locked** |
+| D-47 | Tracking links are created at creator confirmation (R17, ADR-018) | **Locked** |
+| D-48 | The creator confirms terms within 72 h; the published offer is the founder's agreement (R22, ADR-023) | **Locked** |
+| D-49 | CSRF uses `SameSite=Lax` plus `Origin` and `Sec-Fetch-Site` checks on every mutating request (R25, ADR-026) | **Locked** |
 
 # Appendix C. Open items and defaults
 
@@ -3766,7 +3807,7 @@ If an item is still open when the agent reaches it, the agent uses the default a
 | O-12 | Legal review of the equity-discussion label | Flag off until reviewed | Founder, before enabling |
 | O-13 | Refund-hold days | 14 | Founder, before D8 |
 | O-14 | Featured Boost activation timing | After Gate A | Founder, 29 Dec |
-| O-15 | Founding Partner perks beyond a free first listing | A badge and priority in the digest; no discounted reposts | Founder |
+| O-15 | Founding Partner perks beyond a free first listing | **Resolved (R12):** the badge only, plus the free first listing (D-04). Nothing implies priority; no discounted reposts | Founder |
 | O-16 | Wrapper short domain (`APP_SHORT_ORIGIN`) | Use `APP_ORIGIN` until set | Founder, D4 |
 | O-17 | Public feature-request board | Canny-style link or a Tally form | Founder, D12 |
 | O-18 | Wording and scope of the written request to Polar (describe the product as a software listing for a self-service marketplace, zero escrow); response archived | Send D1; fallback Paddle | Founder, D1–D4 |
@@ -3907,6 +3948,7 @@ export function validateTerms(t: Terms): string[] {
     v.tiers.forEach((tier, i) => {
       if (!isInt(tier.thresholdViews) || !isInt(tier.amountCents)) e.push(`views.tiers[${i}] must use non-negative integers`);
       if (i > 0 && tier.thresholdViews <= v.tiers[i - 1].thresholdViews) e.push("views.tiers thresholds must be strictly ascending");
+      if (i > 0 && tier.amountCents < v.tiers[i - 1].amountCents) e.push("views.tiers amounts must be non-decreasing");   // R10 (ADR-011)
     });
   }
   const c = t.bonus.conversions;
@@ -3920,6 +3962,7 @@ export function validateTerms(t: Terms): string[] {
     ladder.tiers.forEach((tier, i) => {
       if (!isInt(tier.threshold) || tier.threshold < 1 || !isInt(tier.amountCents)) e.push(`${name}.tiers[${i}] must use positive thresholds and non-negative integer amounts`);
       if (i > 0 && tier.threshold <= ladder.tiers[i - 1].threshold) e.push(`${name}.tiers thresholds must be strictly ascending`);
+      if (i > 0 && tier.amountCents < ladder.tiers[i - 1].amountCents) e.push(`${name}.tiers amounts must be non-decreasing`);   // R10 (ADR-011)
     });
   }
   return e;
@@ -4137,7 +4180,7 @@ Every idea from the four research reviews (T1–T4), the founder's notes, and th
 | 32 | Newsletter as a channel | T3 | **Built** | F-41 |
 | 33 | Cash + open to equity discussion | WR/equity critique | **Built as label, flag off** | F-37, O-12 |
 | 34 | Equity administration (percentages, vesting) | WR/equity critique | **Cut** | Legal exposure |
-| 35 | Rev-share-only with "No guaranteed base pay" badge | T3 | **Built** | F-04 |
+| 35 | Rev-share-only with "No guaranteed base pay" badge | T3 | **Removed (R6)**: V1 has Flat fee and Flat + bonus only | F-04 |
 | 36 | Payout schedule labels, batch with proration | T3 | **Built** | F-38 |
 | 37 | Interim statements | T3 | **Defer** | V1.1-4 |
 | 38 | Featured Boost ($99) | T3 | **Built dark** | F-39, D-22 |
@@ -4149,7 +4192,7 @@ Every idea from the four research reviews (T1–T4), the founder's notes, and th
 | 44 | 13-screen onboarding quiz | T3 | **Cut** | One question is enough |
 | 45 | Time-to-value events and repeat metrics | T3, T4 | **Built** | F-42, §14.2 |
 | 46 | Feature-request link in the footer | T3 | **Built** | F-43 |
-| 47 | Founding Partner perks | T3 | **Built (light)** | O-15 |
+| 47 | Founding Partner perks | T3 | **Built (badge only, R12)** | O-15 |
 | 48 | Pre-launch validation (waitlist, wrapper screenshot, pre-sale) | T3, T4 | **Built (process)** | §3.11 |
 | 49 | `/vs/[competitor]` pages | T4 | **Defer** | V1.1-7, only with sourced claims |
 | 50 | Automatic 14-day cooldown | T2 | **Cut** | D-24; reliability events only |

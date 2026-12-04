@@ -39,6 +39,9 @@ permissions:
   resource: src/config/env.ts
   effect: allow
 - action: edit
+  resource: src/app/try/**
+  effect: allow
+- action: edit
   resource: docs/Brasspin_PRD.md
   effect: deny
 - action: edit
@@ -118,10 +121,10 @@ permissions:
   effect: ask
 - action: shell
   resource: git push *
-  effect: ask
+  effect: allow
 - action: shell
   resource: gh pr create*
-  effect: ask
+  effect: allow
 - action: shell
   resource: pnpm build*
   effect: deny
