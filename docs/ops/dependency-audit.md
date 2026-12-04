@@ -1,0 +1,5 @@
+# Dependency audit (read-only)
+Observed package.json: Next 15, React 19, Drizzle ORM 0.45, drizzle-kit 0.31, ESLint 9, Vitest 5. PostCSS override >=8.5.18 is present; QA #38 cites patched 8.5.23, so verify resolved lockfile and advisory status, not just range.
+Requested drizzle-kit/esbuild advisory: investigate GHSA-67mh-4wv8-2f99 (development server cross-origin exposure); confirm resolved version and affected range via pnpm audit. Do not expose development servers publicly. Current applicability unverified.
+Licence review: generate pnpm licenses list and inspect direct/transitive licence files, notices and exceptions; MIT/Apache/BSD are expected for many packages but no exhaustive licence clearance is claimed.
+ESLint 9: plan migration to supported major after eslint-config-next compatibility is confirmed; test flat config, custom money and boundary rules, compare lint results. Backend owns package and lockfile changes. No dependency changes made. Needs another lane: run current audit, licence inventory and resolve advisories.
