@@ -9,22 +9,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  BRAND_DEAL_BUCKETS,
-  PRODUCT_USES,
+  ACTIVE_DEAL_BANDS,
+  PLATFORMS,
+  USES_PRODUCT_ANSWERS,
+  type ActiveDealBand,
   type ApplyDraft,
   type ApplyField,
-  type BrandDealBucket,
-  type ProductUse,
+  type Platform,
+  type UsesProduct,
 } from "./apply-draft";
 import { APPLY_LIMITS } from "./apply-limits";
-import type { ApplyErrors } from "./apply-validation";
+import { invalidLinkRows, codePoints, type ApplyErrors } from "./apply-validation";
 import { TermsCard } from "./terms-card";
+import { WorkLinksField } from "./work-links-field";
 
 export const APPLY_FIELD_IDS: Record<ApplyField, string> = {
-  angle: "apply-angle",
-  productUse: "apply-use",
-  link: "apply-link",
+  displayName: "apply-name",
+  pitch: "apply-pitch",
+  platform: "apply-platform",
+  usesProduct: "apply-use",
+  usesNote: "apply-use-note",
+  workLinks: "apply-link",
+  comprehensionNote: "apply-compre",
   terms: "apply-terms",
+  adult: "apply-adult",
 };
 
 export type ApplyNotice = { tone: "error" | "warn"; key: ApplyCopyKey };
@@ -33,6 +41,7 @@ export type ApplyFormProps = {
   offer: OfferView;
   draft: ApplyDraft;
   errors: ApplyErrors;
+  firstApplication: boolean;
   onChange: (patch: Partial<ApplyDraft>) => void;
   onBlur: (field: ApplyField) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -41,32 +50,85 @@ export type ApplyFormProps = {
   notice: ApplyNotice | null;
 };
 
-const USE_OPTIONS: readonly ChoiceOption<ProductUse>[] = PRODUCT_USES.map((value) => ({
+const USE_OPTIONS: readonly ChoiceOption<UsesProduct>[] = USES_PRODUCT_ANSWERS.map((value) => ({
   value,
   title: copy[`ap.use.${value}`],
   description: "",
 }));
 
-const DEAL_OPTIONS: readonly ChoiceOption<BrandDealBucket>[] = BRAND_DEAL_BUCKETS.map((value) => ({
+const PLATFORM_OPTIONS: readonly ChoiceOption<Platform>[] = PLATFORMS.map((value) => ({
+  value,
+  title: copy[`ap.platform.${value}`],
+  description: "",
+}));
+
+const DEAL_OPTIONS: readonly ChoiceOption<ActiveDealBand>[] = ACTIVE_DEAL_BANDS.map((value) => ({
   value,
   title: copy[`ap.deals.${value}`],
   description: "",
 }));
 
+const MAX_FOR_ERROR: Partial<Record<ApplyCopyKey, number>> = {
+  "ap.err.pitch.max": APPLY_LIMITS.PITCH_MAX,
+  "ap.err.note.max": APPLY_LIMITS.NOTE_MAX,
+  "ap.err.compre.max": APPLY_LIMITS.COMPREHENSION_MAX,
+  "ap.err.name": APPLY_LIMITS.DISPLAY_NAME_MAX,
+};
+
 function errorText(key: ApplyCopyKey | undefined, startup: string): string | undefined {
   if (key === undefined) return undefined;
   return fillCopy(copy[key], {
     startup,
-    min: APPLY_LIMITS.ANGLE_MIN,
-    max: APPLY_LIMITS.ANGLE_MAX,
+    max: MAX_FOR_ERROR[key] ?? APPLY_LIMITS.PITCH_MAX,
+    min: APPLY_LIMITS.DISPLAY_NAME_MIN,
   });
 }
 
-// S-10 (FES-001 section 17.2): the terms first, then four questions and one acknowledgement.
+type CheckboxProps = {
+  id: string;
+  label: string;
+  checked: boolean;
+  error: string | undefined;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+  onBlur: () => void;
+};
+
+function Tick({ id, label, checked, error, disabled, onChange, onBlur }: CheckboxProps) {
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+          onBlur={onBlur}
+          className="mt-1 size-5 shrink-0 accent-brand"
+        />
+        {label}
+      </label>
+      <div aria-live="polite">
+        {error ? (
+          <p id={errorId} className="text-caption text-disputed">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// S-10. The fields and behaviour are the PRD's (US-04, R21); the look and the wording are FES-001's.
 export function ApplyForm({
   offer,
   draft,
   errors,
+  firstApplication,
   onChange,
   onBlur,
   onSubmit,
@@ -88,22 +150,46 @@ export function ApplyForm({
 
       <TermsCard offer={offer} />
 
+      {firstApplication ? (
+        <FormField
+          label={copy["ap.name.label"]}
+          helper={copy["ap.name.helper"]}
+          error={errorText(errors.displayName, startup)}
+          disabled={submitting}
+          id={APPLY_FIELD_IDS.displayName}
+        >
+          {(control) => (
+            <Input
+              id={control.id}
+              name="displayName"
+              autoComplete="name"
+              value={draft.displayName}
+              onChange={(event) => onChange({ displayName: event.target.value })}
+              onBlur={() => onBlur("displayName")}
+              invalid={control.invalid}
+              disabled={control.disabled}
+              aria-describedby={control["aria-describedby"]}
+            />
+          )}
+        </FormField>
+      ) : null}
+
       <FormField
-        label={copy["ap.angle.label"]}
-        helper={copy["ap.angle.helper"]}
-        error={errorText(errors.angle, startup)}
-        counter={{ current: draft.angle.length, max: APPLY_LIMITS.ANGLE_MAX }}
+        label={copy["ap.pitch.label"]}
+        helper={copy["ap.pitch.helper"]}
+        error={errorText(errors.pitch, startup)}
+        counter={{ current: codePoints(draft.pitch), max: APPLY_LIMITS.PITCH_MAX }}
         disabled={submitting}
-        id={APPLY_FIELD_IDS.angle}
+        id={APPLY_FIELD_IDS.pitch}
       >
         {(control) => (
           <Textarea
             id={control.id}
-            name="angle"
+            name="pitch"
             rows={4}
-            value={draft.angle}
-            onChange={(event) => onChange({ angle: event.target.value })}
-            onBlur={() => onBlur("angle")}
+            value={draft.pitch}
+            onChange={(event) => onChange({ pitch: event.target.value })}
+            onBlur={() => onBlur("pitch")}
             invalid={control.invalid}
             disabled={control.disabled}
             aria-describedby={control["aria-describedby"]}
@@ -112,38 +198,45 @@ export function ApplyForm({
       </FormField>
 
       <ChoiceCards
-        name="productUse"
+        name="platform"
+        legend={copy["ap.platform.label"]}
+        helper={copy["ap.platform.helper"]}
+        error={errorText(errors.platform, startup)}
+        options={PLATFORM_OPTIONS}
+        value={draft.platform}
+        onChange={(platform) => onChange({ platform })}
+        onBlur={() => onBlur("platform")}
+        firstInputId={APPLY_FIELD_IDS.platform}
+        disabled={submitting}
+      />
+
+      <ChoiceCards
+        name="usesProduct"
         legend={copy["ap.use.label"]}
         helper={copy["ap.use.helper"]}
-        error={errorText(errors.productUse, startup)}
+        error={errorText(errors.usesProduct, startup)}
         options={USE_OPTIONS}
-        value={draft.productUse}
-        onChange={(productUse) => onChange({ productUse })}
-        onBlur={() => onBlur("productUse")}
-        firstInputId={APPLY_FIELD_IDS.productUse}
+        value={draft.usesProduct}
+        onChange={(usesProduct) => onChange({ usesProduct })}
+        onBlur={() => onBlur("usesProduct")}
+        firstInputId={APPLY_FIELD_IDS.usesProduct}
         disabled={submitting}
       />
 
       <FormField
-        label={copy["ap.link.label"]}
-        helper={copy["ap.link.helper"]}
-        error={errorText(errors.link, startup)}
+        label={copy["ap.note.label"]}
+        helper={copy["ap.note.helper"]}
+        error={errorText(errors.usesNote, startup)}
         disabled={submitting}
-        id={APPLY_FIELD_IDS.link}
+        id={APPLY_FIELD_IDS.usesNote}
       >
         {(control) => (
           <Input
             id={control.id}
-            name="link"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder={copy["ap.link.placeholder"]}
-            value={draft.link}
-            onChange={(event) => onChange({ link: event.target.value })}
-            onBlur={() => onBlur("link")}
+            name="usesNote"
+            value={draft.usesNote}
+            onChange={(event) => onChange({ usesNote: event.target.value })}
+            onBlur={() => onBlur("usesNote")}
             invalid={control.invalid}
             disabled={control.disabled}
             aria-describedby={control["aria-describedby"]}
@@ -151,43 +244,69 @@ export function ApplyForm({
         )}
       </FormField>
 
+      <WorkLinksField
+        links={draft.workLinks}
+        invalidRows={invalidLinkRows(draft)}
+        error={errorText(errors.workLinks, startup)}
+        firstInputId={APPLY_FIELD_IDS.workLinks}
+        disabled={submitting}
+        onChange={(workLinks) => onChange({ workLinks })}
+        onBlur={() => onBlur("workLinks")}
+      />
+
       <ChoiceCards
-        name="brandDeals"
+        name="activeDeals"
         legend={copy["ap.deals.label"]}
         helper={copy["ap.deals.helper"]}
         options={DEAL_OPTIONS}
-        value={draft.brandDeals}
-        onChange={(brandDeals) => onChange({ brandDeals })}
+        value={draft.activeDeals}
+        onChange={(activeDeals) => onChange({ activeDeals })}
         firstInputId="apply-deals"
         disabled={submitting}
       />
 
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor={APPLY_FIELD_IDS.terms}
-          className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink"
-        >
-          <input
-            id={APPLY_FIELD_IDS.terms}
-            type="checkbox"
-            checked={draft.termsAccepted}
-            disabled={submitting}
-            aria-invalid={errors.terms ? true : undefined}
-            aria-describedby={errors.terms ? "apply-terms-error" : undefined}
-            onChange={(event) => onChange({ termsAccepted: event.target.checked })}
-            onBlur={() => onBlur("terms")}
-            className="mt-1 size-5 shrink-0 accent-brand"
+      <FormField
+        label={copy["ap.compre.label"]}
+        helper={copy["ap.compre.helper"]}
+        error={errorText(errors.comprehensionNote, startup)}
+        disabled={submitting}
+        id={APPLY_FIELD_IDS.comprehensionNote}
+      >
+        {(control) => (
+          <Input
+            id={control.id}
+            name="comprehensionNote"
+            value={draft.comprehensionNote}
+            onChange={(event) => onChange({ comprehensionNote: event.target.value })}
+            onBlur={() => onBlur("comprehensionNote")}
+            invalid={control.invalid}
+            disabled={control.disabled}
+            aria-describedby={control["aria-describedby"]}
           />
-          {copy["ap.terms.ack"]}
-        </label>
-        <div aria-live="polite">
-          {errors.terms ? (
-            <p id="apply-terms-error" className="text-caption text-disputed">
-              {copy["ap.err.terms"]}
-            </p>
-          ) : null}
-        </div>
-      </div>
+        )}
+      </FormField>
+
+      <Tick
+        id={APPLY_FIELD_IDS.terms}
+        label={copy["ap.terms.ack"]}
+        checked={draft.termsAccepted}
+        error={errors.terms ? copy["ap.err.terms"] : undefined}
+        disabled={submitting}
+        onChange={(termsAccepted) => onChange({ termsAccepted })}
+        onBlur={() => onBlur("terms")}
+      />
+
+      {firstApplication ? (
+        <Tick
+          id={APPLY_FIELD_IDS.adult}
+          label={copy["ap.adult.ack"]}
+          checked={draft.adultAttested}
+          error={errors.adult ? copy["ap.err.adult"] : undefined}
+          disabled={submitting}
+          onChange={(adultAttested) => onChange({ adultAttested })}
+          onBlur={() => onBlur("adult")}
+        />
+      ) : null}
 
       <div className="pb-safe sticky bottom-0 z-10 flex flex-col gap-3 border-t border-line bg-paper py-3">
         {!online ? <InlineNotice tone="warn">{copy["ap.offline.blocked"]}</InlineNotice> : null}

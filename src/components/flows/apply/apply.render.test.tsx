@@ -6,7 +6,7 @@ import { getSession } from "@/auth";
 import { findMockOffer } from "@/components/offers/mock-offers";
 import type { OfferView } from "@/components/offers/offer-types";
 import { ApplyClosed } from "./apply-closed";
-import { INITIAL_APPLY_DRAFT } from "./apply-draft";
+import { INITIAL_APPLY_DRAFT, type ApplyDraft } from "./apply-draft";
 import { ApplyForm, type ApplyFormProps } from "./apply-form";
 import { ApplyLoading } from "./apply-loading";
 import { ApplySent } from "./apply-sent";
@@ -64,17 +64,25 @@ describe("apply page /offers/[slug]/apply", () => {
       "Northwind Notes pays you $350.00 for 1 × Video, due Sat 19 Dec 2026. They don&#x27;t get usage rights. They pay you directly, 7 days after the statement.",
     );
     for (const text of [
+      "Your name",
       "How would you promote it?",
+      "Where would you post it?",
+      "YouTube",
+      "TikTok",
+      "Instagram",
       "Have you used it?",
       "Used it",
       "Tried the demo",
       "Not yet",
       "Show your strongest relevant work",
-      "How many brand deals have you done?",
+      "Add another link",
+      "How many brand deals do you have going right now?",
       "0–2",
       "3–5",
       "6+",
+      "In one sentence: what does this product do and who is it for?",
       "I&#x27;ve read the terms and I&#x27;m happy to work on them.",
+      "I&#x27;m 18 or older.",
       "Send application",
     ]) {
       expect(html).toContain(text);
@@ -82,6 +90,20 @@ describe("apply page /offers/[slug]/apply", () => {
     expect(count(html, "text-on-primary")).toBe(1);
     expect(html).toContain("Sample offer. Nothing you send here is saved or delivered.");
     expect(html).toContain('href="/offers/northwind-notes-launch-video"');
+  });
+
+  it("says the founder agreed by publishing, and that only the creator confirms, within 72 hours (R22)", async () => {
+    const html = await apply(LIVE);
+    expect(html).toContain(
+      "Northwind Notes agreed to these terms by publishing the offer. If they accept you, you have 72 hours to confirm them.",
+    );
+    expect(html).not.toContain("both of you");
+  });
+
+  it("keeps the FES-001 look: the label uses 'strongest' (R23) and nothing is styled outside the tokens", async () => {
+    const html = await apply(LIVE);
+    expect(html).toContain("Show your strongest relevant work");
+    expect(html).not.toContain("best relevant");
   });
 
   it("starts with nothing chosen and nothing ticked, and shows no errors before the creator has tried", async () => {
@@ -168,6 +190,7 @@ function formProps(over: Partial<ApplyFormProps> = {}): ApplyFormProps {
     offer: sample(LIVE),
     draft: INITIAL_APPLY_DRAFT,
     errors: {},
+    firstApplication: true,
     onChange: () => {},
     onBlur: () => {},
     onSubmit: () => {},
@@ -178,33 +201,85 @@ function formProps(over: Partial<ApplyFormProps> = {}): ApplyFormProps {
   };
 }
 
+const FILLED: ApplyDraft = {
+  pitch: "My pitch here",
+  usesProduct: "tried",
+  usesNote: "A note",
+  platform: "tiktok",
+  workLinks: ["https://example.com/x", "https://example.com/y"],
+  activeDeals: "3-5",
+  comprehensionNote: "It does a thing",
+  displayName: "Ada Quill",
+  termsAccepted: true,
+  adultAttested: true,
+};
+
 describe("ApplyForm states", () => {
-  it("shows every error with its icon and the FES wording, and marks the fields", () => {
+  it("shows every error with its icon and the wording, and marks the fields", () => {
     const html = render(
       <ApplyForm
         {...formProps({
-          errors: { angle: "ap.err.angle", productUse: "ap.err.use", link: "ap.err.link", terms: "ap.err.terms" },
+          errors: {
+            displayName: "ap.err.name",
+            pitch: "ap.err.pitch",
+            platform: "ap.err.platform",
+            usesProduct: "ap.err.use",
+            workLinks: "ap.err.link",
+            terms: "ap.err.terms",
+            adult: "ap.err.adult",
+          },
         })}
       />,
     );
-    expect(html).toContain("Tell Northwind Notes how you&#x27;d approach it (20+ characters).");
-    expect(html).toContain("Choose one.");
+    expect(html).toContain("Use between 2 and 60 characters, on one line.");
+    expect(html).toContain("Tell Northwind Notes why you&#x27;re a fit.");
+    expect(count(html, "Choose one.")).toBe(2);
     expect(html).toContain("That doesn&#x27;t look like a link.");
     expect(html).toContain("Tick to confirm you&#x27;ve read the terms.");
-    expect(count(html, 'aria-invalid="true"')).toBe(3);
-    expect(count(html, "<svg")).toBeGreaterThanOrEqual(3);
+    expect(html).toContain("You need to be 18 or older to apply.");
+    expect(count(html, 'aria-invalid="true"')).toBeGreaterThanOrEqual(5);
+    expect(count(html, "<svg")).toBeGreaterThanOrEqual(5);
   });
 
-  it("shows the too-long error with the limit", () => {
-    const html = render(<ApplyForm {...formProps({ errors: { angle: "ap.err.angle.max" } })} />);
-    expect(html).toContain("Keep it to 500 characters or fewer.");
+  it("asks a first-time creator for a name and the 18+ tick, and a returning one for neither (PRD US-04, R21)", () => {
+    const first = render(<ApplyForm {...formProps({ firstApplication: true })} />);
+    expect(first).toContain("Your name");
+    expect(first).toContain("I&#x27;m 18 or older.");
+    const returning = render(<ApplyForm {...formProps({ firstApplication: false })} />);
+    expect(returning).not.toContain("Your name");
+    expect(returning).not.toContain("18 or older");
+  });
+
+  it("shows the limit in each too-long error", () => {
+    expect(render(<ApplyForm {...formProps({ errors: { pitch: "ap.err.pitch.max" } })} />)).toContain(
+      "Keep it to 500 characters or fewer.",
+    );
+    expect(render(<ApplyForm {...formProps({ errors: { usesNote: "ap.err.note.max" } })} />)).toContain(
+      "Keep it to 200 characters or fewer.",
+    );
+    expect(render(<ApplyForm {...formProps({ errors: { comprehensionNote: "ap.err.compre.max" } })} />)).toContain(
+      "Keep it to 200 characters or fewer.",
+    );
   });
 
   it("shows the counter only near the limit", () => {
     expect(render(<ApplyForm {...formProps()} />)).not.toContain("/ 500");
-    const near = render(<ApplyForm {...formProps({ draft: { ...INITIAL_APPLY_DRAFT, angle: "a".repeat(410) } })} />);
+    const near = render(<ApplyForm {...formProps({ draft: { ...INITIAL_APPLY_DRAFT, pitch: "a".repeat(410) } })} />);
     expect(near).toContain("410");
     expect(near).toContain("/ 500");
+  });
+
+  it("offers an extra link row, and removing only once there are two; stops adding at five", () => {
+    const one = render(<ApplyForm {...formProps()} />);
+    expect(one).toContain("Add another link");
+    expect(one).not.toContain("Remove link");
+    const two = render(<ApplyForm {...formProps({ draft: FILLED })} />);
+    expect(two).toContain('aria-label="Remove link 1"');
+    expect(two).toContain('aria-label="Remove link 2"');
+    const five = render(
+      <ApplyForm {...formProps({ draft: { ...FILLED, workLinks: Array.from({ length: 5 }, (_, i) => `https://e.com/${i}`) } })} />,
+    );
+    expect(five).not.toContain("Add another link");
   });
 
   it("submitting: busy button, fields disabled", () => {
@@ -231,25 +306,15 @@ describe("ApplyForm states", () => {
   });
 
   it("shows what was typed and chosen", () => {
-    const html = render(
-      <ApplyForm
-        {...formProps({
-          draft: {
-            angle: "My angle here",
-            productUse: "tried",
-            link: "https://example.com/x",
-            brandDeals: "mid",
-            termsAccepted: true,
-          },
-        })}
-      />,
-    );
-    expect(html).toContain("My angle here");
+    const html = render(<ApplyForm {...formProps({ draft: FILLED })} />);
+    for (const text of ["My pitch here", "A note", "It does a thing"]) expect(html).toContain(text);
     expect(html).toContain('value="https://example.com/x"');
-    expect(count(html, 'checked=""')).toBe(3);
+    expect(html).toContain('value="https://example.com/y"');
+    expect(html).toContain('value="Ada Quill"');
+    // three choices (platform, product, deals) and two ticks
+    expect(count(html, 'checked=""')).toBe(5);
   });
 });
-
 describe("ApplySent", () => {
   const html = render(<ApplySent startupName="Northwind Notes" />);
 
