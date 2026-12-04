@@ -1,12 +1,39 @@
 # Open questions: conflicts and gaps found during the architecture baseline
 
-**Status:** Open. **No item below has been resolved.** The Principal Software Architect recorded each one and made no choice. Where `AGENTS.md` §2 says two authoritative documents that conflict must be escalated to the founder, "Decision owner" says so.
-**Scope:** every conflict or gap found between PRD v1.3 and FES-001 v1.1 (Part 1). Parts 2 and 3 record related conflicts found between those documents and the repository instructions, and gaps inside the PRD that block the data model. They are separate because they came up during the same read and would otherwise be lost.
-**Date:** 2 December 2026.
+**Status:** Partly resolved. On 3 December 2026 the founder ruled on R1 to R16. Each ruling has an ADR in `docs/adr/`. The "Resolution log" below lists which entries a ruling closed, which it closed in part, and what remains. Entries not in the log are still open. The Principal Software Architect recorded each question and made no choice; the rulings are the founder's. Where `AGENTS.md` §2 says two authoritative documents that conflict must be escalated to the founder, "Decision owner" says so.
+**Scope:** every conflict or gap found between PRD v1.3 and FES-001 v1.1 (Part 1). Parts 2 and 3 record related conflicts found between those documents and the repository instructions, and gaps inside the PRD that block the data model. They are separate because they came up during the same read and would otherwise be lost. Part 4 records questions raised by the rulings themselves.
+**Date:** 2 December 2026. Updated 3 December 2026 for rulings R1 to R16.
 
 How to read an entry: **Sources** gives the locations. **Finding** says what conflicts or is missing. **Impact** says what goes wrong if it is left. **Decision owner** says who must decide. **Blocks** names the first work that cannot proceed safely.
 
 Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, components and UI copy; the PRD governs behaviour, money, states, data and scope. Many findings below fall across that line, which is why they are escalated and not settled.
+
+## Resolution log (founder rulings, 3 December 2026)
+
+"Resolved" means the ruling answers the entry as written. "Partly" says what remains open. Rulings marked **PRD** change PRD text and need founder change control (PRD §1.5) before the PRD says so.
+
+| Entry | Ruling | ADR | Result |
+|---|---|---|---|
+| OQ-01, OQ-02, OQ-03, OQ-04 | R1 | [ADR-002](../adr/ADR-002-source-layout.md) | Resolved. Residual drift on main is OQ-50 |
+| OQ-05 | R2 | [ADR-003](../adr/ADR-003-mutations-via-rest.md) | Resolved. Webhook, cron and ingest paths: see OQ-09 |
+| OQ-11 | R3 (**PRD**) | [ADR-004](../adr/ADR-004-offer-title-and-draft-columns.md) | Partly. Title resolved. Builder "Pitch" versus `startups.pitch` open |
+| OQ-15 | R3 (**PRD**) | ADR-004 | Partly. NOT NULL resolved. Concurrent-edit detection and draft-revision binding open (no revision column) |
+| OQ-19 | R4 | [ADR-005](../adr/ADR-005-no-product-url-fetch.md) | Resolved. Tick T19 is OQ-53 |
+| OQ-20 | R5 | [ADR-006](../adr/ADR-006-settlement-lint-exemption.md) | Resolved |
+| OQ-26 | R6 (**PRD**) | [ADR-007](../adr/ADR-007-remove-performance-only-pay-mode.md) | Resolved |
+| OQ-27 | R7 | [ADR-008](../adr/ADR-008-adr-and-open-question-locations.md) | Resolved. `AGENTS.md` amendment is the founder's |
+| OQ-30 | R1 | ADR-002 | Resolved. CODEOWNERS fixed in the same PR |
+| OQ-31 | R2 | ADR-003 | Partly. Only the `flows/*` server-action bullet. The rest is open |
+| OQ-32 | R8 | [ADR-009](../adr/ADR-009-docs-stubs-chore-pr.md) | Partly. Three stubs await the chore PR (see OQ-55). `docs/components.md` not covered |
+| OQ-36 | R9 | [ADR-010](../adr/ADR-010-deal-default-status-and-dispute-exits.md) | Resolved |
+| OQ-37 | R9 | ADR-010 | Partly. Only the `disputed` exits, and those await confirmation (OQ-54). Everything else in OQ-37 is open |
+| OQ-39 | R14 (**PRD**) | [ADR-015](../adr/ADR-015-statement-versions-sequential.md) | Partly. The "once" limits are resolved. State during an unacknowledged revision, carry-over of "paid", the receipt pointer and revision after `paid_marked`/`completed`/`disputed` are open |
+| OQ-43 | R15 | [ADR-016](../adr/ADR-016-rate-limits-append-only-role-idempotency.md) | Partly. Sign-in counter resolved. Other limiters, the `Idempotency-Key` store and every other bullet are open |
+| GAP-07 (QA, not an OQ entry) | R10 (**PRD**) | [ADR-011](../adr/ADR-011-bonus-tier-monotonicity.md) | Resolved |
+| PRD O-15 (not an OQ entry) | R12 | [ADR-013](../adr/ADR-013-founding-partner-badge-only.md) | Resolved: badge only |
+| Landing microcopy conflict (not an OQ entry) | R11 | [ADR-012](../adr/ADR-012-banned-word-negated-forms.md) | Resolved. O-18 wording is OQ-57 |
+| PRD §7.9 / R25 (not an OQ entry) | R13 | [ADR-014](../adr/ADR-014-soft-launch-outreach-limit.md) | Confirmed. Cap value is OQ-58 |
+| Runbook open items (refunds, suspension) | R16 | [ADR-017](../adr/ADR-017-draft-policy-defaults.md) | Draft only, pending counsel (O-21). Refund interaction is OQ-52 |
 
 ## Index
 
@@ -61,12 +88,23 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 | OQ-47 | `settle_after` has two definitions | 3 | T8 |
 | OQ-48 | Auth.js adapter shape versus the PRD `users` table | 3 | Auth |
 | OQ-49 | Per-table RLS policy set is not specified | 3 | Auth, tenant isolation |
+| OQ-50 | Layout drift on main after R1 | 4 | Scaffold clean-up |
+| OQ-51 | Draft offer slug when the title is empty | 4 | Offer create |
+| OQ-52 | Billing-error refund versus "refund pauses the offer" | 4 | Refund handling |
+| OQ-53 | Tick T19 reachability check under R4 | 4 | T19, EC-36 |
+| OQ-54 | `disputed` exits: destinations, actors, windows | 4 | State machine |
+| OQ-55 | `OPEN_QUESTIONS.md` stub versus the single list | 4 | Chore PR |
+| OQ-56 | Idempotency-Key scope and same-key behaviour | 4 | `/api/v1` handlers |
+| OQ-57 | Banned-word rule and the Polar request wording (O-18) | 4 | Polar request |
+| OQ-58 | Seeded-list cap: "about 15" versus 15 | 4 | F-34 script |
 
 ---
 
 # Part 1. PRD v1.3 versus FES-001 v1.1
 
 ### OQ-01. Source root: `src/` versus root-level folders
+
+- **Resolved (R1, [ADR-002](../adr/ADR-002-source-layout.md)).** The source root is `src/`, as in FES-001 §5. Residual drift on main is OQ-50.
 
 - **Sources:** PRD §10.2 "Repo layout" (`/app`, `/lib/...`, `/db`, `/emails`, `/tests`, `/docs`). FES-001 §5 (`src/app`, `src/lib`, `src/server`, ...). `AGENTS.md` §3 "Layout" uses root-style paths. `AGENTS.md` §1 and §8 use `src/config/brand.ts` and `src/styles/tokens.css`.
 - **Finding:** Two roots are specified. `AGENTS.md` uses both. Another agent's uncommitted scaffold in the main checkout uses `src/` (unverified, not on `main`).
@@ -76,6 +114,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-02. Layering: `lib/domain` + `lib/services` versus `server/` + `lib/`
 
+- **Resolved (R1, ADR-002).** Pure domain code is under `src/server/domain/`; I/O adapters are under `src/server/<area>/`; there is no `lib/services/`. Still open and tied to OQ-21: FES ER-04 (`server-only`) versus a client import of the settlement engine.
+
 - **Sources:** PRD §10.1 and §10.2: `/lib/domain` (pure, no I/O) and `/lib/services` (I/O). FES-001 §5: `src/server/` ("db, actions, queries, settlement import, auth") and `src/lib/` ("pure utilities: cn, money, dates, urls, a11y, analytics"). FES ER-03 dependency direction is `app -> flows -> kit -> ui -> lib`, with no `domain` layer.
 - **Finding:** The FES tree has no home for pure domain modules (settlement, states, integrity, validation) and no `services` layer. `lib/` in the FES means UI utilities. The PRD uses `lib/` for the domain. "Settlement import" under `server/` implies settlement lives elsewhere.
 - **Impact:** Where the single settlement implementation sits, and whether the ER-03 import rule allows `kit` and `flows` to reach it (the simulator needs it, see OQ-21).
@@ -83,6 +123,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** D1 scaffold; all Backend work.
 
 ### OQ-03. Location of the config constants file
+
+- **Resolved (R1, ADR-002).** `src/config/constants.ts`.
 
 - **Sources:** PRD §10.2, §10.3 and `AGENTS.md` §3, §4.6: `/lib/config.ts`. FES-001 §5 and ER-09: `src/config/constants.ts`. Role prompt (Architect step 2): `/lib/config.ts`.
 - **Finding:** Two names for the one file that holds every C-xx constant. FES also adds `config/feature-flags.ts` (see OQ-43).
@@ -92,6 +134,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-04. Placement of `db/`, `emails/`, `tests/`, `drizzle/` and `cn()`
 
+- **Resolved (R1, ADR-002).** Migrations in `drizzle/`; tests colocated plus `tests/` and `e2e/`; emails in `src/emails/` (Architect proposal); `cn()` at `src/lib/cn.ts`. `src/db/` placement is OQ-50.
+
 - **Sources:** PRD §10.2: `/db/schema.ts`, `/db/migrations`, `/emails`, `/tests/{unit,property,integration,e2e}`. FES-001 §5: none of these; `e2e/` at the repository root and `server/` for `db`. `.github/CODEOWNERS`: `/drizzle/`. FES §4.1 names `src/lib/cn.ts`; the shadcn default is `lib/utils.ts` (seen in the unverified scaffold).
 - **Finding:** Migrations are at `/db/migrations` (PRD) and `/drizzle/` (CODEOWNERS). Email templates have no FES home (`content/emails.ts` holds copy only). Test locations differ.
 - **Impact:** The first migration and the CODEOWNERS review gate must point to the same folder, or founder review of migrations is silently skipped.
@@ -99,6 +143,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** D1 scaffold; first migration.
 
 ### OQ-05. Mutation channel: REST `/api/v1` versus server actions
+
+- **Resolved (R2, [ADR-003](../adr/ADR-003-mutations-via-rest.md)).** Every mutation is a REST endpoint under `/api/v1`. No server actions for mutations.
 
 - **Sources:** PRD §10.6: every mutation is a REST endpoint under `/api/v1`, with `Idempotency-Key` (24 h replay), a same-origin check plus the Auth.js CSRF token, and error codes. FES ER-14 and §10.1: mutations are server actions validated by the same Zod schema, returning `Result<T>`. FES ER-07: every `flows/*` module exposes a server action. `AGENTS.md` §12 lists budgets for both "API p95" and "server actions p95". Role prompts: Backend owns `/app/api/*`; Frontend does not change APIs.
 - **Finding:** The documents do not say whether server actions are the browser-facing mutation path with REST kept only for webhooks, cron and ingest, or whether both exist. PRD idempotency, CSRF, `409 state_conflict` with `details.allowed`, and cursor pagination are defined only for REST.
@@ -131,6 +177,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** `/r/[id]`.
 
 ### OQ-09. Route inventory differs between PRD and the FES tree
+
+- **Still open, with a new question from R2 (ADR-003).** "Every mutation under `/api/v1`" read literally includes `POST /api/webhooks/polar`, `POST /api/cron/tick` and `POST /api/track/event`, which the PRD places outside `/api/v1`. ADR-003 does not move them. Founder: move them under `/api/v1`, or keep the PRD paths?
 
 - **Sources:** PRD §10.6.2, §10.10, §9.4 (S-33 `/tools/creator-roi-calculator`), §10.8.2 (`p.js`). FES-001 §5, §16.5.
 - **Finding:** Routes named by one document and absent from the other, or named differently:
@@ -169,6 +217,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-11. Offer title and pitch: builder fields do not match the schema
 
+- **Partly resolved (R3, [ADR-004](../adr/ADR-004-offer-title-and-draft-columns.md); PRD change control pending).** The offer gets a required title at publish, prefilled from the product name. Still open: the builder's required "Pitch" versus the optional `startups.pitch`.
+
 - **Sources:** PRD `offers.title` NOT NULL; `startups.pitch` nullable (on the startup, not the offer); PRD §10.6.3 sample body has `title`. FES-001 §15.3 Section 1 collects "Product URL" and "Pitch" (required) and has no title field. FES §14.4 F-2 collects product URL and startup name.
 - **Finding:** The builder never asks for an offer title, which the schema requires. The builder's "Pitch" is required, but the PRD stores it on `startups` as optional and has no `offers.pitch`. The FES says the `OfferPage` shows the title (offer-drop card uses "offer title"). Whether the title is generated, asked elsewhere or derived is not stated.
 - **Impact:** Offer cannot be created from the builder as specified, or a new field is needed.
@@ -200,6 +250,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** Offer builder; accept flow.
 
 ### OQ-15. Draft persistence and concurrent edits versus NOT NULL offer columns
+
+- **Partly resolved (R3, ADR-004; PRD change control pending).** Eleven offer columns are nullable while the status is `draft`, with a CHECK that requires them once it is not. Still open: concurrent-edit detection and checkout "bound to the draft revision" need `updated_at` or a revision column, and the PRD has neither.
 
 - **Sources:** FES-001 §10.3, §15.6, §16.6: server draft saved on every section completion; stale-device banner on concurrent edit; checkout "bound to the draft revision". PRD `offers`: `title`, `product_url`, `objective`, `deliverable_type`, `audience_problem`, `must_show`, `no_go`, `platforms`, `usage_rights`, `terms`, `slots_total` are NOT NULL without defaults; no `updated_at`, no revision or version column; `POST /offers` creates a draft with a full body.
 - **Finding:** A half-complete builder cannot be stored as an `offers` row. Concurrent-edit detection and draft-revision binding need a column the PRD lacks. Where a partial draft lives is not specified.
@@ -233,6 +285,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-19. Product URL fetch needs an SSRF design that does not exist
 
+- **Resolved (R4, [ADR-005](../adr/ADR-005-no-product-url-fetch.md)).** No product URL fetch at launch; format-only check. Tick T19 is OQ-53.
+
 - **Sources:** FES-001 §14.4 F-2 and §15.5: the server fetches the product URL's title, favicon and OG image, checks it "responds", and the publish check "Product reachable" blocks publish. `AGENTS.md` §6: no server-side fetch of a user-supplied URL without a documented SSRF design (allowlist, timeout, no private ranges, no redirects to private ranges). PRD §10.8: no such design. PRD §10.11 T19 checks destination reachability ("warn only").
 - **Finding:** A required FES behaviour is forbidden by the repository rules until a design exists. FES mentions "SSRF protection" without defining it. The FES reachability check blocks publish; PRD T19 only warns.
 - **Impact:** Security. This is the one user-URL fetch path in the product.
@@ -240,6 +294,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** Founder onboarding; publish gate.
 
 ### OQ-20. FES money lint rule versus the settlement module
+
+- **Resolved (R5, [ADR-006](../adr/ADR-006-settlement-lint-exemption.md)).** `src/server/domain/settlement/` is exempt from the cents-arithmetic rule only. QA tests that the folder is integer-only.
 
 - **Sources:** FES-001 §9.5 "Float money": ESLint forbids `parseFloat`, `toFixed` and **arithmetic on identifiers matching `/(cents|amount|price|pay)/i` outside `lib/money.ts`**. `AGENTS.md` §17: CI checks "float money outside `lib/money.ts`". PRD Appendix E settlement reference code does integer arithmetic on `baseCents` and similar identifiers (`Math.floor((terms.baseCents * k) / terms.deliverablesTotal)`) in `/lib/domain/settlement`.
 - **Finding:** The FES rule as written would flag the settlement engine. The AGENTS wording targets floats only.
@@ -289,6 +345,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-26. "Performance only" pay mode versus C-16 and the rev-share non-goal
 
+- **Resolved (R6, [ADR-007](../adr/ADR-007-remove-performance-only-pay-mode.md); PRD change control pending).** The mode is removed from V1. The minimum base fee applies to every offer.
+
 - **Sources:** FES-001 §15.3 Section 4: three modes, including **Performance only** (ladder editor only, no base). PRD C-16: `MIN_BASE_CENTS` 2500 "unless rev-share-only". `AGENTS.md` §5 lists "rev-share-only defaults" as a V1 non-goal; PRD Appendix F and `AGENTS.md` §19 prohibit "removing base protection". PRD §10.7 rule 2: base from `baseCents`.
 - **Finding:** The FES offers a mode with no base. The PRD allows a base below C-16 "unless rev-share-only" but does not define a rev-share-only offer, and the settlement rules assume a base. The agent rules prohibit removing base protection.
 - **Impact:** `validateTerms` cannot be written without knowing whether `baseCents = 0` is valid. Money logic is locked (`AGENTS.md` §18).
@@ -300,6 +358,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 # Part 2. Documents and instructions in the repository
 
 ### OQ-27. Where ADRs and the open-questions file live
+
+- **Resolved (R7, [ADR-008](../adr/ADR-008-adr-and-open-question-locations.md)).** ADRs are in `docs/adr/` (ADR-001 moved there). Open questions stay in this file. The founder amends `AGENTS.md`.
 
 - **Sources:** Task brief: `docs/architecture/ADR-001-stack.md` and `docs/architecture/open-questions.md`. `AGENTS.md` §2 and §13: ADRs in `docs/adr/`; open questions in `docs/OPEN_QUESTIONS.md`. PRD §1.5: `/docs/adr/`; §1.4: `OPEN_QUESTIONS.md`. Role prompts: Technical Documentation owns `docs/adr/` formatting and `docs/OPEN_QUESTIONS.md` triage.
 - **Finding:** This PR follows the task brief. The repository rules name different paths. Neither `docs/adr/` nor `docs/OPEN_QUESTIONS.md` exists yet.
@@ -325,6 +385,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 
 ### OQ-30. Settlement and money paths in `CODEOWNERS` versus PRD
 
+- **Resolved (R1, ADR-002).** `CODEOWNERS` now lists `/src/server/domain/settlement/`, `/src/lib/money.ts` and `/drizzle/`.
+
 - **Sources:** `.github/CODEOWNERS`: `/src/lib/settlement/`, `/src/lib/money/`, `/drizzle/`. PRD §1.4 item 2: `/lib/settlement`. PRD §10.7 and §10.2: `/lib/domain/settlement`. PRD and FES: `lib/money.ts` (a file, not a directory). PRD §10.4.4: migrations in `/db/migrations`.
 - **Finding:** Three different settlement paths (`/lib/settlement`, `/lib/domain/settlement`, `/src/lib/settlement/`). `lib/money.ts` is a file in the PRD and FES; CODEOWNERS covers a `money/` directory. The migrations path differs (OQ-04).
 - **Impact:** If code lands at a path CODEOWNERS does not match, founder review is silently not required for money code.
@@ -332,6 +394,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** CODEOWNERS; scaffold.
 
 ### OQ-31. Folders with no owner, or two owners
+
+- **Partly resolved (R2, ADR-003).** The `flows/*` server-action bullet is gone: flows no longer contain a server action; Backend owns the `/api/v1` handler each flow calls. The other bullets are open.
 
 - **Sources:** `docs/agents/ROLE_PROMPTS.md` ownership table and role prompts; FES-001 §5, ER-07; `folder-structure.md` §3.
 - **Finding:**
@@ -348,6 +412,8 @@ Precedence note (PRD D-38, not applied to any item): FES-001 governs visuals, co
 - **Blocks:** Parallel Backend and Frontend work.
 
 ### OQ-32. Role prompts require docs that do not exist
+
+- **Partly resolved (R8, [ADR-009](../adr/ADR-009-docs-stubs-chore-pr.md)).** `docs/adr/` now exists. The three stubs are ordered in a separate chore PR, not yet opened (see OQ-55). `docs/components.md` is not covered.
 
 - **Sources:** Role prompts preamble and `CLAUDE.md`: read `docs/STATUS.md`, `docs/OPEN_QUESTIONS.md` and the latest `docs/HANDOVER.md` before work. `AGENTS.md` §2: "if a document is missing, stop and report".
 - **Finding:** On `main`, `docs/` contains only `Brasspin_PRD.md`, `FES-001.md` and `agents/ROLE_PROMPTS.md`. `STATUS.md`, `OPEN_QUESTIONS.md`, `HANDOVER.md`, `adr/`, `components.md` and `runbooks/` do not exist. They are Architect step 3 and Technical Documentation step 1.
@@ -391,6 +457,8 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 
 ### OQ-36. `deals.status` default versus the confirmation step
 
+- **Resolved (R9, [ADR-010](../adr/ADR-010-deal-default-status-and-dispute-exits.md)).** The default becomes `awaiting_confirmation`. Needs a new migration.
+
 - **Sources:** PRD §10.4.2 `deals.status default 'active'`. v1.2 delta (§10.4.5) replaces the CHECK but not the default. PRD §10.5.3: an accepted application becomes `awaiting_confirmation`.
 - **Finding:** The column default contradicts the accept transition. A deal created without an explicit status would skip creator confirmation (D-31).
 - **Impact:** Money-adjacent: work could start on unconfirmed terms.
@@ -398,6 +466,8 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 - **Blocks:** Accept flow.
 
 ### OQ-37. Deal and deliverable transitions and tick steps the PRD does not specify
+
+- **Partly resolved (R9, ADR-010).** Only the `disputed` item: it gets explicit exits to resolved states, each writing a signed receipt, using PRD state names. The destinations and actors are an Architect proposal awaiting confirmation (OQ-54). Every other bullet below is still open.
 
 - **Sources:** PRD §10.5.3, §10.5.4, §10.11, C-23, C-53, C-55, C-56, F-45, §10.5.4 "founder-caused delay" rule.
 - **Finding:**
@@ -420,6 +490,8 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 - **Blocks:** State machine implementation.
 
 ### OQ-39. Statement revision and supersession
+
+- **Partly resolved (R14, [ADR-015](../adr/ADR-015-statement-versions-sequential.md); PRD change control pending).** Versions are sequential. A founder revision and an integrity correction each add a version, with no cap. Still open: which deal state applies while a new version awaits acknowledgement; whether a prior "marked paid" carries over; what the receipt points to; whether revision is allowed after `paid_marked`, `completed` or `disputed`.
 
 - **Sources:** PRD US-11 edge case, §10.5.5, `settlements` (`version`, `revision_reason`, `unique (deal_id, version)`), `receipts.settlement_id`.
 - **Finding:** v2 "supersedes" v1, but `settlements` is append-only and has no `superseded_at` or `is_current` column. It is not stated: which deal state applies while v2 awaits acknowledgement; whether a prior `founder_marked_paid` carries over; what happens to a receipt that points to v1 (receipts are unique per deal); whether revision is allowed after `paid_marked`, `completed` or `disputed`.
@@ -452,6 +524,8 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 - **Blocks:** First migration.
 
 ### OQ-43. Storage the PRD needs but does not define
+
+- **Partly resolved (R15, [ADR-016](../adr/ADR-016-rate-limits-append-only-role-idempotency.md)).** The sign-in limiter uses a Postgres counter (`rate_limit_counters`, shape proposed in ADR-016 and `data-model.md`). Still open: limiters for applications, public pages, uploads and ingest; the `Idempotency-Key` store (recommendation in ADR-016: a Postgres table, not added to the data model until confirmed); and every other bullet below.
 
 - **Sources:** PRD §10.6.1, §10.8.1, §10.8.4, §10.11 T2, §10.6.5; `AGENTS.md` §6 and §7; FES ER-10.
 - **Finding:** Behaviour with no table or column:
@@ -516,3 +590,89 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 - **Impact:** The access matrix tests (QA step 3) have nothing to be written against.
 - **Decision owner:** Backend drafts; Architect approves; QA/Security reviews.
 - **Blocks:** Tenant isolation; access matrix tests.
+
+---
+
+# Part 4. Questions raised by the rulings
+
+Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling that raised it. Recommendations are the Architect's, not decisions.
+
+### OQ-50. Layout drift on main after R1
+
+- **Sources:** ADR-002. FES-001 §5 and §8.4 versus `origin/main` (a56cde5).
+- **Finding:** FES §5 puts `db` and `auth` under `src/server/`; main has `src/db/` and `src/auth/`. FES §8.4 puts copy in `src/content/`; main has `src/components/copy/`. FES §4.1 names `src/lib/cn.ts`; main has `src/components/cn.ts` and `src/lib/utils.ts`.
+- **Impact:** Import paths and ESLint boundary rules (ER-03, ER-04) cannot be written against two layouts.
+- **Recommendation:** leave `src/db/` and `src/auth/` where they are (moving them is churn with no behaviour gain) and amend FES §5 to match; move copy to `src/content/` and consolidate `cn()` in a Frontend PR.
+- **Decision owner:** Founder.
+- **Blocks:** ESLint boundary rules.
+
+### OQ-51. Draft offer slug when the title is empty
+
+- **Sources:** ADR-004; `src/server/offers/service.ts` (slug built from `input.title`); `offers.slug` NOT NULL UNIQUE; PRD §10.5.1 ("slug final" at publish).
+- **Finding:** R3 lets a draft have no title, so the slug cannot come from it.
+- **Impact:** Draft creation cannot assign a slug.
+- **Recommendation:** assign a provisional slug at draft creation (startup slug plus a random suffix) and set the final slug from the title at publish.
+- **Decision owner:** Architect and Backend; Founder only if the PRD slug rule changes.
+- **Blocks:** Offer create.
+
+### OQ-52. Billing-error refund versus "refund pauses the offer"
+
+- **Sources:** ADR-017; PRD EC-23 and US-02 (a refund on Polar pauses the offer).
+- **Finding:** R16 allows refunds for billing errors such as a duplicate charge. Pausing the offer is wrong when a valid paid listing remains.
+- **Impact:** A founder who was refunded a duplicate would lose a live listing.
+- **Recommendation:** pause only when the refunded payment is the one that made the offer live.
+- **Decision owner:** Founder.
+- **Blocks:** Refund handling in the Polar webhook.
+
+### OQ-53. Tick T19 reachability check under R4
+
+- **Sources:** ADR-005; PRD §10.11 T19, EC-36.
+- **Finding:** T19 fetches a URL derived from the product URL. R4 says no product URL fetch at launch.
+- **Impact:** Either a user-URL fetch ships with no SSRF design, or EC-36's alert and "Temporarily unavailable" state are dropped.
+- **Recommendation:** switch the T19 fetch off at launch and edit the PRD to match.
+- **Decision owner:** Founder; QA/Security reviews.
+- **Blocks:** T19.
+
+### OQ-54. `disputed` exits: destinations, actors, windows
+
+- **Sources:** ADR-010 section 3; PRD §10.5.3; FES-001 §17.4; E-18.
+- **Finding:** R9 gives `disputed` exits to resolved states, each writing a signed receipt, but names no destination, actor, guard or window. The Architect proposed `disputed` to `completed` (creator) and `disputed` to `completed_unacknowledged` (founder). `payment_confirmations.kind` has no "resolved" value. Whether the dispute count survives resolution is not stated.
+- **Impact:** Backend cannot write the transitions, and QA cannot write the matrix, without these.
+- **Decision owner:** Founder.
+- **Blocks:** Deal state machine.
+
+### OQ-55. `OPEN_QUESTIONS.md` stub versus the single list
+
+- **Sources:** ADR-008 (R7), ADR-009 (R8).
+- **Finding:** R7 keeps the list in `docs/architecture/open-questions.md`. R8 asks for a `docs/OPEN_QUESTIONS.md` stub.
+- **Impact:** Two lists would drift.
+- **Recommendation:** the stub is a one-paragraph pointer to this file.
+- **Decision owner:** Founder.
+- **Blocks:** The docs chore PR.
+
+### OQ-56. Idempotency-Key scope and same-key behaviour
+
+- **Sources:** ADR-016 section 2.3; PRD §10.6.1.
+- **Finding:** "Payment-adjacent" is not defined. The proposal covers publish and the statement POSTs (`mark-paid`, `acknowledge`, `dispute`, `revise`) and leaves `accept` and `rebook` optional. The behaviour for the same key with a different body is not defined.
+- **Impact:** Handlers cannot be built consistently.
+- **Recommendation:** as in ADR-016; same key with a different body returns `422 validation_error`.
+- **Decision owner:** Founder.
+- **Blocks:** `/api/v1` handlers for publish and statements.
+
+### OQ-57. Banned-word rule and the Polar request wording (O-18)
+
+- **Sources:** ADR-012; PRD O-18.
+- **Finding:** O-18 describes the product to Polar with the banned word in a negated form. R11 bans negated forms in product copy; whether it covers this outbound text is not stated.
+- **Impact:** The Polar request is a launch blocker (D-29) and must be accurate.
+- **Recommendation:** apply R11 and use "Founders pay creators directly."
+- **Decision owner:** Founder.
+- **Blocks:** Polar request.
+
+### OQ-58. Seeded-list cap: "about 15" versus 15
+
+- **Sources:** ADR-014; PRD §7.9 item 5 and R25; ruling R13.
+- **Finding:** The ruling says "about 15". The PRD rate-limits the script to 15. No C-xx constant holds the number on main.
+- **Impact:** The operator script needs a number.
+- **Recommendation:** cap at 15, from config.
+- **Decision owner:** Founder.
+- **Blocks:** F-34 script.

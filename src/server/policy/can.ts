@@ -15,10 +15,19 @@ export type OfferResource = {
 
 export type OfferAction = "offer:create" | "offer:read" | "offer:publish";
 
-export function can(user: PolicyUser | null, action: "offer:create"): boolean;
+export type StartupAction = "startup:write";
+
+export function can(user: PolicyUser | null, action: "offer:create" | StartupAction): boolean;
 export function can(user: PolicyUser | null, action: Exclude<OfferAction, "offer:create">, resource: OfferResource): boolean;
-export function can(user: PolicyUser | null, action: OfferAction, resource?: OfferResource): boolean {
+export function can(user: PolicyUser | null, action: OfferAction | StartupAction, resource?: OfferResource): boolean {
   switch (action) {
+    case "startup:write":
+      // PRD 10.6.2: "Founder" creates or updates the profile, and F-01 says the founder flag
+      // is "set by action". So any signed-in user may, and the first write makes them one. The
+      // service only ever touches the caller's own startup, found by their own user id, so
+      // there is no resource to check.
+      return user !== null;
+
     case "offer:create":
       // Any signed-in user may start a draft. Needing a startup is a precondition the
       // service checks, not a permission.
