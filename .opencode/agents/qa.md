@@ -18,6 +18,9 @@ permissions:
   resource: vitest.config.ts
   effect: allow
 - action: edit
+  resource: vitest.config.mts
+  effect: allow
+- action: edit
   resource: docs/Brasspin_PRD.md
   effect: deny
 - action: edit
@@ -97,10 +100,10 @@ permissions:
   effect: ask
 - action: shell
   resource: git push *
-  effect: ask
+  effect: allow
 - action: shell
   resource: gh pr create*
-  effect: ask
+  effect: allow
 - action: shell
   resource: pnpm build*
   effect: deny
