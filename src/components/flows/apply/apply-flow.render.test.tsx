@@ -133,7 +133,7 @@ describe("ApplyFlow", () => {
     });
     expect(context).toEqual({ firstApplication: true });
     expect(attempt).toBe(1);
-    expect(document.activeElement?.id).toBe("apply-heading");
+    await waitFor(() => expect(document.activeElement?.id).toBe("apply-heading"));
   });
 
   it("ignores a second press while the first send is in flight", async () => {
@@ -183,7 +183,7 @@ describe("ApplyFlow", () => {
     expect(screen.getByText(PITCH)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy my answer" })).toBeTruthy();
     expect(screen.getAllByRole("article")).toHaveLength(2);
-    expect(document.activeElement?.id).toBe("apply-heading");
+    await waitFor(() => expect(document.activeElement?.id).toBe("apply-heading"));
   });
 
   it("shows the existing application when the server says one exists", async () => {
