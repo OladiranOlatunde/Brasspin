@@ -21,7 +21,7 @@ import {
 const UNIQUE_VIOLATION = "23505";
 const CLAIM_ATTEMPTS = 3;
 
-function uniqueViolationOf(error: unknown): UniqueViolation | null {
+export function uniqueViolationOf(error: unknown): UniqueViolation | null {
   const candidates = [error, (error as { cause?: unknown } | null)?.cause];
   for (const candidate of candidates) {
     const { code, constraint } = (candidate ?? {}) as { code?: string; constraint?: string };
@@ -30,7 +30,7 @@ function uniqueViolationOf(error: unknown): UniqueViolation | null {
   return null;
 }
 
-function auditRow(audit: AuditEntry) {
+export function auditRow(audit: AuditEntry) {
   return {
     actorUserId: audit.actorUserId,
     actorKind: "user" as const,
