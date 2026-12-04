@@ -21,6 +21,7 @@ export const httpsUrl = z
   .max(2048)
   .refine((value) => {
     try {
+      if (!/^https:\/\/[^/]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/u.test(value)) return false;
       const url = new URL(value);
       return url.protocol === "https:" && url.username === "" && url.password === "" && url.hostname.includes(".");
     } catch {
