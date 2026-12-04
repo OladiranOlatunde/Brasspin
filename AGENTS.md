@@ -32,9 +32,9 @@ The differentiator is the **Proof-to-Pay Ledger**: structured terms and escalato
 Rules:
 - **Verify paths** before relying on them; if a document is missing, stop and report.
 - Tag claims in PRs and docs as one of: *approved decision*, *requirement*, *existing implementation*, *proposal*, *unverified assumption*, *open decision*. Never present a proposal as approved.
-- **If the repo contradicts the PRD:** do not silently change either. Record it in `docs/OPEN_QUESTIONS.md` with affected files, impact and a recommendation, then continue only with unblocked work.
+- **If the repo contradicts the PRD:** do not silently change either. Record it in `docs/architecture/open-questions.md` with affected files, impact and a recommendation, then continue only with unblocked work.
 - **If two authoritative documents conflict:** stop the affected work and escalate to the founder.
-- **Defaults:** where the PRD marks an item **Default** or **OPEN**, use the default, log it in `docs/OPEN_QUESTIONS.md`, and move on. Do not wait.
+- **Defaults:** where the PRD marks an item **Default** or **OPEN**, use the default, log it in `docs/architecture/open-questions.md`, and move on. Do not wait.
 - **Repo status is unknown until verified.** Never claim a capability exists because the PRD describes it. Record verified status in `docs/STATUS.md` (implemented / partial / planned / missing / inconsistent / unverified).
 
 ## 3. Stack (PRD §10.2, option A, decision D-32)
@@ -155,7 +155,7 @@ Never claim a test passed unless you ran it and saw the result. Never disable, s
 
 ## 13. Documentation
 
-Keep accurate and current; update existing documents rather than creating competing ones. Maintain: `docs/STATUS.md` (verified implementation status), `docs/OPEN_QUESTIONS.md`, `docs/adr/` (decision, context, alternatives, rationale, consequences, risk, approval status), `docs/components.md`, `docs/runbooks/`, `docs/HANDOVER.md` (what changed, why, files, tests run and results, open issues, risks, decisions needed, exact next steps). Update the handover after meaningful work only. **Never** document a planned feature as implemented, an unverified control as active, or a test as passing unless executed. Never present an agent recommendation as a founder decision. Never edit the PRD or FES to excuse a mistake; changes go through change control (PRD §1.5).
+Keep accurate and current; update existing documents rather than creating competing ones. Maintain: `docs/STATUS.md` (verified implementation status), `docs/architecture/open-questions.md`, `docs/adr/` (decision, context, alternatives, rationale, consequences, risk, approval status), `docs/components.md`, `docs/runbooks/`, `docs/HANDOVER.md` (what changed, why, files, tests run and results, open issues, risks, decisions needed, exact next steps). Update the handover after meaningful work only. **Never** document a planned feature as implemented, an unverified control as active, or a test as passing unless executed. Never present an agent recommendation as a founder decision. Never edit the PRD or FES to excuse a mistake; changes go through change control (PRD §1.5).
 
 ## 14. Git and CI
 
