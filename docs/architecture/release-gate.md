@@ -31,14 +31,14 @@ Evidence from `git ls-tree origin/main` on 4 December 2026:
 
 PR #46 (applications, accept, decline) shows **merged**, but its base was `backend/startups-api`, not `main`. `origin/backend/startups-api` is not an ancestor of `origin/main` and differs from it by 166 files, so it is **stacked only** and badly stale. This is the same trap as PRs #21/#28 earlier. Fix: a PR from the top of the stack to `main` after merging `main` into it. Until that happens, "application, accept and decline work" is **not true on main**.
 
-With 11 days to 15 December, the realistic risk is not polish. It is that the deal lifecycle, event ingest and settlement wiring do not exist on `main` yet. §9 says what that means for the date.
+With 11 days to 15 December, the realistic risk is not polish. It is that the deal lifecycle, event ingest and settlement wiring do not exist on `main` yet. §11 sets out how the full scope is delivered.
 
 ## 2. Gates restated
 
 | Gate | Date | Condition | Owner |
 |---|---|---|---|
 | Gate A | 29 Dec 2026 | ≥15 founders, ≥10 offers, ≥25 applications (PRD §14.3) | Founder |
-| Soft launch | 15 Dec 2026 | Every **Blocker** row below ticked, no unresolved critical security issue | Founder (call), Architect (this list) |
+| Soft launch | 15 Dec 2026 (target) | Every **Blocker** row below ticked, no unresolved critical security issue | Founder (call), Architect (this list) |
 | Launch announcement | after soft launch | ≥10 genuine Founding Partner offers live; pixel path verified on a live external domain | Founder |
 
 The announcement gate is deliberately later than the soft launch. Soft launch means invited users, no public announcement.
@@ -69,7 +69,7 @@ The announcement gate is deliberately later than the soft launch. Soft launch me
 |---|---|---|---|---|---|
 | M-01 | Settlement invariants INV-01..13 pass; terms-hash mismatch blocks settlement | QA | On main | Invariant and settlement tests under `tests/` and `src/server/domain/settlement` | Yes |
 | M-02 | All money is integer cents; no float math outside the exempt zones | QA | On main | `tests/invariants/float-money.test.ts`; ESLint selectors are in PR #34 (not yet on main) | Yes |
-| M-03 | Terms hash computed from canonical JSON; version fixed | Architect + Backend | Founder | OQ-62 (canonical JSON version) unresolved | Yes |
+| M-03 | Terms hash computed from canonical JSON; version fixed | Architect + Backend | No code | OQ-62 approved 4 Dec: freeze rules, fixed test vectors, store `canon_version`. Code not written | Yes |
 | M-04 | Infinity / out-of-range metric inputs rejected | Backend | Founder | OQ-63 unresolved | Yes |
 | M-05 | No escrow, wallet, payout or scoring wording or logic (K3) | QA | On main | `tests/invariants/k3-terminology.test.ts` | Yes |
 | M-06 | Reversals / integrity correction rule decided | Founder | Founder | OQ-59 | Yes |
@@ -108,7 +108,7 @@ The announcement gate is deliberately later than the soft launch. Soft launch me
 | S-03 | Duplicate events do not count twice | Backend | No code | — | Yes |
 | S-04 | Unsafe redirect destinations blocked; no server-side fetch of user URLs without the SSRF design | Backend + QA | Partial | QA F-04. `/try` redirect validation on main; confirm coverage | Yes |
 | S-05 | Security headers: HSTS, nosniff, Referrer-Policy, `frame-ancestors`, report-only CSP | Backend | PR open | #34. QA F-03: `Permissions-Policy` still open (`it.fails` pin) | Yes |
-| S-06 | CSRF: Origin / Sec-Fetch-Site checks (R25) and Idempotency-Key on mutations | Backend | PR open / Founder | #48 partial; OQ-60 gaps | Yes |
+| S-06 | CSRF: Origin / Sec-Fetch-Site checks (R25) and Idempotency-Key on mutations | Backend | PR open | #48 partial. OQ-60 and OQ-56 approved 4 Dec; shared check and key handling not built | Yes |
 | S-07 | Rate limiting in production | Backend | PR open | #48 is in-memory, not production-ready. Needs the `rate_limit_counters` table (D-03) | Yes |
 | S-08 | Suspended users cannot keep sessions | Backend | Unverified | QA F-02 | Yes |
 | S-09 | `commercial_source` verified before publish | Backend | Unverified | QA F-01 (same as P-09) | Yes |
@@ -124,7 +124,7 @@ The announcement gate is deliberately later than the soft launch. Soft launch me
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| H-01 | Hosting decision (ADR-033, OQ-64): recommended Option A, Vercel Pro + Neon paid | Founder | Founder | ADR-033 is Proposed in PR #56. Plan prices are unverified | Yes |
+| H-01 | Hosting decision (ADR-033, OQ-64). **Founder rejected Option A (Vercel Pro) on cost; a zero-cost plan is needed.** | Architect + Founder | Founder | Replacement option must be researched and verified against vendor pages. Vercel Hobby is non-commercial per its terms and limits cron to daily, so it is a risk, not an answer. Needs an ADR-033 revision | Yes |
 | H-02 | `/try/[code]` p95 ≤ 150 ms under a k6 run against the chosen hosting | QA | No code | Not measured. Neon scale-to-zero cold start is the known risk | Yes |
 | H-03 | Cron for expiry and tick runs at the required frequency (Hobby is daily only) | Backend | No code | No tick route on main | Yes |
 | H-04 | Lighthouse budgets met on board and offer page (LCP ≤ 2.0 s, PRD governs) | Frontend + QA | Unverified | `pnpm lhci` not run in this review | Yes |
@@ -153,25 +153,26 @@ The announcement gate is deliberately later than the soft launch. Soft launch me
 | G-04 | `docs/STATUS.md` matches this list at freeze | Architect | No code | Update at freeze | Yes |
 | G-05 | R20 wrapper page lane conflict ruled: frontend builds the page, but `src/app/try/**` is backend-owned in `docs/LANES.md` | Founder | Founder | One-line lane change or an explicit exception | Yes |
 
-## 11. What this means for 15 December
+## 11. Plan to deliver the full scope
 
-Counting only rows marked Blocker for the soft launch:
+**Founder ruling (4 December 2026): no feature is cut or deferred.** The whole PRD scope ships. The earlier draft of this section offered a "narrow the soft launch" option; the founder rejected it and it is removed. No row in this document is downgraded to "may follow" on schedule grounds; the "may follow" marks that remain are the ones PRD Appendix I itself already carries.
 
-- **Done on main:** settlement engine and its invariants (M-01, M-02, M-05, P-08, P-10, P-11), offers create/publish, `/try` redirect, CI.
+Where the code is today (evidence in §1):
+
+- **Done on main:** settlement engine and invariants, offers create/publish, `/try` redirect, CI.
 - **Built but not on main:** applications API (stacked, stale), headers + lint (#34), auth guards (#48).
 - **Not started or not found:** deliverables, payment handshake, results page, event ingest and HMAC, cron, receipts, admin audit, email, alerts, `.env.example`, the three pending migrations, the wrapper page.
-- **Only the founder can unblock:** Polar approval, legal pages, hosting, backups drill, OQ-56/58/59/60/61/62/63/64, R20 lane ruling.
+- **Only the founder can unblock:** Polar approval, legal pages, hosting, backups drill, OQ-57/58/59/61/63, R20 lane ruling.
 
-Architect's read, stated plainly: the full Appendix I list will not be true on 15 December at the current rate. Two honest options for the founder to choose between (not decided here):
+Delivery approach: five lanes (Backend, Frontend, QA, Architect, Content) run in parallel against the full row list. The date is set by the last Blocker row, not by cutting rows. The repository evidence says the critical path is Backend, because deals, ingest, cron and migrations all sit on it. So the work is sequenced to remove Backend's dependencies first:
 
-1. **Narrow the soft launch** to what the PRD already treats as protected Core, and move the rest to the 21 December staged-delivery line the PRD already names (§15.1). The cut line in §15 decides what leaves. This needs a PRD change-control entry.
-2. **Hold the date** and treat everything in §3–§8 marked Blocker as the scope, with the stacked-PR repair as the first task on Monday.
+1. Repair the stack: merge `main` into `backend/startups-api`, then PR to `main`. Review the diff to confirm it only adds (Backend, QA, Founder).
+2. Land the migrations R3, R9, R15 and run the SQL for #39, #44 and #46 in the CI `db` job (Backend, QA).
+3. Land the shared mutation check (Origin/Sec-Fetch-Site, OQ-60), Idempotency-Key (OQ-56) and canonical JSON with `canon_version` (OQ-62). All three are approved; each unblocks several routes (Backend).
+4. In parallel, with no Backend dependency: Frontend builds board, builder, wrapper and results screens against the FES-001 states; Content writes terms, privacy, content rules and the Polar request; QA writes cross-tenant, HMAC and k6 tests ahead of the routes; Architect keeps this list and STATUS current.
+5. Then deliverables, payment handshake, results, ingest, cron, receipts, admin audit, email, alerts.
 
-Either way the first three actions are the same:
-
-1. Repair the stack: PR from `backend/startups-api` to `main` after merging `main` into it, review, merge (Backend, Founder).
-2. Merge #52, #53, #34, #48 in an order that resolves the `next.config.ts` overlap (Founder).
-3. Run the unverified SQL against Postgres in the CI `db` job (QA).
+Honest risk: this is more work than the 15 December date allows at the current state. Cutting scope is not the answer; the options are a later date for the last blocker rows, or more parallel capacity on the Backend critical path. That is a founder call and is not made here.
 
 ## 12. Freeze procedure
 
