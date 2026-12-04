@@ -198,7 +198,7 @@ describe("offers: publishing is a guarded transition", () => {
   // IR-21 / D-17 / AGENTS 5: "A commercial ladder cannot be published without a verified source."
   // F-01: commercial_source is a value the founder types ("stripe" or "server"). Nothing checks that a Stripe connection
   // or a server-event key exists. The only verification at publish is the pixel, and only for a *conversions* bonus.
-  it.fails("F-01 a revenue ladder with a claimed but unverified commercial_source is refused at publish", async () => {
+  it("F-01 a revenue ladder with a claimed but unverified commercial_source is refused at publish", async () => {
     const { handlers, repo } = harness();
     repo.addOffer(
       makeOfferRow({
