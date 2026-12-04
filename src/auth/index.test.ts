@@ -31,6 +31,8 @@ const AUTH_VARIABLES = [
 const saved: Record<string, string | undefined> = {};
 
 const route = (path: string, init?: RequestInit) => new Request(`https://app.example.com${path}`, init) as never;
+// R25: a mutating request must come from the app. These tests exercise the wiring beyond that.
+const fromApp = { origin: "https://app.example.com", "sec-fetch-site": "same-origin" };
 
 beforeEach(() => {
   for (const name of AUTH_VARIABLES) {
@@ -69,7 +71,7 @@ describe("@/auth with no environment, as during `next build`", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", headers: fromApp }));
     expect(get.status).toBe(404);
     expect(post.status).toBe(404);
     expect((await get.json()).error.code).toBe("not_found");
@@ -110,7 +112,7 @@ describe("@/auth when enabled", () => {
     enable();
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", headers: fromApp }));
     expect(await get.text()).toBe("inner get");
     expect(await post.text()).toBe("inner post");
   });

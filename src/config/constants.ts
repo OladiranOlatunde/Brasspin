@@ -42,3 +42,7 @@ export const SESSION_REFRESH_HOURS = 24;
 
 // C-20: a second open of the same link by the same visitor inside this window is not a unique click.
 export const CLICK_DEDUPE_MINUTES = 30;
+
+// How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
+// C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
+export const RETURN_TO_TTL_MINUTES = 60;
