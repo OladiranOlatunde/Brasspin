@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BRAND } from "@/config/brand";
 import { DASHBOARD_COPY } from "./dashboard";
+import { DELIVERABLES_COPY } from "./deliverables";
 import { CREATOR_COPY } from "./creator-dashboard";
 import { FOUNDER_COPY } from "./founder-dashboard";
 import { APPLY_COPY } from "./apply";
@@ -46,6 +47,7 @@ const BANNED = [
 
 const entries = [
   ...Object.entries(DASHBOARD_COPY),
+  ...Object.entries(DELIVERABLES_COPY),
   ...Object.entries(CREATOR_COPY),
   ...Object.entries(FOUNDER_COPY),
   ...Object.entries(APPLY_COPY),
