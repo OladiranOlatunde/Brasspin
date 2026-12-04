@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isIP } from "node:net";
 import { MAX_ANGLE_CARDS, MAX_SLOTS_PER_OFFER } from "@/config/constants";
 import {
   COMMERCIAL_SOURCES,
@@ -22,7 +23,7 @@ export const httpsUrl = z
   .refine((value) => {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && url.username === "" && url.password === "" && url.hostname.includes(".");
+      return url.protocol === "https:" && url.username === "" && url.password === "" && url.hostname.includes(".") && !isIP(url.hostname) && !url.hostname.startsWith("[") && url.hostname.toLowerCase().replace(/\.$/, "") !== "localhost" && !/\.(local|internal|localhost|lan|home|test|invalid)\.?$/i.test(url.hostname);
     } catch {
       return false;
     }
