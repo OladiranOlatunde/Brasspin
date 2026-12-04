@@ -42,3 +42,15 @@ export const SESSION_REFRESH_HOURS = 24;
 
 // C-20: a second open of the same link by the same visitor inside this window is not a unique click.
 export const CLICK_DEDUPE_MINUTES = 30;
+
+// Rate limits (PRD 11.3, ADR-016). The PRD gives no C-xx numbers for them.
+// Sign-in link: 5 per hour per email and 20 per hour per IP.
+export const SIGNIN_LIMIT_PER_EMAIL_PER_HOUR = 5;
+export const SIGNIN_LIMIT_PER_IP_PER_HOUR = 20;
+// "Public pages 120/min/IP" is the only per-IP figure the PRD gives. It is reused for the whole
+// /api/v1 surface because the PRD names no other number for it (see the PR).
+export const API_LIMIT_PER_IP_PER_MINUTE = 120;
+// "Application 20/day/user" (PRD 11.3). The limiter supports it; wiring it needs the applications API.
+export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
+// The longest window is a day. Older counter rows are dead weight and are deleted.
+export const RATE_LIMIT_RETENTION_HOURS = 48;
