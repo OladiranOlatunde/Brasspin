@@ -54,3 +54,8 @@ export const API_LIMIT_PER_IP_PER_MINUTE = 120;
 export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
 // The longest window is a day. Older counter rows are dead weight and are deleted.
 export const RATE_LIMIT_RETENTION_HOURS = 48;
+
+// The window each limit is counted over. A fixed window aligned to the epoch, per ADR-016.
+export const RATE_LIMIT_SIGNIN_WINDOW_MS = 60 * 60 * 1000;
+export const RATE_LIMIT_API_WINDOW_MS = 60 * 1000;
+export const RATE_LIMIT_APPLICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
