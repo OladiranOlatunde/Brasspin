@@ -1,6 +1,6 @@
 import { BRAND } from "@/config/brand";
 
-export type EmailInput = { offer: string; creator: string; date: string; count: number; amount: string; product: string; what: string; details: string; url: string; repeatUrl?: string };
+export type EmailInput = { offer: string; creator: string; date: string; count: number; amount: string; product: string; what: string; details: string; url: string; repeatUrl?: string; unsubscribeUrl?: string; contactReason?: string };
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 function safeUrl(value: string) { const url = new URL(value); if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid email action URL"); return url.href; }
 export const templates = {
@@ -25,17 +25,20 @@ export const templates = {
   "E-19": ({ details, url }: EmailInput) => render(`Receipt ready`, ``, "Share receipt", details, url),
   "E-20": ({ details, url }: EmailInput) => render(`Your offer ends soon`, ``, "Run it again", details, url),
   "E-21": ({ details, url }: EmailInput) => render(`We extended your offer free`, `No applications yet. Here's 30 more days.`, "View offer", details, url),
+  "E-22": ({ details, url, unsubscribeUrl }: EmailInput) => render("New paid offers this week", "", "View offers", details, url, undefined, unsubscribeUrl, "Unsubscribe"),
   "E-23": ({ amount, details, url }: EmailInput) => render(`A bonus unlocked: ${amount} (provisional)`, ``, "View progress", details, url),
   "E-24": ({ details, url }: EmailInput) => render(`Give feedback (3 taps)`, ``, "Give feedback", details, url),
-  "E-25": ({ product, details, url }: EmailInput) => render(`We pre-filled an offer for ${product}`, ``, "Claim and publish", details, url),
+  "E-25": ({ product, details, url, unsubscribeUrl, contactReason }: EmailInput) => { if (!contactReason?.trim()) throw new Error("Contact reason required"); return render(`We pre-filled an offer for ${product}`, contactReason, "Claim and publish", details, url, undefined, unsubscribeUrl, "Don’t contact me"); },
   "E-26": ({ date, details, url }: EmailInput) => render(`We lost sight of your Stripe data on ${date}`, ``, "Reconnect", details, url),
   "E-27": ({ creator, details, url }: EmailInput) => render(`Create a code for ${creator} and enter it here`, ``, "Enter code", details, url),
   "E-28": ({ what, details, url }: EmailInput) => render(`Your kit changed: ${what}`, ``, "Open kit", details, url),
   "E-29": ({ creator, details, url }: EmailInput) => render(`${creator} posted. Here is the link and what we will measure.`, ``, "View results", details, url),
 };
-function render(subject: string, body: string, action: string, details: string, url: string, repeatUrl?: string) {
-  if (/[\r\n]/.test(subject)) throw new Error("Invalid email subject");
+function render(subject: string, body: string, action: string, details: string, url: string, repeatUrl?: string, optOutUrl?: string, optOutLabel?: string) {
+  if (subject.length >= 90 || /[\r\n!]/.test(subject) || /!/.test(body + details + action)) throw new Error("Invalid email subject");
+  if (optOutLabel && !optOutUrl) throw new Error("Opt-out URL required");
+  const optOut = optOutUrl ? safeUrl(optOutUrl) : undefined;
   const href = safeUrl(url);
   const second = repeatUrl ? safeUrl(repeatUrl) : undefined;
-  return { subject, text: [body, details, action + ": " + href, second ? "Run it again: " + second : ""].filter(Boolean).join("\n\n"), html: '<p>' + escapeHtml(body) + '</p><p>' + escapeHtml(details) + '</p><p><a href="' + escapeHtml(href) + '">' + escapeHtml(action) + '</a></p>' + (second ? '<p><a href="' + escapeHtml(second) + '">Run it again</a></p>' : "") };
+  return { subject, text: [body, details, action + ": " + href, second ? "Run it again: " + second : "", optOut ? optOutLabel + ": " + optOut : ""].filter(Boolean).join("\n\n"), html: '<p>' + escapeHtml(body) + '</p><p>' + escapeHtml(details) + '</p><p><a href="' + escapeHtml(href) + '">' + escapeHtml(action) + '</a></p>' + (second ? '<p><a href="' + escapeHtml(second) + '">Run it again</a></p>' : "") + (optOut ? '<p><a href="' + escapeHtml(optOut) + '">' + escapeHtml(optOutLabel ?? "") + '</a></p>' : "") };
 }
