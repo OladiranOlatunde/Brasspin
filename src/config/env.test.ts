@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, readAuthEnv } from "@/config/env";
+import { EnvError, readAuthEnv, readTrackingEnv } from "@/config/env";
 
 const SECRET = "s".repeat(40);
 const VALID = {
@@ -95,5 +95,23 @@ describe("auth env when enabled but incomplete", () => {
       expect(exposed).not.toContain(value);
     }
     expect(exposed).not.toContain("hunter2");
+  });
+});
+
+describe("readTrackingEnv", () => {
+  it("returns the salt secret", () => {
+    expect(readTrackingEnv({ TRACKING_SALT_SECRET: "t".repeat(32) })).toEqual({ saltSecret: "t".repeat(32) });
+  });
+
+  it.each([undefined, "", "short", "t".repeat(31)])("rejects %j and names the variable only", (value) => {
+    const source = { TRACKING_SALT_SECRET: value };
+    try {
+      readTrackingEnv(source);
+      throw new Error("expected an EnvError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvError);
+      expect((error as EnvError).variables).toEqual(["TRACKING_SALT_SECRET"]);
+      expect((error as EnvError).message).not.toContain("short");
+    }
   });
 });
