@@ -13,3 +13,12 @@ export function formatUsd(cents: number): string {
   const remainder = absolute % 100;
   return `${sign}$${dollars.toLocaleString("en-US")}.${String(remainder).padStart(2, "0")}`;
 }
+
+// Integer-cents arithmetic lives here so the cents lint rule (FES-001 9.5, ADR-006) can stay on everywhere else.
+export function subtractCents(minuend: number, subtrahend: number): number {
+  return minuend - subtrahend;
+}
+
+export function multiplyCents(cents: number, count: number): number {
+  return cents * count;
+}
