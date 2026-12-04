@@ -51,7 +51,9 @@ export const termsSchema = z.strictObject({
 
 export type Terms = z.infer<typeof termsSchema>;
 
-// Port of PRD Appendix E validateTerms. Same checks, same messages.
+// Port of PRD Appendix E validateTerms: same checks, same messages, plus founder ruling R10
+// (amounts non-decreasing). The one implementation: the builder, the publish guard and the
+// settlement engine all call it.
 export function validateTerms(t: Terms): string[] {
   const e: string[] = [];
   const isInt = (n: number) => Number.isSafeInteger(n) && n >= 0;
@@ -77,6 +79,11 @@ export function validateTerms(t: Terms): string[] {
       if (i > 0 && previous && tier.thresholdViews <= previous.thresholdViews) {
         e.push("views.tiers thresholds must be strictly ascending");
       }
+      // Founder ruling R10 (ADR-011): amounts never fall as thresholds rise, so more views can
+      // never pay less (PRD 10.7.1 rule 15). Equal amounts are allowed. Not in Appendix E yet.
+      if (i > 0 && previous && tier.amountCents < previous.amountCents) {
+        e.push("views.tiers amounts must be non-decreasing");
+      }
     });
   }
 
@@ -101,6 +108,10 @@ export function validateTerms(t: Terms): string[] {
       const previous = ladder.tiers[i - 1];
       if (i > 0 && previous && tier.threshold <= previous.threshold) {
         e.push(`${name}.tiers thresholds must be strictly ascending`);
+      }
+      // Founder ruling R10 (ADR-011), as for the views ladder.
+      if (i > 0 && previous && tier.amountCents < previous.amountCents) {
+        e.push(`${name}.tiers amounts must be non-decreasing`);
       }
     });
   }

@@ -6,6 +6,6 @@
 /CLAUDE.md                @OladiranOlatunde
 /opencode.json            @OladiranOlatunde
 /.opencode/               @OladiranOlatunde
-/src/lib/settlement/      @OladiranOlatunde
-/src/lib/money/           @OladiranOlatunde
+/src/server/domain/settlement/  @OladiranOlatunde
+/src/lib/money.ts         @OladiranOlatunde
 /drizzle/                 @OladiranOlatunde
