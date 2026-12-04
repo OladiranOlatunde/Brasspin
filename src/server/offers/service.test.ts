@@ -426,6 +426,7 @@ describe("publishOffer", () => {
 
   it("refuses stored terms that are not valid Terms at all", async () => {
     const { repo, service } = setup();
+    // float-ok: deliberate fractional cents, proves the validator rejects non-integer money
     repo.addOffer(draft({ terms: { baseCents: 12.5 } }));
     expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toMatchObject({ ok: false, code: "validation_error" });
   });
