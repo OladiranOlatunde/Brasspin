@@ -38,7 +38,9 @@ function rulesFor(code: string, path = "fixture.ts"): FloatRule[] {
 }
 
 describe("invariant: no float arithmetic on money outside lib/money.ts", () => {
-  it("finds none in any source file", () => {
+  // The scan reads and parses every file under src/. It takes 3 to 6 s depending on machine load, so the default 5 s
+  // timeout failed intermittently when the whole suite ran in parallel. The assertion is unchanged.
+  it("finds none in any source file", { timeout: 60_000 }, () => {
     const violations = readSourceFiles(SCANNED_ROOTS, SCANNED_EXTENSIONS)
       .filter((file) => !isMoneyModule(file.path))
       .flatMap((file) =>
