@@ -501,13 +501,17 @@ describe("platform: security headers (AGENTS 6)", () => {
     return `${fromConfig}\n${fromMiddleware}`.toLowerCase();
   };
 
-  // F-03: no security header is set anywhere (no headers() in next.config.ts, no middleware). If the header is later
-  // set in either place this test goes red, which is the signal to convert it to a plain `it`.
-  for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "Content-Security-Policy"]) {
-    it.fails(`F-03 sets ${header}`, async () => {
+  // F-03: headers are now set in next.config.ts (chore/root-config), so these are plain tests.
+  for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"]) {
+    it(`F-03 sets ${header}`, async () => {
       expect(await declared()).toContain(header.toLowerCase());
     });
   }
+
+  // Still open: Permissions-Policy is not set anywhere. This goes red when it is, which is the signal to make it a plain `it`.
+  it.fails("F-03 sets Permissions-Policy", async () => {
+    expect(await declared()).toContain("permissions-policy");
+  });
 
   it("does not advertise the framework", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
