@@ -80,6 +80,16 @@
   animation: skeleton-pulse 1.6s var(--ease-in-out) infinite;
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility fade-in {
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
