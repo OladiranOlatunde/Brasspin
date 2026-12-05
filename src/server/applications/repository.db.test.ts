@@ -21,6 +21,7 @@ const NOW = new Date("2026-12-04T12:00:00.000Z");
 let database: TestDatabase;
 let owner: Connection;
 let appConnections: Connection[] = [];
+let app: Connection;
 let ids = 0;
 const newId = () => `66666666-6666-4666-8666-${String(++ids).padStart(12, "0")}`;
 
@@ -38,6 +39,10 @@ const applyInput = (overrides: Partial<ApplyInput> = {}): ApplyInput => ({
   uses_note: null,
   work_links: ["https://youtube.com/watch?v=abc123"],
   platform: "youtube",
+  handle: "alexmakesvideos",
+  angle_index: null,
+  formats: [],
+  audience_countries: [],
   active_deals_self_reported: null,
   comprehension_note: null,
   display_name: "Alex Rivera",
@@ -54,6 +59,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   owner = await database.owner();
   appConnections = await Promise.all([database.app(), database.app(), database.app()]);
+  app = appConnections[0]!;
   for (const [id, email] of [
     [USER_A, "founder@example.com"],
     [USER_B, "creator-b@example.com"],
@@ -99,6 +105,7 @@ describe("apply (SQL as bp_app)", () => {
     const repo = createDrizzleApplicationRepository(appConnections[0]!.db);
     const creator = await repo.findCreatorByUser(USER_B);
     expect(creator).not.toBeNull();
+    const account = await owner.client.query("select id from social_accounts where creator_id = $1", [creator!.id]);
     await expect(
       repo.createApplication({
         application: {
@@ -112,6 +119,8 @@ describe("apply (SQL as bp_app)", () => {
           status: "submitted",
         },
         newCreator: null,
+        socialAccount: { existingId: account.rows[0].id },
+        profile: { formats: [], audienceCountries: [], activeDealsBand: null },
         audit: [{ actorUserId: USER_B, action: "application.create", entityType: "application", entityId: OFFER, before: null, after: { status: "submitted" }, requestId: "req-dup" }],
       }),
     ).rejects.toBeInstanceOf(UniqueViolation);
@@ -127,6 +136,8 @@ describe("apply (SQL as bp_app)", () => {
           row: { id: newId(), userId: USER_C, handle: "carol", displayName: "Carol" },
           adultAttestedAt: NOW,
         },
+        socialAccount: { row: { id: newId(), creatorId: newId(), platform: "youtube", handle: "rolled-back" } },
+        profile: { formats: ["Short video"], audienceCountries: ["US"], activeDealsBand: "0-2" },
         audit: [{ actorUserId: USER_B, action: "application.create", entityType: "application", entityId: OFFER, before: null, after: { status: "submitted" }, requestId: "req-dup" }],
       }),
     ).rejects.toBeDefined(); // the application's creator_id points at no creator, so the FK fails
@@ -134,6 +145,101 @@ describe("apply (SQL as bp_app)", () => {
     expect(after.rows[0].n).toBe(before.rows[0].n);
     const attested = await owner.client.query("select adult_attested_at from users where id = $1", [USER_C]);
     expect(attested.rows[0].adult_attested_at).toBeNull();
+  });
+
+  it("B2: stores the handle as a self-reported social account, the angle, and the creator's formats, countries and band", async () => {
+    const offerWithAngles = "cccccccc-2222-4222-8222-cccccccccccc";
+    await owner.db.insert(offers).values(
+      makeOfferRow({
+        id: offerWithAngles,
+        slug: "angles-abcd",
+        status: "live",
+        slotsTotal: 3,
+        angleCards: [{ hook: "One", reference_url: null }, { hook: "Two", reference_url: null }],
+      }),
+    );
+    const user = "99999999-9999-4999-8999-0000000000b2";
+    await owner.db.insert(users).values({ id: user, email: "b2@example.com" });
+    const service = serviceFor(appConnections[0]!);
+    const result = await service.applyToOffer(
+      user,
+      offerWithAngles,
+      applyInput({ display_name: "Bee Two", handle: "bee-two", angle_index: 1, formats: ["Short video", "Tutorial"], audience_countries: ["US", "GB"], active_deals_self_reported: "3-5" }),
+      "req-b2",
+    );
+    expect(result.ok).toBe(true);
+    const row = await owner.client.query(
+      `select a.angle_index, a.social_account_id = s.id as linked, s.platform, s.handle, s.verification,
+              c.formats, c.audience_countries, c.active_deals_band
+       from applications a
+       join social_accounts s on s.id = a.social_account_id
+       join creators c on c.id = a.creator_id
+       where a.offer_id = $1`,
+      [offerWithAngles],
+    );
+    expect(row.rows[0]).toEqual({
+      angle_index: 1,
+      linked: true,
+      platform: "youtube",
+      handle: "bee-two",
+      verification: "self_reported",
+      formats: ["Short video", "Tutorial"],
+      audience_countries: ["US", "GB"],
+      active_deals_band: "3-5",
+    });
+  });
+
+  it("B2: a later application by the same creator updates only the profile fields it carries and reuses the social account", async () => {
+    const second = "cccccccc-3333-4333-8333-cccccccccccc";
+    await seedOffer(second, 3, "second-offer-abcd");
+    const user = "99999999-9999-4999-8999-0000000000b2";
+    const service = serviceFor(appConnections[0]!);
+    const result = await service.applyToOffer(user, second, applyInput({ handle: "bee-two", formats: ["Podcast"] }), "req-b2-2");
+    expect(result.ok).toBe(true);
+    const profile = await owner.client.query(
+      "select formats, audience_countries, active_deals_band, (select count(*)::int from social_accounts where handle = 'bee-two') as accounts from creators where user_id = $1",
+      [user],
+    );
+    expect(profile.rows[0]).toEqual({ formats: ["Podcast"], audience_countries: ["US", "GB"], active_deals_band: "3-5", accounts: 1 });
+  });
+
+  it("B2: a handle held by another creator is refused with 409 and nothing is written", async () => {
+    const offerId = "cccccccc-4444-4444-8444-cccccccccccc";
+    await seedOffer(offerId, 3, "claimed-abcd");
+    const user = "99999999-9999-4999-8999-0000000000b3";
+    await owner.db.insert(users).values({ id: user, email: "b3@example.com" });
+    const result = await serviceFor(appConnections[0]!).applyToOffer(user, offerId, applyInput({ display_name: "Bee Three", handle: "bee-two" }), "req-b3");
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.code).toBe("state_conflict");
+    const written = await owner.client.query(
+      "select (select count(*)::int from creators where user_id = $1) as creators, (select count(*)::int from applications where offer_id = $2) as applications",
+      [user, offerId],
+    );
+    expect(written.rows[0]).toEqual({ creators: 0, applications: 0 });
+  });
+
+  it("B2: two new creators racing for the same handle give one winner and one 409, never two accounts", async () => {
+    const offerId = "cccccccc-5555-4555-8555-cccccccccccc";
+    await seedOffer(offerId, 5, "handle-race-abcd");
+    const users2 = ["99999999-9999-4999-8999-0000000000c1", "99999999-9999-4999-8999-0000000000c2"];
+    for (const [index, id] of users2.entries()) await owner.db.insert(users).values({ id, email: `race-${index}@example.com` });
+    const results = await Promise.all(
+      users2.map((id, index) =>
+        serviceFor(appConnections[index + 1]!).applyToOffer(id, offerId, applyInput({ display_name: `Racer ${index}`, handle: "contested-handle" }), `req-race-${index}`),
+      ),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok && result.code === "state_conflict")).toHaveLength(1);
+    const accounts = await owner.client.query("select count(*)::int as n from social_accounts where handle = 'contested-handle'");
+    expect(accounts.rows[0].n).toBe(1);
+  });
+
+  it("B2: the CHECK refuses an angle_index outside 0 to 2 (23514)", async () => {
+    await expect(app.client.query("update applications set angle_index = 3 where false")).resolves.toBeDefined();
+    const state = await owner.client
+      .query("update applications set angle_index = 3 where id = (select id from applications limit 1)")
+      .then(() => null, (error: { code?: string }) => error.code ?? "unknown");
+    expect(state).toBe("23514");
   });
 });
 
@@ -164,7 +270,7 @@ describe("accept, decline and the slot race (SQL as bp_app)", () => {
 
   async function applicant(userId: string, offerId: string, handle: string): Promise<{ applicationId: string; creatorId: string }> {
     const service = serviceFor(appConnections[0]!);
-    const result = await service.applyToOffer(userId, offerId, applyInput({ display_name: handle }), `req-${handle}`);
+    const result = await service.applyToOffer(userId, offerId, applyInput({ display_name: handle, handle: `${handle.toLowerCase()}-channel` }), `req-${handle}`);
     if (!result.ok) throw new Error(`apply failed: ${result.message}`);
     const row = await owner.client.query("select id, creator_id from applications where id = $1", [result.value.view.application_id]);
     return { applicationId: row.rows[0].id, creatorId: row.rows[0].creator_id };
