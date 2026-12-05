@@ -169,6 +169,15 @@ describe("POST /api/v1/offers/{id}/applications", () => {
     expect(again.status).toBe(200);
   });
 
+  it("answers 409, not a crash, for a live-status offer whose slots_total or platforms is null (R3)", async () => {
+    for (const change of [{ slotsTotal: null }, { platforms: null }]) {
+      const { handlers, repo } = setup(USER_B, change);
+      const response = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      expect(response.status).toBe(409);
+      expect(repo.applications.size).toBe(0);
+    }
+  });
+
   it("treats a parallel second click as a repeat: one application exists and the answer is 200 or 201 with it", async () => {
     const { handlers, repo } = setup(USER_B);
     repo.beforeCreate = () => {
@@ -457,6 +466,24 @@ describe("POST /api/v1/applications/{id}/accept", () => {
     const response = await handlers.accept(post(acceptPath(APP_B)), APP_B);
     expect(response.status).toBe(409);
     expect(repo.deals.size).toBe(0);
+  });
+
+  it("answers 409, not a crash, for a live-status offer whose slots_total is null (R3), and changes nothing", async () => {
+    const { handlers, repo } = withApplication(USER_A, { slotsTotal: null });
+    const response = await handlers.accept(post(acceptPath(APP_B)), APP_B);
+    expect(response.status).toBe(409);
+    expect(repo.deals.size).toBe(0);
+    expect(repo.applications.get(APP_B)?.status).toBe("submitted");
+  });
+
+  it("answers 422, not a crash, when the offer's deliverable_type or terms are null (R3), and changes nothing", async () => {
+    for (const change of [{ deliverableType: null }, { terms: null }]) {
+      const { handlers, repo } = withApplication(USER_A, change);
+      const response = await handlers.accept(post(acceptPath(APP_B)), APP_B);
+      expect(response.status).toBe(422);
+      expect(repo.deals.size).toBe(0);
+      expect(repo.offers.get(OFFER_ID)?.offer.slotsFilled).toBe(0);
+    }
   });
 
   it("refuses to freeze terms that cannot be settled, and changes nothing", async () => {
