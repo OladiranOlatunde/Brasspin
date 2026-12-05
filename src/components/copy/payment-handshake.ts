@@ -1,6 +1,6 @@
 export const PAYMENT_HANDSHAKE_COPY = {
   "ph.title": "Statement for Northwind Notes",
-  "ph.trust": "Payment happens directly between you and the creator. Brasspin records the status and does not hold funds.",
+  "ph.trust": "Payment happens directly between you and the creator. {brand} records the status and does not hold funds.",
   "ph.currency": "Amount marked (USD)",
   "ph.confirm.external": "I paid Mei using the agreed method.",
   "ph.reference.saved": "Reference: {reference}",
@@ -25,7 +25,7 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.sent.creator": "Mei marked this as paid on 5 December 2026. Check your account, then confirm.",
   "ph.mismatch": "Marked paid: {marked}. Statement total: {total}.",
   "ph.settled": "Settled. Your receipt is ready.",
-  "ph.dispute": "A problem was reported. Brasspin doesn't mediate, so please resolve it directly. We'll record the result.",
+  "ph.dispute": "A problem was reported. {brand} doesn't mediate, so please resolve it directly. We'll record the result.",
   "ph.unacknowledged": "The creator has not confirmed receipt. This is recorded as completed unacknowledged and does not count as a confirmed settlement.",
   "ph.method.bank": "Bank transfer",
   "ph.method.paypal": "PayPal",

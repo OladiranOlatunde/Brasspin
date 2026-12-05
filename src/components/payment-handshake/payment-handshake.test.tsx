@@ -14,6 +14,6 @@ describe("payment handshake", () => {
     const html = renderToStaticMarkup(<PaymentHandshake role="creator" initialState="paid_marked" initialAmountCents={60000} />);
     expect(html).toContain("Marked paid: $600.00. Statement total: $750.00.");
     expect(html).toContain("I received it");
-    expect(html).toContain("There's a problem");
+    expect(html).toContain("There&#x27;s a problem");
   });
 });

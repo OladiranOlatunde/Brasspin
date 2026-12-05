@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BRAND } from "@/config/brand";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { PAYMENT_HANDSHAKE_COPY as copy } from "@/components/copy/payment-handshake";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { formatCents } from "@/components/money/currency";
+import { formatUsdInput, parseUsdInput } from "@/lib/money";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 
@@ -17,12 +19,12 @@ export function PaymentHandshake({ role, initialState, initialAmountCents = stat
   const [state, setState] = useState(initialState);
   const [method, setMethod] = useState("bank");
   const [reference, setReference] = useState("");
-  const [amount, setAmount] = useState((initialAmountCents / 100).toFixed(2));
+  const [amount, setAmount] = useState(formatUsdInput(initialAmountCents));
   const [reason, setReason] = useState("");
   const [showReason, setShowReason] = useState(false);
   const [paidOutside, setPaidOutside] = useState(false);
   const [error, setError] = useState(false);
-  const markedCents = Math.round(Number(amount || "0") * 100);
+  const markedCents = amount === "" ? 0 : (parseUsdInput(amount) ?? 0);
 
   function markPaid() {
     if (!paidOutside || !reference.trim() || !Number.isSafeInteger(markedCents) || markedCents <= 0) { setError(true); return; }
@@ -42,7 +44,7 @@ export function PaymentHandshake({ role, initialState, initialAmountCents = stat
       <p className="text-sm text-ink-muted">{copy["ph.statement"]}</p>
       <div className="mt-4 flex justify-between border-b border-line pb-4"><h2 id="statement-total" className="font-medium">{copy["ph.amount"]}</h2><p className="font-mono text-2xl">{formatCents(statementCents)}</p></div>
       <p className="mt-3 text-sm text-ink-muted">{copy["ph.due"]}</p>
-      <p className="mt-4 text-sm">{copy["ph.trust"]}</p>
+      <p className="mt-4 text-sm">{fillCopy(copy["ph.trust"], { brand: BRAND.name })}</p>
     </section>
 
     {role === "founder" && state === "statement_issued" ? <section className="mt-5 rounded-xl border border-line bg-paper p-6" aria-labelledby="mark-heading">
@@ -76,6 +78,6 @@ export function PaymentHandshake({ role, initialState, initialAmountCents = stat
 
     {state === "completed" ? <div className="mt-5"><InlineNotice tone="info">{copy["ph.settled"]}</InlineNotice><Link className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-6 text-label text-on-primary" href="/r/sample-receipt">{copy["ph.receipt"]}</Link></div> : null}
     {state === "completed_unacknowledged" ? <div className="mt-5"><InlineNotice tone="info">{copy["ph.unacknowledged"]}</InlineNotice><Link className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-6 text-label text-on-primary" href="/r/sample-receipt">{copy["ph.receipt"]}</Link></div> : null}
-    {state === "disputed" ? <section className="mt-5 rounded-xl border border-line bg-paper p-6"><InlineNotice tone="warn">{copy["ph.dispute"]}</InlineNotice><Link className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line px-5" href={`/${role}/deals/sample/dispute`}>{copy["ph.resolve"]}</Link></section> : null}
+    {state === "disputed" ? <section className="mt-5 rounded-xl border border-line bg-paper p-6"><InlineNotice tone="warn">{fillCopy(copy["ph.dispute"], { brand: BRAND.name })}</InlineNotice><Link className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line px-5" href={`/${role}/deals/sample/dispute`}>{copy["ph.resolve"]}</Link></section> : null}
   </div>;
 }
