@@ -1,5 +1,6 @@
 import { CREATOR_COPY as copy } from "@/components/copy/creator-dashboard";
 import { fillCopy } from "@/components/copy/fill-copy";
+import { APPLY_LIMITS } from "@/components/flows/apply/apply-limits";
 import { formatCents } from "@/components/money/currency";
 import type { DealRow } from "../deal-types";
 import type { DashTask } from "../next-task";
@@ -18,7 +19,7 @@ export function creatorTasks(rows: readonly DealRow[]): DashTask[] {
           id: `confirm:${row.id}`,
           kind: "other",
           title: fillCopy(copy["cd.task.confirm.title"], { startup }),
-          detail: copy["cd.task.confirm.detail"],
+          detail: fillCopy(copy["cd.task.confirm.detail"], { startup, hours: APPLY_LIMITS.CONFIRM_HOURS }),
           dueOn: row.dueOn,
           href: row.href,
           actionLabel: copy["cd.task.confirm.action"],

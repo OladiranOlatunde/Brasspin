@@ -1,18 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_OFFERS } from "@/components/offers/mock-offers";
 import type { ApplyDraft } from "./apply-draft";
-import { mockExistingApplication, mockSubmitApplication } from "./mock-applications";
+import { mockExistingApplication, mockSubmitApplication, SAMPLE_CONTEXT } from "./mock-applications";
 
 const VALID: ApplyDraft = {
-  angle: "I'd show it working on a real project.",
-  productUse: "used",
-  link: "https://example.com/work",
-  brandDeals: null,
+  pitch: "I'd show it working on a real project.",
+  angleIndex: null,
+  angleChosen: true,
+  usesProduct: "yes",
+  usesNote: "",
+  platform: "youtube",
+  handle: "creator",
+  workLinks: ["https://example.com/work"],
+  formats: [],
+  audienceCountries: [],
+  activeDeals: null,
+  comprehensionNote: "",
+  displayName: "Ada Quill",
   termsAccepted: true,
+  adultAttested: true,
 };
 
 async function submit(slug: string, draft: ApplyDraft = VALID, attempt = 1) {
-  const pending = mockSubmitApplication(slug, draft, attempt);
+  const pending = mockSubmitApplication(slug, draft, SAMPLE_CONTEXT, attempt);
   await vi.runAllTimersAsync();
   return pending;
 }
@@ -37,9 +47,16 @@ describe("mock applications", () => {
     expect(await submit("northwind-notes-launch-video")).toEqual({ ok: true });
   });
 
-  it("revalidates like the client does", async () => {
-    const result = await submit("northwind-notes-launch-video", { ...VALID, angle: "short" });
-    expect(result).toMatchObject({ ok: false, reason: "invalid" });
+  it("revalidates like the client does, including the 18+ attestation", async () => {
+    expect(await submit("northwind-notes-launch-video", { ...VALID, pitch: "" })).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(await submit("northwind-notes-launch-video", { ...VALID, adultAttested: false })).toMatchObject({
+      ok: false,
+      reason: "invalid",
+      errors: { adult: "ap.err.adult" },
+    });
   });
 
   it("refuses a second application to the same offer", async () => {
