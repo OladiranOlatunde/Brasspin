@@ -500,13 +500,17 @@ describe("platform: security headers (AGENTS 6)", () => {
     return `${fromConfig}\n${fromMiddleware}`.toLowerCase();
   };
 
-  // F-03: no security header is set anywhere (no headers() in next.config.ts, no middleware). If the header is later
-  // set in either place this test goes red, which is the signal to convert it to a plain `it`.
-  for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "Content-Security-Policy"]) {
+  // F-03: headers are now set in next.config.ts (chore/root-config), so these are plain tests.
+  for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"]) {
     it(`F-03 sets ${header}`, async () => {
       expect(await declared()).toContain(header.toLowerCase());
     });
   }
+
+  // Permissions-Policy is now declared in next.config.ts.
+  it("F-03 sets Permissions-Policy", async () => {
+    expect(await declared()).toContain("permissions-policy");
+  });
 
   it("does not advertise the framework", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
@@ -514,8 +518,7 @@ describe("platform: security headers (AGENTS 6)", () => {
 });
 
 describe("platform: rate limiting (AGENTS 6)", () => {
-  // F-05: no limiter exists. The sign-in endpoint will send a magic-link email to any address on every POST, so it can
-  // be used to mail-bomb a third party and burn the Resend quota; offer creation is unbounded per user.
+  // F-05: offer creation has a process-local limiter; distributed enforcement remains outstanding.
   it("F-05 a repeated create by one user is eventually answered 429", async () => {
     const { handlers } = harness();
     let limited = false;

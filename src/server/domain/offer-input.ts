@@ -24,10 +24,7 @@ export const httpsUrl = z
     try {
       if (!/^https:\/\/[^/]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/u.test(value)) return false;
       const url = new URL(value);
-      const host = url.hostname.toLowerCase().replace(/\.$/, "");
-      return url.protocol === "https:" && url.username === "" && url.password === "" &&
-        host.includes(".") && !isIP(host) && !host.startsWith("[") &&
-        !/\.(localhost|local|internal|lan|home|test|invalid)$/.test(host);
+      return url.protocol === "https:" && url.username === "" && url.password === "" && url.hostname.includes(".") && !isIP(url.hostname) && !url.hostname.startsWith("[") && url.hostname.toLowerCase().replace(/\.$/, "") !== "localhost" && !/\.(local|internal|localhost|lan|home|test|invalid)\.?$/i.test(url.hostname);
     } catch {
       return false;
     }

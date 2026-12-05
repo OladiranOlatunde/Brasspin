@@ -60,6 +60,46 @@ describe("can: offer:publish", () => {
   });
 });
 
+describe("can: application:create", () => {
+  it("lets a signed-in user other than the offer's owner apply", () => {
+    expect(can(stranger, "application:create", { offerOwnerUserId: owner.id })).toBe(true);
+  });
+
+  it("does not let a founder apply to their own offer", () => {
+    expect(can(owner, "application:create", { offerOwnerUserId: owner.id })).toBe(false);
+  });
+
+  it("does not let a visitor apply", () => {
+    expect(can(null, "application:create", { offerOwnerUserId: owner.id })).toBe(false);
+  });
+});
+
+describe("can: application:read and application:decide (PRD 10.10)", () => {
+  const applicant = { id: "creator-1" };
+  const application = { offerOwnerUserId: owner.id, applicantUserId: applicant.id };
+
+  it("lets the offer's owner and the applicant read, and nobody else", () => {
+    expect(can(owner, "application:read", application)).toBe(true);
+    expect(can(applicant, "application:read", application)).toBe(true);
+    expect(can(stranger, "application:read", application)).toBe(false);
+    expect(can(null, "application:read", application)).toBe(false);
+  });
+
+  it("lets only the offer's owner decide: the applicant can see it but not accept or decline it", () => {
+    expect(can(owner, "application:decide", application)).toBe(true);
+    expect(can(applicant, "application:decide", application)).toBe(false);
+    expect(can(stranger, "application:decide", application)).toBe(false);
+    expect(can(null, "application:decide", application)).toBe(false);
+  });
+
+  it("denies when the resource is missing or of the wrong kind", () => {
+    const loose = can as (u: unknown, a: string, r?: unknown) => boolean;
+    expect(loose(owner, "application:read")).toBe(false);
+    expect(loose(owner, "application:decide", { ownerUserId: owner.id, status: "live" })).toBe(false);
+    expect(loose(owner, "application:create", { ownerUserId: owner.id })).toBe(false);
+  });
+});
+
 describe("can: default deny", () => {
   it("denies an unknown action", () => {
     expect(can(owner, "offer:delete" as never, offer("draft") as never)).toBe(false);

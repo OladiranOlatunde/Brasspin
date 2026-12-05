@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted as a decision.** Founder ruling R6, 3 December 2026. **PRD and FES text still describe the removed mode. PRD §1.5 change control is pending.** |
+| **Status** | **Accepted as a decision.** Founder ruling R6, 3 December 2026. **PRD and FES text still describe the removed mode. PRD §1.5 change control was approved on 4 December 2026 (R31, [ADR-032](ADR-032-prd-change-control-approved.md)); the PRD edit itself is not yet made.** |
 | **Date** | 3 December 2026 |
 | **Author** | Principal Software Architect (records the ruling; did not make it) |
 | **Ruling (verbatim)** | "R6 (OQ-26): remove "performance only" pay mode from v1. Keep the minimum base fee." |

@@ -91,10 +91,10 @@ permissions:
   effect: ask
 - action: shell
   resource: git push *
-  effect: ask
+  effect: allow
 - action: shell
   resource: gh pr create*
-  effect: ask
+  effect: allow
 - action: shell
   resource: pnpm build*
   effect: deny
