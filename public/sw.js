@@ -1,5 +1,5 @@
-const SHELL_CACHE = "brasspin-shell-v1";
-const PUBLIC_CACHE = "brasspin-public-v1";
+const SHELL_CACHE = "app-shell-v1";
+const PUBLIC_CACHE = "app-public-v1";
 const OFFLINE_URL = "/~offline";
 const PUBLIC_PAGES = [/^\/$/, /^\/offers\/?$/, /^\/offers\/[^/]+\/?$/];
 
@@ -10,7 +10,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith("brasspin-") && ![SHELL_CACHE, PUBLIC_CACHE].includes(key)).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key.startsWith("app-") && ![SHELL_CACHE, PUBLIC_CACHE].includes(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });

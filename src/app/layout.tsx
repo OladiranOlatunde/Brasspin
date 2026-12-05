@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { SHELL_COPY } from "@/components/copy/shell";
-import { BRAND } from "@/config/brand";
+import { APP_THEME_COLORS, BRAND } from "@/config/brand";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { geistMono, geistSans, instrumentSerif } from "./fonts";
 import "./globals.css";
@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FBFAF7" },
-    { media: "(prefers-color-scheme: dark)", color: "#12100D" },
+    { media: "(prefers-color-scheme: light)", color: APP_THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: APP_THEME_COLORS.dark },
   ],
 };
 
