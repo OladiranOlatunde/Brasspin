@@ -18,9 +18,16 @@ const STARTUP = "Northwind Notes";
 const ANGLE = "I would cut a short walkthrough from a real note I wrote, and show the before and after.";
 
 async function fillApplication(page: Page): Promise<void> {
-  await page.getByLabel(APPLY_COPY["ap.angle.label"]).fill(ANGLE);
-  await page.getByText(APPLY_COPY["ap.use.used"], { exact: true }).click();
-  await page.getByLabel(APPLY_COPY["ap.link.label"]).fill("https://example.com/my-work");
+  const name = page.getByLabel(APPLY_COPY["ap.name.label"]);
+  if (await name.isVisible()) await name.fill("Ada Quill");
+  await page.getByLabel(APPLY_COPY["ap.pitch.label"]).fill(ANGLE);
+  await page.getByLabel(APPLY_COPY["ap.angle.own"], { exact: true }).check();
+  await page.getByLabel(APPLY_COPY["ap.platform.tiktok"], { exact: true }).check();
+  await page.getByLabel(APPLY_COPY["ap.handle.label"]).fill("@ada_quill");
+  await page.getByLabel(APPLY_COPY["ap.use.yes"], { exact: true }).check();
+  await page.getByLabel(APPLY_COPY["ap.links.row"].replace("{n}", "1"), { exact: true }).fill("https://example.com/my-work");
+  const adult = page.getByLabel(APPLY_COPY["ap.adult.ack"]);
+  if (await adult.isVisible()) await adult.check();
   await page.getByLabel(APPLY_COPY["ap.terms.ack"]).check();
 }
 
@@ -124,7 +131,8 @@ test.describe("apply (US-04), sample data", () => {
     await send(page);
     await expect(page.getByText(APPLY_COPY["ap.err.terms"])).toBeVisible();
     expect(await page.locator('[aria-invalid="true"]').count()).toBeGreaterThan(0);
-    await expect(page.locator("#apply-angle")).toBeFocused();
+    const name = page.getByLabel(APPLY_COPY["ap.name.label"]);
+    await expect(await name.isVisible() ? name : page.getByLabel(APPLY_COPY["ap.pitch.label"])).toBeFocused();
   });
 
   test("a complete application is sent", async ({ page }) => {
@@ -160,7 +168,7 @@ test.describe("apply (US-04), sample data", () => {
     await fillApplication(page);
     await send(page);
     await expect(page.getByText(APPLY_COPY["ap.err.server"])).toBeVisible();
-    await expect(page.getByLabel(APPLY_COPY["ap.angle.label"])).toHaveValue(ANGLE);
+    await expect(page.getByLabel(APPLY_COPY["ap.pitch.label"])).toHaveValue(ANGLE);
     await send(page);
     await expect(page.getByRole("heading", { name: APPLY_COPY["cr.sent.title"] })).toBeVisible();
   });
@@ -183,7 +191,7 @@ test.describe("apply (US-04), sample data", () => {
     await context.setOffline(true);
     await expect(page.getByText(APPLY_COPY["ap.offline.blocked"])).toBeVisible();
     await expect(page.getByRole("button", { name: APPLY_COPY["ap.cta"] })).toBeDisabled();
-    await expect(page.getByLabel(APPLY_COPY["ap.angle.label"])).toHaveValue(ANGLE);
+    await expect(page.getByLabel(APPLY_COPY["ap.pitch.label"])).toHaveValue(ANGLE);
   });
 });
 
