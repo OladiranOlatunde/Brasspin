@@ -164,7 +164,7 @@ export class FakeOfferRepository implements OfferRepository {
       .filter((offer) => !filters.format || offer.contentFormats.includes(filters.format))
       .filter((offer) => !filters.region || offer.targetRegions.includes(filters.region))
       .filter((offer) => !filters.language || offer.targetLanguages.includes(filters.language))
-      .filter((offer) => !filters.platform || offer.platforms.includes(filters.platform))
+      .filter((offer) => !filters.platform || (offer.platforms ?? []).includes(filters.platform))
       .filter((offer) => filters.beginner !== true || offer.beginnerFriendly)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
       .filter((offer) => {

@@ -2,9 +2,11 @@ import { FOUNDING_COHORT_SIZE, LISTING_DAYS, LISTING_PRICE_CENTS } from "@/confi
 import type { ApiErrorCode } from "@/server/http/error-response";
 import type { CreateOfferInput, ValidationDetail } from "@/server/domain/offer-input";
 import { issuesToDetails } from "@/server/domain/offer-input";
+import { missingToPublish } from "@/server/domain/offer-completeness";
 import {
   describeTerms,
   hasConversionBonus,
+  hasCommercialLadder,
   termsSchema,
   validateOfferTerms,
   type Terms,
@@ -190,6 +192,18 @@ export function createOfferService(deps: OfferServiceDeps) {
       });
     }
 
+    // R3 (ADR-004): a draft may be saved with these still empty; publishing needs all of them.
+    const missing = missingToPublish(row.offer);
+    const deliverableType = row.offer.deliverableType;
+    if (missing.length > 0 || deliverableType === null) {
+      const details: ValidationDetail[] = missing.map((field) => ({
+        field,
+        rule: "required",
+        message: `${field} is required to publish.`,
+      }));
+      return fail("validation_error", details[0]?.message ?? "The offer is not complete.", details);
+    }
+
     const parsed = termsSchema.safeParse(row.offer.terms);
     if (!parsed.success) {
       return fail("validation_error", "The offer's terms are not valid.", issuesToDetails(parsed.error));
@@ -197,10 +211,12 @@ export function createOfferService(deps: OfferServiceDeps) {
     const terms: Terms = parsed.data;
     const issues = validateOfferTerms({
       terms,
-      deliverableType: row.offer.deliverableType,
+      deliverableType,
       commercialSource: row.offer.commercialSource,
     });
     if (issues.length > 0) return fail("validation_error", issues[0]?.message ?? "The terms are not valid.", issues);
+
+    if (hasCommercialLadder(terms)) return fail("validation_error", "Verify a commercial source before publishing.", [{ field: "commercial_source", rule: "not_verified", message: "Verify a commercial source before publishing." }]);
 
     // Guard "pixel verified if conversion bonus" (PRD 10.5.1).
     const pixelVerified = !hasConversionBonus(terms) || (await repo.isPixelVerified(row.startup.id));
