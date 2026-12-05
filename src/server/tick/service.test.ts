@@ -8,7 +8,11 @@ import { createTickService } from "@/server/tick/service";
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 const DAY = 86_400_000;
 
-function build(overrides: Partial<TickRepository> = {}, elapsed: () => number = () => 0) {
+function build(
+  overrides: Partial<TickRepository> = {},
+  elapsed: () => number = () => 0,
+  deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
+) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
   const repo: TickRepository = {
@@ -39,7 +43,7 @@ function build(overrides: Partial<TickRepository> = {}, elapsed: () => number = 
   const service = createTickService({
     repo,
     deals,
-    deliverables: new FakeDeliverableRepository(),
+    deliverables,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     budgetMs: 1000,
@@ -49,7 +53,7 @@ function build(overrides: Partial<TickRepository> = {}, elapsed: () => number = 
 }
 
 describe("tick service", () => {
-  it("runs the four steps in order and reports each count", async () => {
+  it("runs the steps in order and reports each count", async () => {
     const { service, calls } = build();
     const report = await service.run();
     expect(calls).toEqual(["application_auto_close", "terms_expiry", "offer_extension", "offer_expiry"]);
@@ -57,6 +61,7 @@ describe("tick service", () => {
       { step: "application_auto_close", status: "done", count: 2 },
       { step: "deliverable_approve_on_silence", status: "done", count: 0 },
       { step: "deliverable_reject_on_silence", status: "done", count: 0 },
+      { step: "extension_auto_grant", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
       { step: "offer_expiry", status: "done", count: 1 },
@@ -99,6 +104,20 @@ describe("tick service", () => {
     expect(JSON.stringify(report)).not.toContain("hunter2");
   });
 
+  it("auto-grants extension requests older than 48 hours, up to 3 days, on active deals only", async () => {
+    const deliverables = new FakeDeliverableRepository();
+    let seen: Parameters<typeof deliverables.autoGrantExtensions>[0] | undefined;
+    const original = deliverables.autoGrantExtensions.bind(deliverables);
+    deliverables.autoGrantExtensions = async (change) => {
+      seen = change;
+      return original(change);
+    };
+    const { service } = build({}, () => 0, deliverables);
+    await service.run();
+    expect(seen).toMatchObject({ from: "requested", to: "auto_granted", maxDays: 3, dealStatus: "active", limit: 50 });
+    expect(seen?.cutoff).toEqual(new Date(NOW.getTime() - 48 * 3_600_000));
+  });
+
   it("skips the steps that have not started when the budget is spent", async () => {
     let elapsed = 0;
     const { service, calls } = build(
@@ -112,7 +131,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 

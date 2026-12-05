@@ -2,6 +2,7 @@ import {
   changesInputSchema,
   draftInputSchema,
   emptyInputSchema,
+  extensionInputSchema,
   fixInputSchema,
   postInputSchema,
 } from "@/server/domain/deliverable-input";
@@ -120,6 +121,15 @@ export function createDeliverableHandlers(deps: DeliverableHandlerDeps) {
     // POST /api/v1/deliverables/{id}/fix
     requestFix: (request: Request, id: string) =>
       run(request, id, { schema: fixInputSchema, bodyRequired: false, status: 200, call: (userId, data, rid) => deps.service.requestFix(userId, id, data.note, rid) }),
+    // POST /api/v1/deliverables/{id}/extension
+    requestExtension: (request: Request, id: string) =>
+      run(request, id, { schema: extensionInputSchema, bodyRequired: true, status: 201, call: (userId, data, rid) => deps.service.requestExtension(userId, id, data, rid) }),
+    // POST /api/v1/deliverables/{id}/extension/accept
+    acceptExtension: (request: Request, id: string) =>
+      run(request, id, { ...none, status: 200, call: (userId, _data, rid) => deps.service.acceptExtension(userId, id, rid) }),
+    // POST /api/v1/deliverables/{id}/extension/decline
+    declineExtension: (request: Request, id: string) =>
+      run(request, id, { ...none, status: 200, call: (userId, _data, rid) => deps.service.declineExtension(userId, id, rid) }),
     // POST /api/v1/deliverables/{id}/resubmit
     resubmit: (request: Request, id: string) =>
       run(request, id, { schema: postInputSchema, bodyRequired: true, status: 200, call: (userId, data, rid) => deps.service.resubmit(userId, id, data, rid) }),

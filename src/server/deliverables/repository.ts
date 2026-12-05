@@ -62,6 +62,51 @@ export type SilenceChange = {
   requestId: string;
 };
 
+export type ExtensionRecord = {
+  status: string;
+  requestedDays: number;
+  requestedAt: Date;
+  decidedAt: Date | null;
+};
+
+export type ExtensionRequest = {
+  deliverableId: string;
+  extensionId: string;
+  days: number;
+  now: Date;
+  // The deliverable must be in one of these (work not yet posted), the deal in `dealStatus`, and the
+  // due date still ahead of `now`.
+  eligibleStatuses: readonly string[];
+  dealStatus: string;
+  actorUserId: string;
+  requestId: string;
+};
+
+export type ExtensionDecision = {
+  deliverableId: string;
+  // The request must still be in `from`; it becomes `to`.
+  from: string;
+  to: string;
+  // Days added to the due date (0 for a decline).
+  grantDays: number;
+  dealStatus: string;
+  now: Date;
+  actorUserId: string;
+  requestId: string;
+};
+
+export type AutoGrantChange = {
+  from: string;
+  to: string;
+  // Requests made at or before this have waited long enough.
+  cutoff: Date;
+  maxDays: number;
+  dealStatus: string;
+  now: Date;
+  limit: number;
+  requestId: string;
+};
+
 export interface DeliverableRepository {
   findDeliverable(deliverableId: string): Promise<DeliverableContext | null>;
   // One atomic change: the status move, the field updates, the post (if any) and an audit row.
@@ -73,4 +118,14 @@ export interface DeliverableRepository {
   approveOnSilence(change: SilenceChange): Promise<string[]>;
   // fix_requested -> rejected for deliverables whose fix was requested before the cutoff (tick T6).
   rejectOnSilence(change: SilenceChange): Promise<string[]>;
+  findExtension(deliverableId: string): Promise<ExtensionRecord | null>;
+  // Stores a request. Returns false when nothing was stored: the deliverable moved on, the due date
+  // passed, or a request already exists (one per deliverable). Writes an audit row with it.
+  requestExtension(request: ExtensionRequest): Promise<boolean>;
+  // Decides a request still in `from`, adds the days to the deliverable's due date, writes an audit
+  // row. Returns the due date after the decision, or null when nothing changed.
+  decideExtension(decision: ExtensionDecision): Promise<Date | null>;
+  // Founder silence (tick T-ext): requests older than the cutoff become `to`, with min(requested,
+  // maxDays) days added. Returns the deliverable ids.
+  autoGrantExtensions(change: AutoGrantChange): Promise<string[]>;
 }

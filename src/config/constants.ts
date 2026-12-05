@@ -95,3 +95,10 @@ export const TICK_BATCH_SIZE = 200;
 // fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
 export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
 export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
+
+// F-45 (C-54, C-55): a creator may ask once per deliverable for up to 7 more days. A founder who
+// does not answer within 48 hours auto-grants up to 3 days. The 3 is written in F-45's text and has
+// no C-number.
+export const EXTENSION_MAX_DAYS = 7;
+export const EXTENSION_AUTO_GRANT_HOURS = 48;
+export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;

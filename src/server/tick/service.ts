@@ -2,6 +2,8 @@ import {
   APPLICATION_AUTO_CLOSE_DAYS,
   DELIVERABLE_FIX_SILENCE_DAYS,
   DELIVERABLE_REVIEW_SILENCE_DAYS,
+  EXTENSION_AUTO_GRANT_HOURS,
+  EXTENSION_AUTO_GRANT_MAX_DAYS,
   LISTING_EXTENSION_DAYS,
   TICK_BATCH_SIZE,
   TICK_BUDGET_MS,
@@ -16,7 +18,7 @@ import type { TickRepository } from "@/server/tick/repository";
 // two ticks at once are safe too (each step locks its rows with SKIP LOCKED). A step that has not
 // started when the 55-second budget is spent is skipped and runs on the next tick.
 //
-// Built here: T1 (applications), T5 and T6 (deliverable silence), T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
+// Built here: T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
 // the PRD lists no tick step for it). The other steps are added as their features are built.
 
 export type StepName =
@@ -25,7 +27,8 @@ export type StepName =
   | "offer_expiry"
   | "offer_extension"
   | "deliverable_approve_on_silence"
-  | "deliverable_reject_on_silence";
+  | "deliverable_reject_on_silence"
+  | "extension_auto_grant";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -45,7 +48,8 @@ export type TickDeps = {
   batchSize?: number;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 export function createTickService(deps: TickDeps) {
   const budgetMs = deps.budgetMs ?? TICK_BUDGET_MS;
@@ -113,6 +117,24 @@ export function createTickService(deps: TickDeps) {
             from: rejectVerdict.from,
             to: rejectVerdict.to,
             cutoff: new Date(now.getTime() - DELIVERABLE_FIX_SILENCE_DAYS * DAY_MS),
+            dealStatus: activeDeal.to,
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        // F-45: a founder who has not answered an extension request in C-55 hours grants up to 3 days.
+        step: "extension_auto_grant",
+        run: async () => {
+          if (!activeDeal.ok) throw new Error("the deal machine has no confirm transition");
+          const ids = await deps.deliverables.autoGrantExtensions({
+            from: "requested",
+            to: "auto_granted",
+            cutoff: new Date(now.getTime() - EXTENSION_AUTO_GRANT_HOURS * HOUR_MS),
+            maxDays: EXTENSION_AUTO_GRANT_MAX_DAYS,
             dealStatus: activeDeal.to,
             now,
             limit,
