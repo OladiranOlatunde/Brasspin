@@ -122,6 +122,11 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
       if (status !== "live") {
         return fail("state_conflict", "This offer just closed.", { allowed: [] });
       }
+      // R3 (ADR-004): slots and platforms are null only on a draft, and a live offer is never a
+      // draft (offers_published_complete_check). A null here is not an offer anyone can apply to.
+      if (offer.slotsTotal === null || offer.platforms === null) {
+        return fail("state_conflict", "This offer is not open for applications.", { allowed: [] });
+      }
       if (offer.slotsFilled >= offer.slotsTotal) {
         return fail("state_conflict", "All spots are filled.", { allowed: [] });
       }
@@ -255,11 +260,21 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // Slots are respected (US-05): nothing changes when the offer is full. The state machine
     // decides whether the offer can take another deal; this is the same check the SQL makes.
     const offerStatus = offer.status as OfferStatus;
-    if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
-    if (offerStatus !== "live") return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
+    // R3 (ADR-004): slots_total is null only on a draft, which is not open for new creators.
+    if (offer.slotsTotal !== null && offer.slotsFilled >= offer.slotsTotal) {
+      return fail("state_conflict", "All spots are filled.", { allowed: [] });
+    }
+    if (offerStatus !== "live" || offer.slotsTotal === null) {
+      return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
+    }
 
     // The terms about to be frozen must be settleable, because a statement computed from invalid
     // terms is refused (US-10). validateOfferTerms is the one validator, also used at publish.
+    if (offer.deliverableType === null) {
+      return fail("validation_error", "The offer's terms are not valid.", [
+        { field: "deliverable_type", rule: "required", message: "The offer has no deliverable type." },
+      ]);
+    }
     const parsed = termsSchema.safeParse(offer.terms);
     if (!parsed.success) {
       return fail("validation_error", "The offer's terms are not valid.", issuesToDetails(parsed.error));
@@ -339,7 +354,7 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     if (now?.application.status === "accepted" && now.deal) {
       return ok({ deal_id: now.deal.id, terms_hash: now.deal.termsHash, deliverables: [], created: false });
     }
-    if (now && now.offer.slotsFilled >= now.offer.slotsTotal) {
+    if (now && now.offer.slotsTotal !== null && now.offer.slotsFilled >= now.offer.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", { allowed: [] });
     }
     const current = (now?.application.status ?? status) as ApplicationStatus;
