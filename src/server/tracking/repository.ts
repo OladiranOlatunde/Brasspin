@@ -1,4 +1,5 @@
 import type { UaClass } from "@/server/domain/tracking/classify";
+import type { WrapperRecord } from "@/server/tracking/wrapper";
 
 // A link as the redirect needs it, read in one query.
 export type TrackedLink = {
@@ -27,6 +28,8 @@ export type NewClick = {
 export interface TrackingRepository {
   // Case is already normalised by the caller. Null when no link has this code.
   findLinkByCode(code: string): Promise<TrackedLink | null>;
+  // Everything the link page shows, for a code already normalised. Null when no link has it.
+  findWrapperByCode(code: string): Promise<WrapperRecord | null>;
   // Appends one row to click_events. is_unique is decided inside the insert, so no read is needed.
   recordClick(click: NewClick): Promise<void>;
 }
