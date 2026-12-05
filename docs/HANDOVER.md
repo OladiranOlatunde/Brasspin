@@ -62,3 +62,18 @@ Each test file creates its own database, applies every migration in journal orde
 **Needs another lane.** QA: `tests/security/auth-and-offers-review.test.ts` (idempotency dep). Frontend: a "Confirm these terms" action on `/deals/{id}`, which calls the endpoint above and reads `tracking_url` from the response. Architect: PRD API table lists no confirm route; `POST /deals/{id}/confirm` is my choice. Architect: index row for ADR-034.
 
 **Next.** B7 security-remainder, B8 tick, B9 in PRD order.
+
+## 5 Dec 2026: B8 tick (Claude Code, Backend Engineer)
+
+`POST /api/cron/tick` (PRD 10.11), bearer secret `CRON_SECRET` (32+ characters). Exempt from the Origin check (OQ-60, approved as recommended) because it authenticates by secret; a wrong or missing secret is 401 with one body for both, compared in constant time over SHA-256 digests. Without `CRON_SECRET` or `DATABASE_URL` it answers 500 and does nothing. It assumes no scheduler: any client that can send a POST with a header every 5 minutes works (an external cron service, a scheduled GitHub Actions workflow, a small worker). Vercel Hobby cron cannot run every 5 minutes, so none is configured and `vercel.json` is untouched.
+
+Steps, in order: T1 application auto-close (7 days, C-05), the 72-hour terms expiry (from #106; the PRD lists no tick step for it, OQ-37), T13 offer extension, T13 offer expiry. Each step is one statement with `FOR UPDATE SKIP LOCKED` and a batch limit of 200, so it is safe to re-run and a step cannot use the whole 55-second budget. A failing step is reported by name and code and the rest still run; a step not started when the budget is spent is skipped until the next tick. The response is 200 with a per-step report.
+
+**Defaults taken (not in the PRD):**
+1. `reliability_events.subject_id` is polymorphic and the PRD does not say what a founder subject is. `no_response_7d` uses the startup owner's `users.id`, with `deal_id` null. Confirm or give a rule.
+2. An offer's extension adds 30 days to the existing `listing_ends_at` (the PRD says `+= 30d`), not to now.
+3. Only `live` offers are extended and only `live` or `filled` offers expire, as the offer machine says. A paused offer past its end stays paused.
+
+**Not built (steps T2 to T12, T14 to T20):** each needs a feature that does not exist yet, and is added with that feature in B9. The notices ("E-20/E-21", the auto-close notice to the creator) need the outbox and emails, which are another lane.
+
+**Needs another lane.** Ops: set `CRON_SECRET` and schedule the POST (also add `CRON_SECRET` to `.env.example`). Emails: the auto-close notice and E-20/E-21.
