@@ -40,5 +40,11 @@ export const SESSION_MAX_AGE_DAYS = 30;
 // The PRD does not specify it; one day keeps writes low and still gives a 30-day rolling window.
 export const SESSION_REFRESH_HOURS = 24;
 
+// C-53: how long a creator has to confirm the frozen terms before the slot reopens.
+export const TERMS_CONFIRM_HOURS = 72;
+
+// Not in the PRD: bounds how many links a single application can carry. US-04 says "one or more links to my work".
+export const MAX_WORK_LINKS = 5;
+
 // C-20: a second open of the same link by the same visitor inside this window is not a unique click.
 export const CLICK_DEDUPE_MINUTES = 30;
