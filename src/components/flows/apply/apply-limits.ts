@@ -8,6 +8,10 @@ export const APPLY_LIMITS = {
   DISPLAY_NAME_MAX: 60,
   WORK_LINKS_MAX: 5, // not in the PRD; the application endpoint's own bound (MAX_WORK_LINKS)
   LINK_MAX: 2000,
+  HANDLE_MAX: 64,
+  FORMATS_MAX: 10,
+  FORMAT_MAX: 40,
+  AUDIENCE_COUNTRIES_MAX: 3,
   CONFIRM_HOURS: 72, // C-53: how long the creator has to confirm the terms (R22)
   AUTO_CLOSE_DAYS: 7, // C-05, shown in cr.sent.body
   SIMILAR_OFFERS: 3, // FES-001 section 17.2, declined and closed copy

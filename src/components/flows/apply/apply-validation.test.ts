@@ -8,10 +8,15 @@ const RETURNING = { firstApplication: false };
 
 const VALID: ApplyDraft = {
   pitch: "I make short product walkthroughs for developers.",
+  angleIndex: null,
+  angleChosen: true,
   usesProduct: "tried",
   usesNote: "",
   platform: "youtube",
+  handle: "@creator_1",
   workLinks: ["https://example.com/my-video"],
+  formats: [],
+  audienceCountries: [],
   activeDeals: null,
   comprehensionNote: "",
   displayName: "Ada Quill",
@@ -30,13 +35,26 @@ describe("validateApplication", () => {
     expect(errors).toEqual({
       displayName: "ap.err.name",
       pitch: "ap.err.pitch",
+      angle: "ap.err.angle",
       platform: "ap.err.platform",
+      handle: "ap.err.handle",
       usesProduct: "ap.err.use",
       workLinks: "ap.err.link",
       terms: "ap.err.terms",
       adult: "ap.err.adult",
     });
     expect(firstInvalidApplyField(errors)).toBe("displayName");
+  });
+
+  it("requires an explicit angle choice, including My own", () => {
+    expect(validateApplication({ ...VALID, angleChosen: false }, FIRST).angle).toBe("ap.err.angle");
+    expect(validateApplication({ ...VALID, angleIndex: null, angleChosen: true }, FIRST).angle).toBeUndefined();
+    expect(validateApplication({ ...VALID, angleIndex: 2 }, { ...FIRST, angleCount: 2 }).angle).toBe("ap.err.angle");
+  });
+
+  it("accepts only platforms offered for this application", () => {
+    expect(validateApplication({ ...VALID, platform: "youtube" }, { ...FIRST, allowedPlatforms: ["youtube"] }).platform).toBeUndefined();
+    expect(validateApplication({ ...VALID, platform: "tiktok" }, { ...FIRST, allowedPlatforms: ["youtube"] }).platform).toBe("ap.err.platform");
   });
 
   it("does not ask a returning creator for a name or the 18+ tick", () => {
@@ -48,6 +66,21 @@ describe("validateApplication", () => {
 
   it("requires the 18+ attestation on a first application (PRD US-04, R21)", () => {
     expect(validateApplication({ ...VALID, adultAttested: false }, FIRST).adult).toBe("ap.err.adult");
+  });
+
+  it("accepts a handle with an optional at-sign and rejects invalid characters or length", () => {
+    expect(validateApplication({ ...VALID, handle: " @My.Handle-1 " }, FIRST).handle).toBeUndefined();
+    expect(validateApplication({ ...VALID, handle: "@bad handle" }, FIRST).handle).toBe("ap.err.handle");
+    expect(validateApplication({ ...VALID, handle: "a".repeat(65) }, FIRST).handle).toBe("ap.err.handle");
+  });
+
+  it("allows up to ten distinct free-text formats and three distinct country codes", () => {
+    expect(validateApplication({ ...VALID, formats: ["Newsletter", "Short video"], audienceCountries: ["us", "NG", "GB"] }, FIRST)).toEqual({});
+    expect(validateApplication({ ...VALID, formats: ["Video", "video"] }, FIRST).formats).toBe("ap.err.formats");
+    expect(validateApplication({ ...VALID, formats: Array.from({ length: 11 }, (_, i) => `Format ${i}`) }, FIRST).formats).toBe("ap.err.formats");
+    expect(validateApplication({ ...VALID, audienceCountries: ["US", "us"] }, FIRST).audienceCountries).toBe("ap.err.countries");
+    expect(validateApplication({ ...VALID, audienceCountries: ["USA"] }, FIRST).audienceCountries).toBe("ap.err.countries");
+    expect(validateApplication({ ...VALID, audienceCountries: ["US", "NG", "GB", "KE"] }, FIRST).audienceCountries).toBe("ap.err.countries");
   });
 
   it("measures the pitch after trimming, at the boundaries (1 to 500)", () => {

@@ -5,10 +5,15 @@ import { mockExistingApplication, mockSubmitApplication, SAMPLE_CONTEXT } from "
 
 const VALID: ApplyDraft = {
   pitch: "I'd show it working on a real project.",
+  angleIndex: null,
+  angleChosen: true,
   usesProduct: "yes",
   usesNote: "",
   platform: "youtube",
+  handle: "creator",
   workLinks: ["https://example.com/work"],
+  formats: [],
+  audienceCountries: [],
   activeDeals: null,
   comprehensionNote: "",
   displayName: "Ada Quill",

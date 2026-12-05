@@ -6,12 +6,16 @@ import { filledLinks, type ApplyContext } from "./apply-validation";
 // are validated before this is called; the function itself assumes a draft that passed `validateApplication`.
 export type ApplyPayload = {
   pitch: string;
+  angle_index: number | null;
   uses_product: UsesProduct;
   uses_note: string | null;
   work_links: string[];
   platform: Platform;
+  handle: string;
   active_deals_self_reported: ActiveDealBand | null;
   comprehension_note: string | null;
+  formats: string[];
+  audience_countries: string[];
   display_name?: string;
   adult_attested?: true;
 };
@@ -25,12 +29,16 @@ export function toApplyPayload(draft: ApplyDraft, context: ApplyContext): ApplyP
   if (draft.usesProduct === null || draft.platform === null) return null;
   return {
     pitch: draft.pitch.trim(),
+    angle_index: draft.angleIndex,
     uses_product: draft.usesProduct,
     uses_note: blankToNull(draft.usesNote),
     work_links: filledLinks(draft),
     platform: draft.platform,
+    handle: draft.handle.trim().replace(/^@/, "").toLowerCase(),
     active_deals_self_reported: draft.activeDeals,
     comprehension_note: blankToNull(draft.comprehensionNote),
+    formats: [...draft.formats],
+    audience_countries: draft.audienceCountries.map((country) => country.trim().toUpperCase()),
     ...(context.firstApplication ? { display_name: draft.displayName.trim(), adult_attested: true as const } : {}),
   };
 }

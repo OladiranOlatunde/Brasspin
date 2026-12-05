@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { APPLY_COPY as copy, type ApplyCopyKey } from "@/components/copy/apply";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { ChoiceCards, type ChoiceOption } from "@/components/kit/choice-cards";
@@ -22,14 +22,19 @@ import { APPLY_LIMITS } from "./apply-limits";
 import { invalidLinkRows, codePoints, type ApplyErrors } from "./apply-validation";
 import { TermsCard } from "./terms-card";
 import { WorkLinksField } from "./work-links-field";
+import { MOCK_FORMATS } from "@/components/flows/offer-builder/mock-formats";
 
 export const APPLY_FIELD_IDS: Record<ApplyField, string> = {
   displayName: "apply-name",
   pitch: "apply-pitch",
+  angle: "apply-angle",
   platform: "apply-platform",
+  handle: "apply-handle",
   usesProduct: "apply-use",
   usesNote: "apply-use-note",
   workLinks: "apply-link",
+  formats: "apply-formats",
+  audienceCountries: "apply-countries",
   comprehensionNote: "apply-compre",
   terms: "apply-terms",
   adult: "apply-adult",
@@ -56,12 +61,6 @@ const USE_OPTIONS: readonly ChoiceOption<UsesProduct>[] = USES_PRODUCT_ANSWERS.m
   description: "",
 }));
 
-const PLATFORM_OPTIONS: readonly ChoiceOption<Platform>[] = PLATFORMS.map((value) => ({
-  value,
-  title: copy[`ap.platform.${value}`],
-  description: "",
-}));
-
 const DEAL_OPTIONS: readonly ChoiceOption<ActiveDealBand>[] = ACTIVE_DEAL_BANDS.map((value) => ({
   value,
   title: copy[`ap.deals.${value}`],
@@ -70,6 +69,7 @@ const DEAL_OPTIONS: readonly ChoiceOption<ActiveDealBand>[] = ACTIVE_DEAL_BANDS.
 
 const MAX_FOR_ERROR: Partial<Record<ApplyCopyKey, number>> = {
   "ap.err.pitch.max": APPLY_LIMITS.PITCH_MAX,
+  "ap.err.handle": APPLY_LIMITS.HANDLE_MAX,
   "ap.err.note.max": APPLY_LIMITS.NOTE_MAX,
   "ap.err.compre.max": APPLY_LIMITS.COMPREHENSION_MAX,
   "ap.err.name": APPLY_LIMITS.DISPLAY_NAME_MAX,
@@ -136,7 +136,36 @@ export function ApplyForm({
   online,
   notice,
 }: ApplyFormProps) {
+  const [customFormat, setCustomFormat] = useState("");
   const startup = offer.startupName;
+  const platformOptions: readonly ChoiceOption<Platform>[] = (offer.platforms ?? PLATFORMS).map((value) => ({
+    value,
+    title: copy[`ap.platform.${value}`],
+    description: "",
+  }));
+  const angleOptions: readonly ChoiceOption<string>[] = [
+    ...(offer.angleCards ?? []).map((title, index) => ({ value: `angle-${index}`, title, description: "" })),
+    { value: "own", title: copy["ap.angle.own"], description: "" },
+  ];
+  const selectedAngle = draft.angleChosen ? (draft.angleIndex === null ? "own" : `angle-${draft.angleIndex}`) : null;
+  const formatOptions = [
+    ...new Map([...MOCK_FORMATS, ...draft.formats].map((format) => [format.toLowerCase(), format])).values(),
+  ];
+
+  function toggleFormat(format: string, checked: boolean) {
+    const formats = checked
+      ? [...draft.formats, format]
+      : draft.formats.filter((current) => current.toLowerCase() !== format.toLowerCase());
+    onChange({ formats });
+  }
+
+  function addFormat() {
+    const value = customFormat.trim();
+    if (value && draft.formats.length < APPLY_LIMITS.FORMATS_MAX && !draft.formats.some((f) => f.toLowerCase() === value.toLowerCase())) {
+      onChange({ formats: [...draft.formats, value] });
+      setCustomFormat("");
+    }
+  }
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -198,17 +227,55 @@ export function ApplyForm({
       </FormField>
 
       <ChoiceCards
+        name="angleIndex"
+        legend={copy["ap.angle.label"]}
+        helper={copy["ap.angle.helper"]}
+        error={errors.angle ? copy[errors.angle] : undefined}
+        options={angleOptions}
+        value={selectedAngle}
+        onChange={(value) =>
+          onChange({ angleChosen: true, angleIndex: value === "own" ? null : Number(value.slice("angle-".length)) })
+        }
+        firstInputId={APPLY_FIELD_IDS.angle}
+        disabled={submitting}
+      />
+
+      <ChoiceCards
         name="platform"
         legend={copy["ap.platform.label"]}
         helper={copy["ap.platform.helper"]}
         error={errorText(errors.platform, startup)}
-        options={PLATFORM_OPTIONS}
+        options={platformOptions}
         value={draft.platform}
         onChange={(platform) => onChange({ platform })}
         onBlur={() => onBlur("platform")}
         firstInputId={APPLY_FIELD_IDS.platform}
         disabled={submitting}
       />
+
+      <FormField
+        label={copy["ap.handle.label"]}
+        helper={fillCopy(copy["ap.handle.helper"], {
+          platform: draft.platform ? copy[`ap.platform.${draft.platform}`] : copy["ap.platform.label"],
+        })}
+        error={errors.handle ? copy[errors.handle] : undefined}
+        disabled={submitting}
+        id={APPLY_FIELD_IDS.handle}
+      >
+        {(control) => (
+          <Input
+            id={control.id}
+            name="handle"
+            autoComplete="username"
+            value={draft.handle}
+            onChange={(event) => onChange({ handle: event.target.value })}
+            onBlur={() => onBlur("handle")}
+            invalid={control.invalid}
+            disabled={control.disabled}
+            aria-describedby={control["aria-describedby"]}
+          />
+        )}
+      </FormField>
 
       <ChoiceCards
         name="usesProduct"
@@ -222,6 +289,100 @@ export function ApplyForm({
         firstInputId={APPLY_FIELD_IDS.usesProduct}
         disabled={submitting}
       />
+
+      <fieldset
+        className="flex flex-col gap-2"
+        aria-describedby={`${APPLY_FIELD_IDS.formats}-helper${errors.formats ? ` ${APPLY_FIELD_IDS.formats}-error` : ""}`}
+      >
+        <legend className="text-label text-ink">{copy["ap.formats.label"]}</legend>
+        <p id={`${APPLY_FIELD_IDS.formats}-helper`} className="text-caption text-ink-muted">
+          {copy["ap.formats.helper"]}
+        </p>
+        {formatOptions.map((format) => (
+          <label key={format} className="flex min-h-11 items-center gap-3 text-body text-ink">
+            <input
+              type="checkbox"
+              checked={draft.formats.some((value) => value.toLowerCase() === format.toLowerCase())}
+              disabled={submitting || (!draft.formats.some((value) => value.toLowerCase() === format.toLowerCase()) && draft.formats.length >= APPLY_LIMITS.FORMATS_MAX)}
+              onChange={(event) => toggleFormat(format, event.target.checked)}
+              className="size-5 accent-brand"
+            />
+            {format}
+          </label>
+        ))}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            id={`${APPLY_FIELD_IDS.formats}-custom`}
+            aria-label={copy["ap.formats.custom"]}
+            value={customFormat}
+            disabled={submitting || draft.formats.length >= APPLY_LIMITS.FORMATS_MAX}
+            onChange={(event) => setCustomFormat(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                addFormat();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting || !customFormat.trim() || draft.formats.length >= APPLY_LIMITS.FORMATS_MAX}
+            onClick={addFormat}
+          >
+            {copy["ap.formats.add"]}
+          </Button>
+        </div>
+        {errors.formats ? <p id={`${APPLY_FIELD_IDS.formats}-error`} className="text-caption text-disputed" role="alert">{copy[errors.formats]}</p> : null}
+      </fieldset>
+
+      <fieldset
+        className="flex flex-col gap-2"
+        aria-describedby={`${APPLY_FIELD_IDS.audienceCountries}-helper${errors.audienceCountries ? ` ${APPLY_FIELD_IDS.audienceCountries}-error` : ""}`}
+      >
+        <legend className="text-label text-ink">{copy["ap.countries.label"]}</legend>
+        <p id={`${APPLY_FIELD_IDS.audienceCountries}-helper`} className="text-caption text-ink-muted">
+          {copy["ap.countries.helper"]}
+        </p>
+        {draft.audienceCountries.map((country, index) => (
+          <div key={`country-${index}`} className="flex items-center gap-2">
+            <Input
+              id={`${APPLY_FIELD_IDS.audienceCountries}-${index + 1}`}
+              aria-label={fillCopy(copy["ap.countries.code"], { n: index + 1 })}
+              maxLength={2}
+              autoCapitalize="characters"
+              value={country}
+              disabled={submitting}
+              onChange={(event) => {
+                const audienceCountries = [...draft.audienceCountries];
+                audienceCountries[index] = event.target.value;
+                onChange({ audienceCountries });
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting}
+              aria-label={fillCopy(copy["ap.countries.remove"], { n: index + 1 })}
+              onClick={() => onChange({ audienceCountries: draft.audienceCountries.filter((_, i) => i !== index) })}
+            >
+              {copy["ap.countries.remove.short"]}
+            </Button>
+          </div>
+        ))}
+        {draft.audienceCountries.length < APPLY_LIMITS.AUDIENCE_COUNTRIES_MAX ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => onChange({ audienceCountries: [...draft.audienceCountries, ""] })}
+            className="self-start"
+          >
+            {copy["ap.countries.add"]}
+          </Button>
+        ) : null}
+        {errors.audienceCountries ? <p id={`${APPLY_FIELD_IDS.audienceCountries}-error`} className="text-caption text-disputed" role="alert">{copy[errors.audienceCountries]}</p> : null}
+      </fieldset>
 
       <FormField
         label={copy["ap.note.label"]}

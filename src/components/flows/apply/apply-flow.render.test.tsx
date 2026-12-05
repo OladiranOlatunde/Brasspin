@@ -35,8 +35,13 @@ function mount(firstApplication = true) {
 function fillValidForm(firstApplication = true) {
   if (firstApplication) fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ada Quill" } });
   fireEvent.change(screen.getByLabelText("How would you promote it?"), { target: { value: PITCH } });
+  fireEvent.click(screen.getByLabelText("Show the meeting-to-action-list flow on a real project."));
   fireEvent.click(screen.getByLabelText("TikTok"));
+  fireEvent.change(screen.getByLabelText("Your channel handle"), { target: { value: "@ada_quill" } });
   fireEvent.click(screen.getByLabelText("Tried the demo"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Short video" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a country" }));
+  fireEvent.change(screen.getByLabelText("Country code 1"), { target: { value: "us" } });
   fireEvent.change(screen.getByLabelText("Link 1"), { target: { value: "https://example.com/my-video" } });
   fireEvent.click(screen.getByLabelText(/I've read the terms/));
   if (firstApplication) fireEvent.click(screen.getByLabelText("I'm 18 or older."));
@@ -124,14 +129,23 @@ describe("ApplyFlow", () => {
     expect(slug).toBe("northwind-notes-launch-video");
     expect(draft).toMatchObject({
       pitch: PITCH,
+      angleIndex: 0,
+      angleChosen: true,
       platform: "tiktok",
+      handle: "@ada_quill",
+      formats: ["Short video"],
+      audienceCountries: ["us"],
       usesProduct: "tried",
       workLinks: ["https://example.com/my-video"],
       displayName: "Ada Quill",
       termsAccepted: true,
       adultAttested: true,
     });
-    expect(context).toEqual({ firstApplication: true });
+    expect(context).toMatchObject({
+      firstApplication: true,
+      angleCount: 2,
+      allowedPlatforms: ["youtube", "tiktok", "instagram", "x"],
+    });
     expect(attempt).toBe(1);
     await waitFor(() => expect(document.activeElement?.id).toBe("apply-heading"));
   });

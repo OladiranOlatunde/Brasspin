@@ -30,6 +30,11 @@ export const APPLY_COPY = {
   "ap.err.pitch": "Tell {startup} why you're a fit.", // unworded; FES's "20+ characters" is replaced by the PRD's rule (R21)
   "ap.err.pitch.max": "Keep it to {max} characters or fewer.", // unworded
 
+  "ap.angle.label": "Which angle would you take?", // PRD US-04
+  "ap.angle.own": "My own angle",
+  "ap.angle.helper": "Choose one of the founder's ideas, or bring your own.", // unworded
+  "ap.err.angle": "Choose an angle card or select “My own.”", // unworded
+
   "ap.platform.label": "Where would you post it?", // unworded
   "ap.platform.helper": "Pick the platform you'd use for this offer.", // unworded
   "ap.platform.youtube": "YouTube", // unworded
@@ -37,6 +42,9 @@ export const APPLY_COPY = {
   "ap.platform.instagram": "Instagram", // unworded
   "ap.platform.x": "X", // unworded
   "ap.err.platform": "Choose one.",
+  "ap.handle.label": "Your channel handle", // PRD US-04
+  "ap.handle.helper": "For {platform}. You can include @.", // unworded
+  "ap.err.handle": "Enter a handle with 1 to 64 letters, numbers, periods, underscores or hyphens.", // unworded
 
   "ap.use.label": "Have you used it?",
   "ap.use.helper": "Be honest. Founders value a real answer over a good one.",
@@ -61,6 +69,20 @@ export const APPLY_COPY = {
   "ap.deals.0-2": "0–2",
   "ap.deals.3-5": "3–5",
   "ap.deals.6+": "6+",
+
+  "ap.formats.label": "Formats I produce", // PRD US-04
+  "ap.formats.helper": "Optional. Select any that describe your work, or add your own.", // unworded
+  "ap.formats.custom": "Add another format", // unworded
+  "ap.formats.add": "Add format", // unworded
+  "ap.formats.remove": "Remove format {format}", // unworded
+  "ap.err.formats": "Use up to 10 different formats, with 1 to 40 characters each.", // unworded
+  "ap.countries.label": "Top audience countries", // PRD US-04
+  "ap.countries.helper": "Optional. Add up to 3 two-letter country codes, such as US or NG. Self-reported.", // unworded
+  "ap.countries.code": "Country code {n}", // unworded
+  "ap.countries.add": "Add a country", // unworded
+  "ap.countries.remove": "Remove country {n}", // unworded
+  "ap.countries.remove.short": "Remove", // unworded
+  "ap.err.countries": "Add up to 3 different two-letter country codes.", // unworded
 
   "ap.compre.label": "In one sentence: what does this product do and who is it for?", // PRD US-04
   "ap.compre.helper": "Optional. Founders see it as you wrote it. It's never scored.", // unworded

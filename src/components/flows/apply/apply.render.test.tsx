@@ -203,10 +203,15 @@ function formProps(over: Partial<ApplyFormProps> = {}): ApplyFormProps {
 
 const FILLED: ApplyDraft = {
   pitch: "My pitch here",
+  angleIndex: null,
+  angleChosen: true,
   usesProduct: "tried",
   usesNote: "A note",
   platform: "tiktok",
+  handle: "creator",
   workLinks: ["https://example.com/x", "https://example.com/y"],
+  formats: [],
+  audienceCountries: [],
   activeDeals: "3-5",
   comprehensionNote: "It does a thing",
   displayName: "Ada Quill",
@@ -311,8 +316,8 @@ describe("ApplyForm states", () => {
     expect(html).toContain('value="https://example.com/x"');
     expect(html).toContain('value="https://example.com/y"');
     expect(html).toContain('value="Ada Quill"');
-    // three choices (platform, product, deals) and two ticks
-    expect(count(html, 'checked=""')).toBe(5);
+    // four choices (angle, platform, product, deals) and two ticks
+    expect(count(html, 'checked=""')).toBe(6);
   });
 });
 describe("ApplySent", () => {
