@@ -1,5 +1,5 @@
 import type { Adapter } from "next-auth/adapters";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AUTH_BASE_PATH,
   SESSION_COOKIE_NAME_HOST,
@@ -7,6 +7,7 @@ import {
   isAccountAllowedToSignIn,
 } from "@/auth/config";
 import { MAGIC_LINK_TTL_MINUTES, SESSION_MAX_AGE_DAYS } from "@/config/constants";
+import { signReturnTo } from "@/server/auth/return-to";
 
 const adapter = { name: "fake-adapter" } as unknown as Adapter;
 
@@ -100,5 +101,70 @@ describe("buildAuthConfig", () => {
 
   it("does not add Google or any other provider (the task is the magic link only)", () => {
     expect(config.providers).toHaveLength(1);
+  });
+});
+
+describe("redirect callback (R24, ADR-025)", () => {
+  const BASE = "https://app.example.com";
+  const SECRET = "r".repeat(40);
+  const config = buildAuthConfig(env(BASE), adapter);
+  const redirect = config.callbacks?.redirect as unknown as (args: { url: string; baseUrl: string }) => string;
+  const saved = process.env.RETURN_TO_SECRET;
+
+  beforeEach(() => {
+    process.env.RETURN_TO_SECRET = SECRET;
+  });
+
+  afterEach(() => {
+    if (saved === undefined) delete process.env.RETURN_TO_SECRET;
+    else process.env.RETURN_TO_SECRET = saved;
+  });
+
+  it("keeps Auth.js's own behaviour for a relative path", () => {
+    expect(redirect({ url: "/offers", baseUrl: BASE })).toBe(`${BASE}/offers`);
+  });
+
+  it("keeps Auth.js's own behaviour for a same-origin absolute URL", () => {
+    expect(redirect({ url: `${BASE}/founder/offers/new`, baseUrl: BASE })).toBe(`${BASE}/founder/offers/new`);
+  });
+
+  it("refuses another origin", () => {
+    expect(redirect({ url: "https://evil.example/offers", baseUrl: BASE })).toBe(BASE);
+  });
+
+  it("uses the path from a valid signed token", () => {
+    const token = signReturnTo("/offers/northwind-notes-launch-video/apply", {
+      secret: SECRET,
+      now: () => new Date(),
+    });
+    expect(redirect({ url: token, baseUrl: BASE })).toBe(`${BASE}/offers/northwind-notes-launch-video/apply`);
+  });
+
+  it("uses the path from a signed token that Auth.js has already resolved", () => {
+    const token = signReturnTo("/creator/deals?tab=active", { secret: SECRET, now: () => new Date() });
+    expect(redirect({ url: `${BASE}/${token}`, baseUrl: BASE })).toBe(`${BASE}/creator/deals?tab=active`);
+  });
+
+  it("falls back to the landing page for an expired token", () => {
+    const token = signReturnTo("/offers", {
+      secret: SECRET,
+      now: () => new Date(Date.now() - 2 * 60 * 60 * 1000),
+    });
+    expect(redirect({ url: token, baseUrl: BASE })).toBe(BASE);
+  });
+
+  it("falls back to the landing page for a tampered token", () => {
+    const token = signReturnTo("/offers", { secret: SECRET, now: () => new Date() });
+    expect(redirect({ url: `${token}x`, baseUrl: BASE })).toBe(BASE);
+  });
+
+  it("falls back to the landing page and logs the variable name when the secret is missing", () => {
+    delete process.env.RETURN_TO_SECRET;
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const token = signReturnTo("/offers", { secret: SECRET, now: () => new Date() });
+    expect(redirect({ url: token, baseUrl: BASE })).toBe(BASE);
+    expect(String(log.mock.calls[0]?.[0])).toContain("auth.return_to_misconfigured");
+    expect(String(log.mock.calls[0]?.[0])).toContain("RETURN_TO_SECRET");
+    log.mockRestore();
   });
 });

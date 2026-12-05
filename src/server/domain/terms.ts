@@ -4,7 +4,7 @@ import {
   MAX_TOTAL_CAP_CENTS,
   MIN_BASE_CENTS,
 } from "@/config/constants";
-import { formatUsd } from "@/lib/money";
+import { formatUsd, subtractCents } from "@/lib/money";
 
 // The Terms type and validateTerms are ported from PRD Appendix E (the reference
 // implementation the settlement engine runs against). Pure: no I/O, no clock.
@@ -189,7 +189,7 @@ export function validateOfferTerms({ terms, deliverableType, commercialSource }:
 export function describeTerms(terms: Terms): string {
   const parts = [`You'll pay ${formatUsd(terms.baseCents)} for ${terms.deliverablesTotal} deliverables.`];
   if (hasPerformanceLadder(terms)) {
-    const room = Math.max(0, terms.totalCapCents - terms.baseCents);
+    const room = Math.max(0, subtractCents(terms.totalCapCents, terms.baseCents));
     const mostInBonuses = Math.min(terms.bonus.capCents, room);
     parts.push(`Up to ${formatUsd(mostInBonuses)} more in performance bonuses.`);
   }
