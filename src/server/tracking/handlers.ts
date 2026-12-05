@@ -53,9 +53,13 @@ export function createTryHandlers(deps: TryHandlerDeps) {
           };
         }
         case "wrapper":
-          // The link page is not built yet. Failing closed keeps the wrapper-versus-direct measure
-          // clean: a wrapper deal is never quietly counted as a direct one.
-          return { response: text(501, "This link page is not available yet."), afterResponse: null };
+          // A wrapper link goes to its page, never to the destination and never as a direct
+          // redirect, so a wrapper deal is never counted as a direct one (R20, ADR-021 amended).
+          // No click is written: the click is the button on the page.
+          return {
+            response: new Response(null, { status: 302, headers: { ...BASE_HEADERS, location: outcome.location } }),
+            afterResponse: null,
+          };
         case "inactive":
           return { response: text(410, "This offer is no longer active."), afterResponse: null };
         case "unavailable":
