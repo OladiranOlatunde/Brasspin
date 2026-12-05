@@ -89,9 +89,10 @@ export const deals = pgTable(
     creatorId: uuid("creator_id")
       .notNull()
       .references(() => creators.id),
-    // The data model keeps the default `active` although accepted applications are
-    // meant to start in awaiting_confirmation (OQ-36). Transition code sets it.
-    status: text("status").notNull().default("active"),
+    // R9 (ADR-010): the default is the creator-confirmation state, so a deal inserted without a
+    // status can never skip confirmation. Transition code still sets the state explicitly, and a
+    // free rebook sets `invited`.
+    status: text("status").notNull().default("awaiting_confirmation"),
     termsSnapshot: jsonb("terms_snapshot").$type<Record<string, unknown>>().notNull(),
     termsHash: text("terms_hash").notNull(),
     // Null until the founder decides.

@@ -344,6 +344,30 @@ describe("publishOffer", () => {
     expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBe(1);
   });
 
+  it("refuses a draft whose required columns are still empty (R3), names them, and changes nothing", async () => {
+    const { repo, service } = setup();
+    repo.addOffer(draft({ title: null, productUrl: null, deliverableType: null, slotsTotal: null }));
+    const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
+    expect(result).toMatchObject({ ok: false, code: "validation_error" });
+    if (result.ok) return;
+    expect((result.details as { field: string; rule: string }[]).map((d) => [d.field, d.rule])).toEqual([
+      ["title", "required"],
+      ["product_url", "required"],
+      ["deliverable_type", "required"],
+      ["slots_total", "required"],
+    ]);
+    expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
+    expect(repo.audit).toHaveLength(0);
+    expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBeNull();
+  });
+
+  it("refuses a draft with no terms at all", async () => {
+    const { repo, service } = setup();
+    repo.addOffer(draft({ terms: null }));
+    expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toMatchObject({ ok: false, code: "validation_error" });
+    expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
+  });
+
   it("writes an audit row describing the transition", async () => {
     const { repo, service } = setup();
     repo.addOffer(draft());
