@@ -57,6 +57,15 @@ describe("product flags: BOARD_ENABLED and APPLICATIONS_ENABLED", () => {
     }
   });
 
+  it("a bad value is reported by name, never by value; empty, true and false are not", () => {
+    const warned: string[] = [];
+    readFeatureFlags({ BOARD_ENABLED: "yes-please", APPLICATIONS_ENABLED: "" }, (name) => warned.push(name));
+    expect(warned).toEqual(["BOARD_ENABLED"]);
+    const quiet: string[] = [];
+    readFeatureFlags({ BOARD_ENABLED: "true", APPLICATIONS_ENABLED: "false" }, (name) => quiet.push(name));
+    expect(quiet).toEqual([]);
+  });
+
   it("reads each flag from its own variable", () => {
     expect(isFeatureEnabled("board", { APPLICATIONS_ENABLED: "true" })).toBe(false);
     expect(isFeatureEnabled("applications", { BOARD_ENABLED: "true" })).toBe(false);

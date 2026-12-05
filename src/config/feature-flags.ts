@@ -28,15 +28,26 @@ type FlagSource = Record<string, string | undefined>;
 export type FeatureFlags = { boardEnabled: boolean; applicationsEnabled: boolean };
 export type FeatureName = "board" | "applications";
 
-export function readFeatureFlags(source: FlagSource = process.env): FeatureFlags {
+// A value that is neither empty, "true" nor "false" leaves the feature off and is reported once
+// per read, naming the variable and never its value (ADR-036 section 2.1).
+function readFlag(name: string, raw: string | undefined, warn: (variable: string) => void): boolean {
+  const value = raw?.trim();
+  if (value === "true") return true;
+  if (value !== undefined && value !== "" && value !== "false") warn(name);
+  return false;
+}
+
+const warnInvalid = (variable: string) => console.warn(JSON.stringify({ event: "feature_flag.invalid_value", variable }));
+
+export function readFeatureFlags(source: FlagSource = process.env, warn: (variable: string) => void = warnInvalid): FeatureFlags {
   return {
-    boardEnabled: source.BOARD_ENABLED?.trim() === "true",
-    applicationsEnabled: source.APPLICATIONS_ENABLED?.trim() === "true",
+    boardEnabled: readFlag("BOARD_ENABLED", source.BOARD_ENABLED, warn),
+    applicationsEnabled: readFlag("APPLICATIONS_ENABLED", source.APPLICATIONS_ENABLED, warn),
   };
 }
 
 export function isFeatureEnabled(feature: FeatureName, source: FlagSource = process.env): boolean {
-  const flags = readFeatureFlags(source);
+  const flags = readFeatureFlags(source, () => {});
   return feature === "board" ? flags.boardEnabled : flags.applicationsEnabled;
 }
 
