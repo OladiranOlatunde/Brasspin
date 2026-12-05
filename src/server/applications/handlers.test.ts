@@ -13,6 +13,7 @@ import type { RateLimitStore } from "@/server/rate-limit/store";
 const ORIGIN = "https://app.example.com";
 const NOW = new Date("2026-12-03T12:00:00.000Z");
 const OFFER_ID = "33333333-3333-4333-8333-333333333333";
+const OFFER_2 = "33333333-3333-4333-8333-333333333334";
 const USER_C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const USER_D = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const CREATOR_B = "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb";
@@ -75,6 +76,7 @@ const applyBody = (change: Record<string, unknown> = {}) => ({
   uses_note: "Used the free tier last month.",
   work_links: ["https://youtube.com/watch?v=abc123"],
   platform: "youtube",
+  handle: "@AlexMakesVideos",
   active_deals_self_reported: "0-2",
   display_name: "Alex Rivera",
   adult_attested: true,
@@ -229,11 +231,128 @@ describe("POST /api/v1/offers/{id}/applications", () => {
     expect(repo.creators.size).toBe(1);
   });
 
+  describe("US-04 application fields (B2)", () => {
+    const withAngles = (change: Partial<OfferRow> = {}) => ({
+      angleCards: [
+        { hook: "I stopped sending invoices manually", reference_url: null },
+        { hook: "Invoices in under a minute", reference_url: null },
+      ],
+      ...change,
+    });
+
+    it("stores the angle pick, the handle (lower-cased, @ dropped, self-reported), formats and audience countries", async () => {
+      const { handlers, repo } = setup(USER_B, withAngles());
+      const response = await handlers.apply(
+        post(applyPath, applyBody({ angle_index: 1, formats: ["Short video", "Tutorial"], audience_countries: ["us", "gb"] })),
+        OFFER_ID,
+      );
+      expect(response.status).toBe(201);
+      const application = [...repo.applications.values()][0];
+      const creator = [...repo.creators.values()][0];
+      const account = [...repo.socialAccounts.values()][0];
+      expect(application?.angleIndex).toBe(1);
+      expect(application?.socialAccountId).toBe(account?.id);
+      expect(account).toMatchObject({ platform: "youtube", handle: "alexmakesvideos", creatorId: creator?.id });
+      expect(creator).toMatchObject({ formats: ["Short video", "Tutorial"], audienceCountries: ["US", "GB"], activeDealsBand: "0-2" });
+    });
+
+    it("accepts null or no angle_index as 'my own', and the optional fields left out", async () => {
+      const { handlers, repo } = setup(USER_B, withAngles());
+      const body = applyBody({ angle_index: null, active_deals_self_reported: null });
+      const response = await handlers.apply(post(applyPath, body), OFFER_ID);
+      expect(response.status).toBe(201);
+      expect([...repo.applications.values()][0]?.angleIndex).toBeNull();
+      expect([...repo.creators.values()][0]).toMatchObject({ formats: [], audienceCountries: [], activeDealsBand: null });
+    });
+
+    it("rejects an angle that the offer does not have, and writes nothing", async () => {
+      const { handlers, repo } = setup(USER_B, withAngles());
+      const response = await handlers.apply(post(applyPath, applyBody({ angle_index: 2 })), OFFER_ID);
+      expect(response.status).toBe(422);
+      expect(repo.applications.size).toBe(0);
+      expect(repo.creators.size).toBe(0);
+    });
+
+    it("rejects an offer with no angle cards when an angle is picked", async () => {
+      const { handlers } = setup(USER_B);
+      expect((await handlers.apply(post(applyPath, applyBody({ angle_index: 0 })), OFFER_ID)).status).toBe(422);
+    });
+
+    it.each([
+      ["a missing handle", { handle: undefined }],
+      ["an empty handle", { handle: "  " }],
+      ["a handle with a space", { handle: "alex rivera" }],
+      ["a handle with a slash", { handle: "alex/rivera" }],
+      ["a 65-character handle", { handle: "a".repeat(65) }],
+      ["a fourth audience country", { audience_countries: ["US", "GB", "DE", "FR"] }],
+      ["a repeated audience country", { audience_countries: ["US", "us"] }],
+      ["a country that is not two letters", { audience_countries: ["USA"] }],
+      ["an angle_index of 3", { angle_index: 3 }],
+      ["a negative angle_index", { angle_index: -1 }],
+      ["a repeated format", { formats: ["Video", "video"] }],
+      ["an empty format", { formats: [""] }],
+      ["a pitch over 500 characters", { pitch: "x".repeat(501) }],
+      ["no work links", { work_links: [] }],
+      ["more than MAX_WORK_LINKS links", { work_links: Array.from({ length: 6 }, (_, i) => `https://example.com/${i}`) }],
+      ["a non-https work link", { work_links: ["http://example.com/a"] }],
+      ["an unknown key", { status: "accepted" }],
+    ])("answers 422 for %s", async (_name, change) => {
+      const { handlers, repo } = setup(USER_B, withAngles());
+      const response = await handlers.apply(post(applyPath, applyBody(change as Record<string, unknown>)), OFFER_ID);
+      expect(response.status).toBe(422);
+      expect(repo.applications.size).toBe(0);
+    });
+
+    it("answers 409 'Already claimed' when another creator holds the handle on that platform, and writes nothing", async () => {
+      const { handlers, repo } = setup(USER_B);
+      repo.addCreator({ id: CREATOR_C, userId: USER_C, handle: "carol" });
+      repo.socialAccounts.set("sa-1", { id: "sa-1", creatorId: CREATOR_C, platform: "youtube", handle: "alexmakesvideos" });
+      const response = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: { message: "Already claimed. Contact support." } });
+      expect(repo.applications.size).toBe(0);
+      expect(repo.creators.has(CREATOR_C)).toBe(true);
+      expect(repo.creators.size).toBe(1);
+    });
+
+    it("reuses the creator's own social account on a later application, and adds no second row", async () => {
+      const { handlers, repo } = setup(USER_B);
+      repo.addOffer(makeOfferRow({ id: OFFER_2, slug: "second-abcd", status: "live", slotsTotal: 2 }), makeStartup());
+      await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      const second = await handlers.apply(post(`/api/v1/offers/${OFFER_2}/applications`, applyBody()), OFFER_2);
+      expect(second.status).toBe(201);
+      expect(repo.socialAccounts.size).toBe(1);
+      const applications = [...repo.applications.values()];
+      expect(applications[0]?.socialAccountId).toBe(applications[1]?.socialAccountId);
+    });
+
+    it("updates an existing profile with the fields given, and keeps the ones left out", async () => {
+      const { handlers, repo } = setup(USER_B);
+      repo.addCreator({ id: CREATOR_B, userId: USER_B, handle: "alex-rivera", formats: ["Podcast"], audienceCountries: ["DE"], activeDealsBand: "3-5" });
+      const response = await handlers.apply(
+        post(applyPath, applyBody({ formats: ["Short video"], audience_countries: [], active_deals_self_reported: null })),
+        OFFER_ID,
+      );
+      expect(response.status).toBe(201);
+      expect(repo.creators.get(CREATOR_B)).toMatchObject({ formats: ["Short video"], audienceCountries: ["DE"], activeDealsBand: "3-5" });
+    });
+
+    it("a repeat application returns the existing one with 200 and creates no second row or account", async () => {
+      const { handlers, repo } = setup(USER_B);
+      await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      const again = await handlers.apply(post(applyPath, applyBody({ pitch: "A different pitch" })), OFFER_ID);
+      expect(again.status).toBe(200);
+      expect(repo.applications.size).toBe(1);
+      expect(repo.socialAccounts.size).toBe(1);
+      expect([...repo.applications.values()][0]?.pitch).toBe("I make dev tool walkthroughs; 40k views avg on YouTube.");
+    });
+  });
+
   it("gives a second applicant with the same name a different handle", async () => {
     const { handlers, repo, state } = setup(USER_B);
     await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
     state.user = USER_C;
-    await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+    await handlers.apply(post(applyPath, applyBody({ handle: "second-channel" })), OFFER_ID);
     expect([...repo.creators.values()].map((creator) => creator.handle).sort()).toEqual(["alex-rivera", "alex-rivera-abcd"]);
   });
 
