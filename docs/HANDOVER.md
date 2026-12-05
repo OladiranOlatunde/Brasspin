@@ -134,3 +134,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+## 5 December — Designer / Content: pricing and invite-first
+
+Added `docs/design/pricing-and-invite.md`: founder decisions 1–6, pricing and checkout, mobile creator invite, founder send, state matrix, final editorial copy, pilot outreach and accessibility acceptance. No runtime changes. ADR-034 mechanics proposed; seller/refund/entitlement and checkout approval remain open. Local checks unavailable through connector; CI pending. Frontend, Backend, Architect, QA and counsel handoffs are in §9. No email sent.
