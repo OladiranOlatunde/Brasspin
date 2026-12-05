@@ -93,3 +93,13 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+## 5 Dec 2026: B7 security remainder (Claude Code, Backend Engineer)
+
+- **Permissions-Policy** added in `next.config.ts` (camera, microphone, geolocation, payment, usb, motion sensors, interest-cohort all off). The existing headers and the report-only CSP are unchanged.
+- **Public-page limit** (120/min/IP) in `src/middleware.ts`, logic in `src/server/rate-limit/public-pages.ts`. Routes: `/`, `/offers`, `/offers/{slug}`. Counts GET and HEAD only. Fails open. See ADR-035 (proposed).
+- **No `force-dynamic` or `no-store` outside the API and `/try`.** `grep -rn "force-dynamic\|no-store" src/app` finds only `src/app/api/**` and `src/app/try/[code]/**`; the middleware adds no headers when it allows a request.
+- **`x-forwarded-for` trust** recorded in `public-pages.ts` and ADR-035: assumes Vercel (or a proxy that overwrites it).
+- The limiter core was split into `limiter-core.ts` (no crypto import, key derivation injected) and `limiter.ts` (same exports as before, Node key). Existing callers are unchanged.
+
+**Needs another lane.** QA: `tests/security/auth-and-offers-review.test.ts` has `it.fails("F-03 sets Permissions-Policy")`, which now fails because the header exists. Flip it to a plain `it`. Ops: `RATE_LIMIT_SECRET` and `DATABASE_URL` must be set for the middleware to count anything (it does nothing without them). `.env.example` lists `RATE_LIMIT_SECRET` (not mine to edit).
