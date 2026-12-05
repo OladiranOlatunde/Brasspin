@@ -109,3 +109,33 @@ export function readAuthEnv(source: Source = process.env): AuthEnv {
     appOrigin: new URL(parsed.data.APP_ORIGIN).origin,
   };
 }
+
+export type RateLimitEnv = { secret: string; databaseUrl: string };
+
+const rateLimitSchema = z.object({ RATE_LIMIT_SECRET: z.string().min(32), DATABASE_URL: z.url() });
+
+// The secret that keys the rate-limit counters, so a counter row never holds a raw email or
+// address (ADR-016). Read per request, never at import. Names the variable, never its value.
+export function readRateLimitEnv(source: Source = process.env): RateLimitEnv {
+  const parsed = rateLimitSchema.safeParse({ RATE_LIMIT_SECRET: source.RATE_LIMIT_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { secret: parsed.data.RATE_LIMIT_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
+export type ReturnToEnv = { secret: string };
+
+const returnToSchema = z.object({ RETURN_TO_SECRET: z.string().min(32) });
+
+// The secret that signs a sign-in return path (R24, ADR-025). Read per request, never at import.
+// Names the variable, never its value. A missing secret makes a signed return path fall back to
+// the default page rather than to an unchecked URL.
+export function readReturnToEnv(source: Source = process.env): ReturnToEnv {
+  const parsed = returnToSchema.safeParse({ RETURN_TO_SECRET: source.RETURN_TO_SECRET });
+  if (!parsed.success) {
+    throw new EnvError("RETURN_TO_SECRET is missing or invalid.", ["RETURN_TO_SECRET"]);
+  }
+  return { secret: parsed.data.RETURN_TO_SECRET };
+}

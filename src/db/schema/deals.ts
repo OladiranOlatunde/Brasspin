@@ -51,6 +51,9 @@ export const applications = pgTable(
     createdAt: createdAt(),
     // v1.2
     comprehensionNote: text("comprehension_note"),
+    // Which of the offer's angle cards the creator would take (US-04). Null is "my own". Same
+    // name and meaning as deals.angle_index; 0-based, so below C-15 (three cards).
+    angleIndex: smallint("angle_index"),
   },
   (t) => [
     unique("applications_offer_creator_unique").on(t.offerId, t.creatorId),
@@ -66,6 +69,7 @@ export const applications = pgTable(
       "applications_comprehension_note_length_check",
       sql`char_length(${t.comprehensionNote}) <= 200`,
     ),
+    check("applications_angle_index_check", sql`${t.angleIndex} between 0 and 2`),
   ],
 );
 
