@@ -507,8 +507,7 @@ describe("platform: security headers (AGENTS 6)", () => {
     });
   }
 
-  // Still open: Permissions-Policy is not set anywhere. This goes red when it is, which is the signal to make it a plain `it`.
-  it.fails("F-03 sets Permissions-Policy", async () => {
+  it("F-03 sets Permissions-Policy", async () => {
     expect(await declared()).toContain("permissions-policy");
   });
 
