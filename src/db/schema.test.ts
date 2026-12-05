@@ -75,10 +75,13 @@ const EXPECTED_TABLES = [
 // Created for the Auth.js adapter. The PRD does not specify them (OQ-48).
 const ADAPTER_TABLES = ["accounts", "sessions", "verification_tokens"];
 
+// Added by a founder ruling, not by the PRD: R15 (ADR-016) orders a Postgres rate-limit counter.
+const RULING_TABLES = ["rate_limit_counters"];
+
 describe("schema shape", () => {
-  it("defines exactly the 32 PRD tables plus the 3 Auth.js adapter tables", () => {
+  it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 1 table R15 adds", () => {
     expect(configs.map((config) => config.name).sort()).toEqual(
-      [...EXPECTED_TABLES, ...ADAPTER_TABLES].sort(),
+      [...EXPECTED_TABLES, ...ADAPTER_TABLES, ...RULING_TABLES].sort(),
     );
   });
 
