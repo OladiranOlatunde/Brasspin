@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd, isCents } from "@/lib/money";
+import { addCents, centsToInputValue, formatUsd, inputValueToCents, isCents } from "@/lib/money";
 
 describe("formatUsd", () => {
   it("always shows two decimals", () => {
@@ -37,5 +37,26 @@ describe("isCents", () => {
     expect(isCents(Number.MAX_SAFE_INTEGER + 1)).toBe(false);
     expect(isCents("2500")).toBe(false);
     expect(isCents(null)).toBe(false);
+  });
+});
+
+
+describe("input helpers", () => {
+  it("adds whole cents", () => expect(addCents(25000, 50000)).toBe(75000));
+  it("shows cents as a plain two-decimal value", () => {
+    expect(centsToInputValue(0)).toBe("0.00");
+    expect(centsToInputValue(5)).toBe("0.05");
+    expect(centsToInputValue(123456)).toBe("1234.56");
+    expect(centsToInputValue(-150)).toBe("-1.50");
+  });
+  it("reads typed amounts as cents without a float", () => {
+    expect(inputValueToCents("12")).toBe(1200);
+    expect(inputValueToCents("12.3")).toBe(1230);
+    expect(inputValueToCents("12.34")).toBe(1234);
+    expect(inputValueToCents("-1.50")).toBe(-150);
+    expect(inputValueToCents("0.07")).toBe(7);
+  });
+  it("refuses anything that is not a plain amount", () => {
+    for (const bad of ["", "abc", "1.234", "1,5", "1e3", ".5", "1.", "99999999999"]) expect(inputValueToCents(bad)).toBeNull();
   });
 });
