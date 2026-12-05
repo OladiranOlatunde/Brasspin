@@ -82,16 +82,7 @@ const SCENARIOS = ["busy", "waiting", "quiet", "first"] as const;
 //   UX-A11Y-01: the not-found page has no h1.
 //   UX-A11Y-02: an empty-state or card title renders as h3 directly under the page h1 (WCAG 1.3.1 best practice).
 // Both come from shared components (EmptyState, Card), so one fix in the frontend lane clears every case.
-const HEADING_ORDER_CASES = [
-  "founder offers, first",
-  "founder deals, waiting",
-  "founder deals, first",
-  "creator deals, first",
-  "creator earnings, busy",
-  "creator earnings, waiting",
-  "creator earnings, quiet",
-  "creator earnings, first",
-];
+const HEADING_ORDER_CASES: string[] = []; // UX-A11Y-02 fixed in the a11y pass; every case now runs as a normal test.
 const KNOWN_DEFECTS: Record<string, string> = {
   "offer not found": "UX-A11Y-01 no h1",
   ...Object.fromEntries(HEADING_ORDER_CASES.map((name) => [name, "UX-A11Y-02 h1 then h3"])),
