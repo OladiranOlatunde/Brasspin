@@ -50,6 +50,13 @@
       "when": 1796430007030,
       "tag": "0006_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796430375689,
+      "tag": "0007_canon_version",
+      "breakpoints": true
     }
   ]
 }

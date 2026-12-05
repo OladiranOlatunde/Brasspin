@@ -545,6 +545,7 @@ describe("POST /api/v1/applications/{id}/accept", () => {
     const deal = repo.deals.get(body.deal_id);
     expect(deal?.termsSnapshot).toEqual(terms);
     expect(hashTerms(deal?.termsSnapshot as Terms)).toBe(deal?.termsHash);
+    expect(deal?.canonVersion).toBe(1);
     expect(body.terms_hash).toBe(hashTerms(terms));
   });
 
