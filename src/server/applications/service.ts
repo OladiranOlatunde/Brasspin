@@ -122,6 +122,9 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
       if (status !== "live") {
         return fail("state_conflict", "This offer just closed.", { allowed: [] });
       }
+      if (offer.slotsTotal === null || offer.platforms === null) {
+        return fail("state_conflict", "This offer is not ready for applications.", { allowed: [] });
+      }
       if (offer.slotsFilled >= offer.slotsTotal) {
         return fail("state_conflict", "All spots are filled.", { allowed: [] });
       }
@@ -255,6 +258,9 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // Slots are respected (US-05): nothing changes when the offer is full. The state machine
     // decides whether the offer can take another deal; this is the same check the SQL makes.
     const offerStatus = offer.status as OfferStatus;
+    if (offer.slotsTotal === null || offer.deliverableType === null) {
+      return fail("state_conflict", "This offer is not ready for acceptance.", { allowed: [] });
+    }
     if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
     if (offerStatus !== "live") return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
 
@@ -339,7 +345,7 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     if (now?.application.status === "accepted" && now.deal) {
       return ok({ deal_id: now.deal.id, terms_hash: now.deal.termsHash, deliverables: [], created: false });
     }
-    if (now && now.offer.slotsFilled >= now.offer.slotsTotal) {
+    if (now && now.offer.slotsTotal !== null && now.offer.slotsFilled >= now.offer.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", { allowed: [] });
     }
     const current = (now?.application.status ?? status) as ApplicationStatus;
