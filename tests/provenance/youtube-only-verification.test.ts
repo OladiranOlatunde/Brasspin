@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { EvidencePanel } from "@/components/deliverables/evidence-panel";
 import { EvidenceLabel } from "@/components/deliverables/evidence-label";
+import { SOCIAL_PLATFORMS, SOCIAL_VERIFICATIONS } from "@/server/domain/enums";
+import { FakeTrackingRepository, makeWrapperRecord } from "@/server/tracking/fake-repository.test-utils";
+import { createTryService } from "@/server/tracking/service";
+import { createVisitorHasher } from "@/server/tracking/visitor-hash";
 import { DELIVERABLES_COPY } from "@/components/copy/deliverables";
 import { MOCK_DEAL } from "@/components/deliverables/mock-deliverables";
 import {
@@ -129,4 +133,37 @@ describe("TODO until Frontend builds the Designer's evidence strings", () => {
   it.todo("evidence.youtube.failed 'We couldn't check this post on YouTube.' shows on API failure, and the post stays creator-reported");
   it.todo("evidence.other 'Creator-reported. Automatic post checks aren't available for this platform.' shows for every non-YouTube platform");
   it.todo("until the YouTube integration is verified end to end, even a YouTube post is shown as creator-reported (Designer spec section 7)");
+});
+
+// ---- The wrapper page's creator label (PRD 7.4.2): the same founder rule, through the real loader ----
+// Backend's own test covers one TikTok case. This is the whole matrix: every platform against every verification
+// level, plus a missing handle. Only YouTube, at a verified level, may come out as "youtube_verified".
+
+async function wrapperLabel(socialPlatform: string | null, socialVerification: string | null): Promise<string | undefined> {
+  const repo = new FakeTrackingRepository();
+  repo.wrappers.set("alex-acme", makeWrapperRecord({ socialPlatform, socialVerification }));
+  const service = createTryService({
+    repo,
+    now: () => new Date("2026-12-05T10:00:00.000Z"),
+    randomBytes: (length) => new Uint8Array(length).fill(1),
+    hashVisitor: createVisitorHasher("qa-test-secret-qa-test-secret-qa"),
+  });
+  const result = await service.loadWrapper("alex-acme");
+  return result.kind === "wrapper" && result.data.state === "published" ? result.data.creator.verification : undefined;
+}
+
+describe("wrapper page creator label: YouTube-only, every platform and level", () => {
+  const matrix = SOCIAL_PLATFORMS.flatMap((platform) => SOCIAL_VERIFICATIONS.map((level) => [platform, level] as const));
+
+  it.each(matrix)("%s handle at level %s", async (platform, level) => {
+    const expected = platform === "youtube" && (level === "code_verified" || level === "oauth_verified") ? "youtube_verified" : "self_reported";
+    expect(await wrapperLabel(platform, level)).toBe(expected);
+  });
+
+  it("a platform name the schema does not know, or a missing handle, is self-reported", async () => {
+    expect(await wrapperLabel("mastodon", "oauth_verified")).toBe("self_reported");
+    expect(await wrapperLabel("YouTube", "code_verified")).toBe("self_reported"); // case-exact: stored values are lower-case
+    expect(await wrapperLabel(null, "oauth_verified")).toBe("self_reported");
+    expect(await wrapperLabel("youtube", null)).toBe("self_reported");
+  });
 });
