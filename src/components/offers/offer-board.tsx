@@ -38,9 +38,8 @@ export function OfferBoard({ params }: { params: Record<string, string | string[
     <section aria-labelledby="board-results">
       <h2 id="board-results" className="sr-only">{copy["board.results"]}</h2>
       {state === "loading" ? <Card state={{ status: "loading" }} /> : null}
-      {state === "error" ? <Card state={{ status: "error", message: copy["board.api.error"], action: <button className={buttonStyles({ variant: "secondary" })} type="button" onClick={() => void load()}>{copy["board.api.retry"]}</button> }} /> : null}
+      {state === "error" ? <Card state={{ status: "error", message: copy["of.api.error"], action: <button className={buttonStyles({ variant: "secondary" })} type="button" onClick={() => void load()}>{copy["of.api.retry"]}</button> }} /> : null}
       {state === "ready" && visible.length === 0 ? <Card
-        emptyHeadingLevel="h3"
         state={items.length > 0
           ? { status: "empty", title: copy["board.empty.filtered.title"], body: copy["board.empty.filtered.body"], action: <Link href="/offers" className={buttonStyles()}>{copy["board.empty.filtered.action"]}</Link> }
           : { status: "empty", title: copy["board.empty.first.title"], body: copy["board.empty.first.body"] }}

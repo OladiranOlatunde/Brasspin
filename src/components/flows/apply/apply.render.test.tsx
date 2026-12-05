@@ -173,13 +173,13 @@ describe("Apply on the offer page", () => {
     return render(await OfferPage({ params: Promise.resolve({ slug }) }));
   }
 
-  it("links a live offer to its application, as the one ink button", async () => {
+  it("shows the offer loading state before the live offer request completes", async () => {
     const html = await offerPage(LIVE);
-    expect(html).toContain(`href="/offers/${LIVE}/apply"`);
-    expect(count(html, "text-on-primary")).toBe(1);
+    expect(html).toContain("Loading offer");
+    expect(html).not.toContain(`href="/offers/${LIVE}/apply"`);
   });
 
-  it("offers no Apply on a full or ended offer", async () => {
+  it("does not render application links before the offer request completes", async () => {
     expect(await offerPage("quillstack-editor-demo")).not.toContain("/apply");
     expect(await offerPage("ferrous-ai-changelog-thread")).not.toContain("/apply");
   });

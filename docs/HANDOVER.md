@@ -140,3 +140,5 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Creator browse list and offer detail fetch `/api/v1/offers` and `/api/v1/offers/{slug}` and map the current API response to the display model.
 - Other surfaces remain sample/local. Founder and creator deal lists, checkout, applications, auth, startup profile, and mutations are not wired here.
 - Needs another lane: Backend for startup/apply/mutation contracts; QA for API error and loading states. Full sample-data screen inventory remains in the PR report.
+- After merging current main, removed duplicate copy keys, made absent offer timing explicit, added offer metadata fallback, and made API loading/error/missing states include page headings. Updated server render tests to assert API loading states instead of stale mock data.
+- Checks after merge: direct ESLint passed; direct TypeScript passed; full Vitest 102 files, 4782 passed, 16 expected failures, 55 todo. `pnpm lint` stopped during install with `ERR_PNPM_IGNORED_BUILDS` for esbuild; direct lint was green. `pnpm typecheck` and `pnpm test` not rerun after merge due to the same install blocker. No build run.

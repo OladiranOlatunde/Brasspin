@@ -13,11 +13,14 @@ export function termsParagraph(offer: OfferView): string {
     startup: offer.startupName,
     deliverables,
     rights,
-    days: offer.paymentDays,
   };
-  const text =
-    offer.payCents === null
-      ? fillCopy(copy["ap.terms.paragraph.nopay"], values)
-      : fillCopy(copy["ap.terms.paragraph"], { ...values, pay: formatCents(offer.payCents) });
+  const timing = offer.paymentDays;
+  const text = timing === undefined
+    ? offer.payCents === null
+      ? fillCopy(copy["ap.terms.paragraph.nopay.noTiming"], values)
+      : fillCopy(copy["ap.terms.paragraph.noTiming"], { ...values, pay: formatCents(offer.payCents) })
+    : offer.payCents === null
+      ? fillCopy(copy["ap.terms.paragraph.nopay"], { ...values, days: timing })
+      : fillCopy(copy["ap.terms.paragraph"], { ...values, pay: formatCents(offer.payCents), days: timing });
   return text.replace(/\s{2,}/g, " ").trim();
 }
