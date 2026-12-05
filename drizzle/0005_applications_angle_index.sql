@@ -1,0 +1,2 @@
+ALTER TABLE "applications" ADD COLUMN "angle_index" smallint;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_angle_index_check" CHECK ("applications"."angle_index" between 0 and 2);

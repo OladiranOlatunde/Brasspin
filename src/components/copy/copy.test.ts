@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BRAND } from "@/config/brand";
 import { DASHBOARD_COPY } from "./dashboard";
+import { DELIVERABLES_COPY } from "./deliverables";
 import { CREATOR_COPY } from "./creator-dashboard";
 import { FOUNDER_COPY } from "./founder-dashboard";
 import { APPLY_COPY } from "./apply";
@@ -9,6 +10,7 @@ import { MARKETING_COPY } from "./marketing";
 import { OFFER_BUILDER_COPY } from "./offer-builder";
 import { OFFERS_COPY } from "./offers";
 import { SHELL_COPY } from "./shell";
+import { WRAPPER_COPY } from "./wrapper";
 
 // FES-001 section 19.4, DR-12 and DR-17. CI will grep src/content; this covers the interim copy files.
 const BANNED = [
@@ -46,6 +48,7 @@ const BANNED = [
 
 const entries = [
   ...Object.entries(DASHBOARD_COPY),
+  ...Object.entries(DELIVERABLES_COPY),
   ...Object.entries(CREATOR_COPY),
   ...Object.entries(FOUNDER_COPY),
   ...Object.entries(APPLY_COPY),
@@ -54,6 +57,7 @@ const entries = [
   ...Object.entries(SHELL_COPY),
   ...Object.entries(OFFER_BUILDER_COPY),
   ...Object.entries(OFFERS_COPY),
+  ...Object.entries(WRAPPER_COPY),
 ] as Array<[string, string]>;
 
 describe("interim copy files", () => {

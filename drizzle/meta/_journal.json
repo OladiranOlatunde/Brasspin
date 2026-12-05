@@ -36,6 +36,13 @@
       "when": 1796389649112,
       "tag": "0004_app_role_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796429401787,
+      "tag": "0005_applications_angle_index",
+      "breakpoints": true
     }
   ]
 }

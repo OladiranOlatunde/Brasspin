@@ -6,9 +6,25 @@ import { newRequestId } from "@/server/http/error-response";
 import { createTryHandlers, type TryHandlers, type TryResult } from "@/server/tracking/handlers";
 import { createDrizzleTrackingRepository } from "@/server/tracking/repository.drizzle";
 import { createTryService } from "@/server/tracking/service";
+import type { WrapperLoad } from "@/server/tracking/wrapper";
 import { createVisitorHasher } from "@/server/tracking/visitor-hash";
 
 const log = (entry: Record<string, unknown>) => console.error(JSON.stringify(entry));
+
+// The link page's loader (/try/{code}/link). Called by the page, a server component. It reads and
+// writes nothing else, sets no cookie and counts no view. A database or configuration failure
+// throws, so the page's error boundary answers, rather than showing "not found" for a live link.
+export async function loadWrapper(code: string): Promise<WrapperLoad> {
+  const env = readRuntimeEnv();
+  const tracking = readTrackingEnv();
+  const service = createTryService({
+    repo: createDrizzleTrackingRepository(getDatabase(env.databaseUrl)),
+    now: () => new Date(),
+    randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
+    hashVisitor: createVisitorHasher(tracking.saltSecret),
+  });
+  return service.loadWrapper(code);
+}
 
 // Builds the handlers for one request from the real database and clock, runs one, and schedules
 // the click write for after the response. Nothing runs at import time, so `next build` needs no
