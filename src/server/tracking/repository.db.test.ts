@@ -3,6 +3,7 @@ import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
 import { makeOfferRow, makeStartup, USER_A } from "@/server/offers/fake-repository.test-utils";
 import { createDrizzleTrackingRepository } from "@/server/tracking/repository.drizzle";
+import { createTryService } from "@/server/tracking/service";
 
 // Real Postgres, as bp_app. The click path's SQL: the one-join link lookup, and the one-statement
 // click insert that decides uniqueness inside the insert (PRD 10.8.1 step 4).
@@ -115,5 +116,67 @@ describe("tracking repository (SQL as bp_app)", () => {
   it("bp_app can insert clicks but cannot rewrite them (append-only)", async () => {
     await expect(app.client.query("update click_events set is_unique = true")).rejects.toMatchObject({ code: "42501" });
     await expect(app.client.query("delete from click_events")).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("findWrapperByCode reads the link page in one query; the handle is null until the application carries one (left joins)", async () => {
+    const repo = createDrizzleTrackingRepository(app.db);
+    const record = await repo.findWrapperByCode("abc12345");
+    expect(record).toMatchObject({
+      linkRevokedAt: null,
+      dealStatus: "active",
+      linkMode: "wrapper",
+      offerStatus: "live",
+      ctaLabel: "Try it",
+      startupName: "Acme",
+      startupWebsiteUrl: "https://acme.example.com",
+      creatorDisplayName: "Creator",
+      socialPlatform: null,
+      socialVerification: null,
+    });
+  });
+
+  it("findWrapperByCode returns the hook, promo code, demo and the creator's handle verification when set", async () => {
+    await owner.client.query(
+      "insert into social_accounts (id, creator_id, platform, handle, verification) values ('aaaaaaaa-0000-4000-8000-0000000000a1', $1, 'youtube', 'creator-yt', 'code_verified')",
+      [CREATOR],
+    );
+    await owner.client.query("update applications set social_account_id = 'aaaaaaaa-0000-4000-8000-0000000000a1' where id = $1", [APPLICATION]);
+    await owner.client.query("update deals set hook_line = 'My hook', promo_code = 'ALEX20' where id = $1", [DEAL]);
+    await owner.client.query(
+      "update offers set wrapper_subheadline = 'Sub', demo_video_url = 'https://www.youtube-nocookie.com/embed/x', coupon_text = '20% off', cta_label = 'Try Acme' where id = $1",
+      [OFFER],
+    );
+    const record = await createDrizzleTrackingRepository(app.db).findWrapperByCode("abc12345");
+    expect(record).toMatchObject({
+      dealHookLine: "My hook",
+      promoCode: "ALEX20",
+      wrapperSubheadline: "Sub",
+      demoVideoUrl: "https://www.youtube-nocookie.com/embed/x",
+      couponText: "20% off",
+      ctaLabel: "Try Acme",
+      socialPlatform: "youtube",
+      socialVerification: "code_verified",
+    });
+  });
+
+  it("findWrapperByCode returns the revoked link (so the page can say so) and null for an unknown code", async () => {
+    const repo = createDrizzleTrackingRepository(app.db);
+    expect((await repo.findWrapperByCode("revoked1"))?.linkRevokedAt).toBeInstanceOf(Date);
+    expect(await repo.findWrapperByCode("nope")).toBeNull();
+  });
+
+  it("the whole path, loadWrapper over the real SQL, returns published data without the destination", async () => {
+    const service = createTryService({
+      repo: createDrizzleTrackingRepository(app.db),
+      now: () => NOW,
+      randomBytes: (length) => new Uint8Array(length).fill(1),
+      hashVisitor: () => "unused",
+    });
+    const result = await service.loadWrapper("ABC12345");
+    expect(result).toMatchObject({
+      kind: "wrapper",
+      data: { state: "published", code: "abc12345", hook: "My hook", ctaHref: "/try/abc12345/go", creator: { verification: "youtube_verified" } },
+    });
+    expect(JSON.stringify(result)).not.toContain("?ref=1");
   });
 });
