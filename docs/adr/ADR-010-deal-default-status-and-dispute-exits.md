@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted** for the default and for the principle of exits. **The destination states, actors and guards of the exits are an Architect proposal that needs founder confirmation (section 3).** Founder ruling R9, 3 December 2026. |
+| **Status** | **Update, 4 December 2026: the founder accepted the exit proposal as written (R26, [ADR-027](ADR-027-disputed-exits-confirmed.md)).** **Accepted** for the default and for the principle of exits. **The destination states, actors and guards of the exits are an Architect proposal that needs founder confirmation (section 3).** Founder ruling R9, 3 December 2026. |
 | **Date** | 3 December 2026 |
 | **Author** | Principal Software Architect (records the ruling; did not make it) |
 | **Ruling (verbatim)** | "R9 (OQ-36, 37): deal default status is the creator-confirmation state. disputed gets explicit exits to resolved states, each writing a signed receipt. Use the PRD's state names." |

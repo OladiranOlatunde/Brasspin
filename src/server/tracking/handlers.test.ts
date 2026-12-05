@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BRAND } from "@/config/brand";
 import { CLICK_DEDUPE_MINUTES } from "@/config/constants";
-import { FakeTrackingRepository, makeLink } from "@/server/tracking/fake-repository.test-utils";
+import { FakeTrackingRepository, makeLink, makeWrapperRecord } from "@/server/tracking/fake-repository.test-utils";
 import { createTryHandlers } from "@/server/tracking/handlers";
 import { createTryService } from "@/server/tracking/service";
 import { createVisitorHasher } from "@/server/tracking/visitor-hash";
@@ -28,6 +28,17 @@ function setup() {
     log: (entry) => logs.push(entry),
   });
   return { repo, handlers, logs, clock };
+}
+
+function setupService() {
+  const repo = new FakeTrackingRepository();
+  const service = createTryService({
+    repo,
+    now: () => T0,
+    randomBytes: (length) => new Uint8Array(length).fill(1),
+    hashVisitor: createVisitorHasher(SECRET),
+  });
+  return { repo, service };
 }
 
 const visit = (path: string, headers: Record<string, string> = {}, method = "GET") =>
@@ -240,15 +251,207 @@ describe("GET /try/{code}/go: the link page's button", () => {
   });
 });
 
-describe("GET /try/{code}: wrapper mode (the link page is not built yet)", () => {
-  it("fails closed with 501 and never counts a wrapper deal as a direct click", async () => {
+describe("GET /try/{code}: wrapper mode (R20: 302 to the link page)", () => {
+  it("answers 302 to /try/{code}/link, never to the destination", async () => {
+    const { repo, handlers } = setup();
+    repo.addLink("alex-acme", makeLink({ linkMode: "wrapper" }));
+    const { response } = await handlers.entry(visit("/try/alex-acme"), "alex-acme");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/try/alex-acme/link");
+    expect(response.headers.get("location")).not.toContain("acme.example.com");
+    expect(response.headers.get("location")).not.toContain("bp_ref");
+  });
+
+  it("sets no cookie, has no body, is never cached, and counts nothing: no click, no direct click, no token", async () => {
     const { repo, handlers } = setup();
     repo.addLink("alex-acme", makeLink({ linkMode: "wrapper" }));
     const { response, afterResponse } = await handlers.entry(visit("/try/alex-acme"), "alex-acme");
-    expect(response.status).toBe(501);
-    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.body).toBeNull();
     expect(afterResponse).toBeNull();
     expect(repo.clicks).toHaveLength(0);
+  });
+
+  it("uses the lower-cased code, so /try/Alex-Acme lands on /try/alex-acme/link", async () => {
+    const { repo, handlers } = setup();
+    repo.addLink("alex-acme", makeLink({ linkMode: "wrapper" }));
+    const { response } = await handlers.entry(visit("/try/Alex-Acme"), "Alex-Acme");
+    expect(response.headers.get("location")).toBe("/try/alex-acme/link");
+  });
+
+  it("never falls back to direct mode, whatever the visitor is (browser, bot, link preview, prefetch)", async () => {
+    const visitors: Record<string, string>[] = [
+      {},
+      { "user-agent": "Googlebot/2.1" },
+      { "user-agent": "Slackbot-LinkExpanding 1.0" },
+      { purpose: "prefetch" },
+    ];
+    for (const headers of visitors) {
+      const { repo, handlers } = setup();
+      repo.addLink("alex-acme", makeLink({ linkMode: "wrapper" }));
+      const { response } = await handlers.entry(visit("/try/alex-acme", headers), "alex-acme");
+      expect(response.headers.get("location")).toBe("/try/alex-acme/link");
+      expect(repo.clicks).toHaveLength(0);
+    }
+  });
+
+  it("a revoked wrapper link is 410, not a redirect to the page", async () => {
+    const { repo, handlers } = setup();
+    repo.addLink("alex-acme", makeLink({ linkMode: "wrapper", revokedAt: new Date("2026-12-01T00:00:00.000Z") }));
+    const { response } = await handlers.entry(visit("/try/alex-acme"), "alex-acme");
+    expect(response.status).toBe(410);
+  });
+
+  it("the page's button, /go, still counts one outbound click and redirects to the destination", async () => {
+    const { repo, handlers } = setup();
+    repo.addLink("alex-acme", makeLink({ linkMode: "wrapper" }));
+    const { response, afterResponse } = await handlers.go(visit("/try/alex-acme/go"), "alex-acme");
+    expect(response.status).toBe(302);
+    expect(locationOf(response).origin).toBe("https://acme.example.com");
+    await afterResponse?.();
+    expect(repo.clicks.map((click) => click.kind)).toEqual(["outbound_click"]);
+  });
+
+  it("direct mode is unchanged: a bare 302 to the destination with a token, recorded after the response", async () => {
+    const { repo, handlers } = setup();
+    repo.addLink("alex-acme", makeLink({ linkMode: "direct" }));
+    const { response, afterResponse } = await handlers.entry(visit("/try/alex-acme"), "alex-acme");
+    expect(response.status).toBe(302);
+    expect(locationOf(response).searchParams.get("bp_ref")).not.toBeNull();
+    expect(afterResponse).not.toBeNull();
+  });
+});
+
+describe("reserved codes: /try/preview and /try/healthcheck", () => {
+  it("/try/healthcheck answers 200 with no database lookup, no click and no cookie", async () => {
+    const { repo, handlers } = setup();
+    const { response, afterResponse } = await handlers.entry(visit("/try/healthcheck"), "healthcheck");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(repo.lookups).toEqual([]);
+    expect(afterResponse).toBeNull();
+  });
+
+  it.each(["preview", "Preview", "PREVIEW"])("/try/%s is never looked up as a link, even if one is stored under it", async (code) => {
+    const { repo, handlers } = setup();
+    repo.addLink("preview", makeLink({ linkMode: "direct" }));
+    const { response } = await handlers.entry(visit("/try/preview"), code);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("location")).toBeNull();
+    expect(repo.lookups).toEqual([]);
+  });
+
+  it("/try/{reserved}/go is a 404 and records nothing", async () => {
+    const { repo, handlers } = setup();
+    for (const code of ["preview", "healthcheck"]) {
+      const { response, afterResponse } = await handlers.go(visit(`/try/${code}/go`), code);
+      expect(response.status).toBe(404);
+      expect(afterResponse).toBeNull();
+    }
+    expect(repo.lookups).toEqual([]);
+  });
+});
+
+describe("loadWrapper(code): the link page's typed result", () => {
+  const load = (code: string, record = makeWrapperRecord(), stored = "alex-acme") => {
+    const { repo, service } = setupService();
+    repo.wrappers.set(stored, record);
+    return { repo, result: service.loadWrapper(code) };
+  };
+
+  it("returns the page data for a live wrapper link, with the button pointing at /go and no destination", async () => {
+    const { result } = load("alex-acme");
+    expect(await result).toEqual({
+      kind: "wrapper",
+      data: {
+        state: "published",
+        code: "alex-acme",
+        creator: { displayName: "Alex Rivera", verification: "self_reported" },
+        startup: { name: "Acme" },
+        hook: "I stopped sending invoices by hand",
+        subheadline: "Invoices in under a minute.",
+        demoVideoUrl: "https://www.youtube-nocookie.com/embed/abc123",
+        promo: { code: "ALEX20", offerText: "20% off the first year" },
+        ctaLabel: "Try Acme",
+        ctaHref: "/try/alex-acme/go",
+      },
+    });
+  });
+
+  it("never carries an id, an email or the destination URL", async () => {
+    const text = JSON.stringify(await load("alex-acme").result);
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(text).not.toContain("@");
+    expect(text).not.toContain("acme.example.com");
+  });
+
+  it("is case-insensitive on the code", async () => {
+    expect((await load("ALEX-ACME").result).kind).toBe("wrapper");
+  });
+
+  it("labels a code-verified YouTube handle as verified, and any other as self-reported", async () => {
+    const verified = await load("alex-acme", makeWrapperRecord({ socialPlatform: "youtube", socialVerification: "code_verified" })).result;
+    expect(verified.kind === "wrapper" && verified.data.state === "published" && verified.data.creator.verification).toBe("youtube_verified");
+    const tiktok = await load("alex-acme", makeWrapperRecord({ socialPlatform: "tiktok", socialVerification: "oauth_verified" })).result;
+    expect(tiktok.kind === "wrapper" && tiktok.data.state === "published" && tiktok.data.creator.verification).toBe("self_reported");
+    const none = await load("alex-acme", makeWrapperRecord({ socialPlatform: null, socialVerification: null })).result;
+    expect(none.kind === "wrapper" && none.data.state === "published" && none.data.creator.verification).toBe("self_reported");
+  });
+
+  it("falls back from the deal's hook to the offer's headline to its title", async () => {
+    const headline = await load("alex-acme", makeWrapperRecord({ dealHookLine: null, wrapperHeadline: "Headline" })).result;
+    expect(headline.kind === "wrapper" && headline.data.state === "published" && headline.data.hook).toBe("Headline");
+    const title = await load("alex-acme", makeWrapperRecord({ dealHookLine: null, wrapperHeadline: null })).result;
+    expect(title.kind === "wrapper" && title.data.state === "published" && title.data.hook).toBe("Make 5 short videos about Acme");
+  });
+
+  it("hands over a demo URL only if it is https without credentials, and no promo when the deal has none", async () => {
+    for (const demoVideoUrl of ["http://x.example.com/v", "javascript:alert(1)", "https://u:p@x.example.com/v", "not a url", null]) {
+      const result = await load("alex-acme", makeWrapperRecord({ demoVideoUrl, promoCode: null })).result;
+      expect(result.kind === "wrapper" && result.data.state === "published" && [result.data.demoVideoUrl, result.data.promo]).toEqual([null, null]);
+    }
+  });
+
+  it.each([
+    ["a revoked link", { linkRevokedAt: new Date("2026-12-01T00:00:00.000Z") }, "revoked"],
+    ["a cancelled deal", { dealStatus: "cancelled" }, "revoked"],
+    ["a lapsed deal", { dealStatus: "lapsed" }, "revoked"],
+    ["an unconfirmed deal that expired", { dealStatus: "expired_unconfirmed" }, "revoked"],
+    ["a paused offer", { offerStatus: "paused" }, "paused"],
+    ["an expired offer", { offerStatus: "expired" }, "ended"],
+    ["a closed offer", { offerStatus: "closed" }, "ended"],
+  ])("returns the %s state with the founder's name and https home page only", async (_label, change, state) => {
+    const result = await load("alex-acme", makeWrapperRecord(change)).result;
+    expect(result).toEqual({ kind: "wrapper", data: { state, code: "alex-acme", startup: { name: "Acme", homeUrl: "https://acme.example.com/" } } });
+  });
+
+  it("revoked beats paused: a revoked link says so even on a paused offer", async () => {
+    const result = await load("alex-acme", makeWrapperRecord({ dealStatus: "cancelled", offerStatus: "paused" })).result;
+    expect(result.kind === "wrapper" && result.data.state).toBe("revoked");
+  });
+
+  it("a direct-mode link has no page: it names /try/{code} as where to go, and never the destination", async () => {
+    const result = await load("alex-acme", makeWrapperRecord({ linkMode: "direct" })).result;
+    expect(result).toEqual({ kind: "direct", redirectTo: "/try/alex-acme" });
+  });
+
+  it.each(["", "ab", "preview", "healthcheck", "nobody-here", "ab cd", "a".repeat(41)])("answers not_found for %j", async (code) => {
+    expect(await load(code).result).toEqual({ kind: "not_found" });
+  });
+
+  it("does not query for a malformed or reserved code, and writes no click", async () => {
+    const { repo, result } = load("preview");
+    await result;
+    expect(repo.lookups).toEqual([]);
+    expect(repo.clicks).toHaveLength(0);
+  });
+
+  it("lets a database failure through, so the page can show an error and not 'not found'", async () => {
+    const { repo, service } = setupService();
+    repo.failLookup = new Error("db down");
+    await expect(service.loadWrapper("alex-acme")).rejects.toThrow("db down");
   });
 });
 

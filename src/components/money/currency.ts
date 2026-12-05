@@ -40,6 +40,4 @@ export function centsToInputText(cents: number): string {
   return `${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-export function multiplyCents(cents: number, count: number): number {
-  return cents * count;
-}
+export { multiplyCents } from "@/lib/money";

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted as a decision.** Founder ruling R10, 3 December 2026. **PRD Appendix E does not yet say this. PRD §1.5 change control is pending.** |
+| **Status** | **Accepted as a decision.** Founder ruling R10, 3 December 2026. **PRD Appendix E does not yet say this. PRD §1.5 change control was approved on 4 December 2026 (R31, [ADR-032](ADR-032-prd-change-control-approved.md)); the PRD edit itself is not yet made. R30 ([ADR-031](ADR-031-validate-terms-before-publish.md)) requires it live before any offer is published.** |
 | **Date** | 3 December 2026 |
 | **Author** | Principal Software Architect (records the ruling; did not make it) |
 | **Ruling (verbatim)** | "R10 (GAP-07): bonus tiers must have strictly increasing thresholds and non-decreasing amounts. validateTerms rejects anything else." |
