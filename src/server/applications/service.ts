@@ -122,11 +122,27 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
       if (status !== "live") {
         return fail("state_conflict", "This offer just closed.", { allowed: [] });
       }
+      if (offer.slotsTotal === null || offer.platforms === null) {
+        return fail("state_conflict", "This offer is not ready for applications.", { allowed: [] });
+      }
       if (offer.slotsFilled >= offer.slotsTotal) {
         return fail("state_conflict", "All spots are filled.", { allowed: [] });
       }
       if (!offer.platforms.includes(input.platform)) {
         return invalid("platform", "not_offered", "This offer is not looking for that platform.");
+      }
+      // "Which angle I would take": one of the founder's cards, or null for "my own".
+      if (input.angle_index !== null && input.angle_index >= offer.angleCards.length) {
+        return invalid("angle_index", "not_offered", "This offer has no such angle.");
+      }
+
+      // The channel or handle the creator applies with. A handle on a platform belongs to one
+      // creator (PRD EC-41): somebody else's is refused, the creator's own is reused.
+      const claimed = await repo.findSocialAccount(input.platform, input.handle);
+      if (claimed && claimed.creatorId !== creator?.id) {
+        return fail("state_conflict", "Already claimed. Contact support.", [
+          { field: "handle", rule: "claimed", message: "Already claimed. Contact support." } satisfies ValidationDetail,
+        ]);
       }
 
       const createdAt = deps.now();
@@ -160,6 +176,18 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
 
       const creatorId = creator?.id ?? newProfileId;
       if (creatorId === null) return fail("internal_error", "Could not save your application. Try again.");
+      const socialAccount = claimed
+        ? { existingId: claimed.id }
+        : {
+            row: {
+              id: deps.newId(),
+              creatorId,
+              platform: input.platform,
+              handle: input.handle,
+              verification: "self_reported",
+              createdAt,
+            },
+          };
 
       try {
         const created = await repo.createApplication({
@@ -172,12 +200,20 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
             usesNote: input.uses_note,
             workLinks: input.work_links,
             platform: input.platform,
+            socialAccountId: "existingId" in socialAccount ? socialAccount.existingId : socialAccount.row.id,
+            angleIndex: input.angle_index,
             activeDealsSelfReported: input.active_deals_self_reported,
             comprehensionNote: input.comprehension_note,
             status: APPLICATION_INITIAL,
             createdAt,
           },
           newCreator,
+          socialAccount,
+          profile: {
+            formats: input.formats,
+            audienceCountries: input.audience_countries,
+            activeDealsBand: input.active_deals_self_reported,
+          },
           audit: [
             ...(newCreator && newProfileId !== null
               ? [
@@ -255,11 +291,21 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // Slots are respected (US-05): nothing changes when the offer is full. The state machine
     // decides whether the offer can take another deal; this is the same check the SQL makes.
     const offerStatus = offer.status as OfferStatus;
+    // R3: a null slots_total is a draft (409). A null deliverable_type or terms is a validation
+    // error (422), reported below, and neither changes anything.
+    if (offer.slotsTotal === null) {
+      return fail("state_conflict", "This offer is not ready for acceptance.", { allowed: [] });
+    }
     if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
     if (offerStatus !== "live") return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
 
     // The terms about to be frozen must be settleable, because a statement computed from invalid
     // terms is refused (US-10). validateOfferTerms is the one validator, also used at publish.
+    if (offer.deliverableType === null) {
+      return fail("validation_error", "The offer's terms are not valid.", [
+        { field: "deliverable_type", rule: "required", message: "The offer has no deliverable type." },
+      ]);
+    }
     const parsed = termsSchema.safeParse(offer.terms);
     if (!parsed.success) {
       return fail("validation_error", "The offer's terms are not valid.", issuesToDetails(parsed.error));
@@ -339,7 +385,7 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     if (now?.application.status === "accepted" && now.deal) {
       return ok({ deal_id: now.deal.id, terms_hash: now.deal.termsHash, deliverables: [], created: false });
     }
-    if (now && now.offer.slotsFilled >= now.offer.slotsTotal) {
+    if (now && now.offer.slotsTotal !== null && now.offer.slotsFilled >= now.offer.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", { allowed: [] });
     }
     const current = (now?.application.status ?? status) as ApplicationStatus;
