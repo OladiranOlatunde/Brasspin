@@ -143,3 +143,11 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Sample UI only. Backend statement reads/writes, durable versioning, real settlement data, actual due date/payment handshake, and persistence across roles are not implemented here.
 - OQ-59 remains undecided; no integrity-correction UI was added.
 - Needs another lane: Backend APIs and persistence for statements, revisions, acknowledgements, roles and audit history; QA coverage (tests/ is outside this lane).
+
+### PR #93 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `ec458b2`; resolved only the `docs/HANDOVER.md` add/add conflict by retaining both histories.
+- `pnpm lint` with `HOME=/tmp/agent-home` and `PNPM_HOME=/tmp/agent-home/.local/share/pnpm` still stops during dependency setup on `ERR_PNPM_IGNORED_BUILDS` for esbuild. `gh run view --log-failed` was attempted for the previous CI run but GitHub returned HTTP 403 for its signed log archive.
+- Direct equivalent checks on installed project binaries: ESLint passed; TypeScript passed; Vitest passed (101 files, 4,777 passed, 16 expected failures, 55 todo).
+- Fixed lint findings: replaced statement float formatting and dollar conversion with integer-cent helpers; routed product name through `BRAND.name`; replaced direct cents addition with `addCents`.
+- Added `addCents`, `parseUsdInput`, and `formatUsdInput` in a standalone money-helper commit (`572f3af`) with unit tests (8 passed). The UI fix and safe-indexing type fix are in the following task commit.
