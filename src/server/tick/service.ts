@@ -11,6 +11,7 @@ import {
 import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
 import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
+import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
 import type { TickRepository } from "@/server/tick/repository";
 
 // The scheduled tick (PRD 10.11). Steps run in order. A step that fails is reported and the next
@@ -28,7 +29,8 @@ export type StepName =
   | "offer_extension"
   | "deliverable_approve_on_silence"
   | "deliverable_reject_on_silence"
-  | "extension_auto_grant";
+  | "extension_auto_grant"
+  | "youtube_live_check";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -41,6 +43,8 @@ export type TickDeps = {
   repo: TickRepository;
   deals: DealRepository;
   deliverables: DeliverableRepository;
+  // The YouTube post-live check (founder decision 3). Left out, the step does nothing.
+  liveCheck?: LiveCheckDeps;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -123,6 +127,21 @@ export function createTickService(deps: TickDeps) {
             requestId,
           });
           return ids.length;
+        },
+      },
+      {
+        // Founder decision 3: YouTube posts only, through the official API; everything else stays
+        // creator-reported. Records what YouTube says; never changes a deliverable's status.
+        step: "youtube_live_check",
+        run: async () => {
+          if (!approveVerdict.ok || !rejectVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no review transitions");
+          if (!deps.liveCheck) return 0;
+          return runLiveChecks(deps.liveCheck, {
+            deliverableStatuses: [approveVerdict.from, rejectVerdict.from],
+            dealStatus: activeDeal.to,
+            limit,
+            requestId,
+          });
         },
       },
       {

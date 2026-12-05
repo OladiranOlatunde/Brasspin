@@ -102,3 +102,9 @@ export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
 export const EXTENSION_MAX_DAYS = 7;
 export const EXTENSION_AUTO_GRANT_HOURS = 48;
 export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
+// Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
+// official API. A post is checked while it is younger than 7 days; a check that did not find it
+// live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
+export const LIVE_CHECK_MAX_AGE_DAYS = 7;
+export const LIVE_CHECK_RECHECK_HOURS = 6;

@@ -143,3 +143,15 @@ describe("readRateLimitEnv", () => {
     }
   });
 });
+
+import { readYoutubeApiKey } from "./env";
+
+describe("readYoutubeApiKey", () => {
+  it("is null when unset or blank, so no post is checked", () => {
+    expect(readYoutubeApiKey({})).toBeNull();
+    expect(readYoutubeApiKey({ YOUTUBE_API_KEY: "   " })).toBeNull();
+  });
+  it("returns the trimmed key", () => {
+    expect(readYoutubeApiKey({ YOUTUBE_API_KEY: " abc " })).toBe("abc");
+  });
+});
