@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { parseUsdInput } from "@/lib/money";
 import Link from "next/link";
 import { REBOOK_COPY as copy } from "@/components/copy/rebook";
 import { fillCopy } from "@/components/copy/fill-copy";
@@ -17,8 +18,8 @@ export function FounderRebookFlow() {
   const [amount, setAmount] = useState("500.00");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(false);
-  const amountMatch = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
-  const cents = amountMatch ? Number(amountMatch[1]) * 100 + Number((amountMatch[2] ?? "").padEnd(2, "0")) : NaN;
+  const parsedCents = parseUsdInput(amount);
+  const cents = parsedCents === null ? NaN : parsedCents;
 
   function invite() {
     if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1 || !Number.isSafeInteger(cents) || cents <= 0 || !dueDate) { setError(true); return; }
