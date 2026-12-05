@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BRAND } from "@/config/brand";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { PageHeader } from "@/components/shell/page-header";
 
@@ -24,7 +25,7 @@ export function DisputeResolution({ role }: { role: Role }) {
 
   return <div className="mx-auto max-w-3xl">
     <PageHeader title="Resolve disputed payment" />
-    <InlineNotice tone="info">Brasspin records the outcome. The parties resolve payment directly; Brasspin does not mediate or hold funds.</InlineNotice>
+    <InlineNotice tone="info">{BRAND.name} records the outcome. The parties resolve payment directly; {BRAND.name} does not mediate or hold funds.</InlineNotice>
     <section className="mt-5 rounded-xl border border-line bg-paper p-6" aria-labelledby="dispute-details">
       <h2 id="dispute-details" className="text-lg font-semibold">Dispute details</h2>
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
