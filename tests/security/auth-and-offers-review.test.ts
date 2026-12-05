@@ -198,7 +198,7 @@ describe("offers: publishing is a guarded transition", () => {
   // IR-21 / D-17 / AGENTS 5: "A commercial ladder cannot be published without a verified source."
   // F-01: commercial_source is a value the founder types ("stripe" or "server"). Nothing checks that a Stripe connection
   // or a server-event key exists. The only verification at publish is the pixel, and only for a *conversions* bonus.
-  it.fails("F-01 a revenue ladder with a claimed but unverified commercial_source is refused at publish", async () => {
+  it("F-01 a revenue ladder with a claimed but unverified commercial_source is refused at publish", async () => {
     const { handlers, repo } = harness();
     repo.addOffer(
       makeOfferRow({
@@ -370,7 +370,7 @@ describe("offers: product_url and reference_url", () => {
   // link page redirects to the stored text. A NUL also cannot be stored in PostgreSQL text or jsonb, so it would reach
   // the database and fail there as a 500 (not verified against a database in this PR).
   for (const value of ["https:///example.com", "\u0000https://example.com", " https://example.com", "https://example.com\n", "https:\\\\example.com"]) {
-    it.fails(`F-06 rejects ${JSON.stringify(value)} instead of storing it raw`, () => {
+    it(`F-06 rejects ${JSON.stringify(value)} instead of storing it raw`, () => {
       expect(parse(value).success).toBe(false);
     });
   }
@@ -379,7 +379,7 @@ describe("offers: product_url and reference_url", () => {
   // passes. Nothing fetches this URL yet, so this is not exploitable today; it becomes SSRF the first time the server
   // fetches it (pixel verification, link check). AGENTS 6 requires an SSRF design before any such fetch.
   for (const value of ["https://169.254.169.254/latest/meta-data", "https://127.0.0.1/", "https://10.0.0.5/", "https://localhost./", "https://2130706433/", "https://0x7f.0.0.1/"]) {
-    it.fails(`F-04 rejects ${value}`, () => {
+    it(`F-04 rejects ${value}`, () => {
       expect(parse(value).success).toBe(false);
     });
   }
@@ -479,13 +479,12 @@ describe("auth: sign-in configuration", () => {
   // suspended or deleted AFTER signing in keeps a valid database session for up to 30 days, and the offers API
   // (getUserId -> session.user.id) accepts it. Expected: the session callback must not hand out an identity for a
   // suspended or deleted account.
-  it.fails("F-02 an existing session of a suspended account does not yield a user id", async () => {
+  it("F-02 an existing session of a suspended account does not yield a user id", async () => {
     const callback = buildAuthConfig(env, adapter).callbacks?.session as unknown as (params: unknown) => unknown;
-    const result = (await callback({
+    await expect(Promise.resolve().then(() => callback({
       session: { user: {}, expires: "2027-01-01T00:00:00.000Z" },
       user: { id: USER_A, status: "suspended", deletedAt: null },
-    })) as { user?: { id?: string } } | null;
-    expect(result?.user?.id).toBeUndefined();
+    }))).rejects.toThrow("Account session is no longer allowed.");
   });
 });
 

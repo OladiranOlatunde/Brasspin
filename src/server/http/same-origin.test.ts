@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { errorResponse } from "@/server/http/error-response";
-import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import { checkSameOrigin, hasJsonContentType, isMutation } from "@/server/http/same-origin";
 
 const ORIGIN = "https://app.example.com";
 const post = (headers: Record<string, string>) =>
@@ -11,8 +11,22 @@ describe("checkSameOrigin", () => {
     expect(checkSameOrigin(post({ origin: ORIGIN }), ORIGIN)).toEqual({ ok: true });
   });
 
-  it("refuses a request with no Origin header", () => {
-    expect(checkSameOrigin(post({}), ORIGIN)).toEqual({ ok: false, reason: "missing_origin" });
+  it("accepts a same-origin request that also reports Sec-Fetch-Site: same-origin (R25)", () => {
+    expect(checkSameOrigin(post({ origin: ORIGIN, "sec-fetch-site": "same-origin" }), ORIGIN)).toEqual({ ok: true });
+  });
+
+  it("refuses a request with no Origin header, even when Sec-Fetch-Site is same-origin", () => {
+    expect(checkSameOrigin(post({ "sec-fetch-site": "same-origin" }), ORIGIN)).toEqual({
+      ok: false,
+      reason: "missing_origin",
+    });
+  });
+
+  it.each(["cross-site", "same-site", "none", ""])("refuses Sec-Fetch-Site %j", (site) => {
+    expect(checkSameOrigin(post({ origin: ORIGIN, "sec-fetch-site": site }), ORIGIN)).toEqual({
+      ok: false,
+      reason: "cross_site",
+    });
   });
 
   it.each([
@@ -24,6 +38,20 @@ describe("checkSameOrigin", () => {
     "null",
   ])("refuses a different origin: %s", (origin) => {
     expect(checkSameOrigin(post({ origin }), ORIGIN)).toEqual({ ok: false, reason: "cross_origin" });
+  });
+});
+
+describe("isMutation", () => {
+  it("is true for the four state-changing methods, in any case", () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "post", "delete"]) {
+      expect(isMutation(method)).toBe(true);
+    }
+  });
+
+  it("is false for the read-only methods and an unknown one", () => {
+    for (const method of ["GET", "HEAD", "OPTIONS", "TRACE"]) {
+      expect(isMutation(method)).toBe(false);
+    }
   });
 });
 
