@@ -13,12 +13,16 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   getDatabase: vi.fn(),
   drizzleAdapter: vi.fn(),
+  createRateLimitStore: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next-auth", () => ({ default: mocks.nextAuth }));
 vi.mock("@/db/client", () => ({ getDatabase: mocks.getDatabase }));
 vi.mock("@auth/drizzle-adapter", () => ({ DrizzleAdapter: mocks.drizzleAdapter }));
+vi.mock("@/server/rate-limit/repository.drizzle", () => ({
+  createRateLimitStore: mocks.createRateLimitStore,
+}));
 
 const AUTH_VARIABLES = [
   "AUTH_ENABLED",
@@ -27,10 +31,14 @@ const AUTH_VARIABLES = [
   "AUTH_EMAIL_FROM",
   "DATABASE_URL",
   "APP_ORIGIN",
+  "RATE_LIMIT_SECRET",
 ];
 const saved: Record<string, string | undefined> = {};
 
 const route = (path: string, init?: RequestInit) => new Request(`https://app.example.com${path}`, init) as never;
+
+// R25: valid mutation origin for wiring tests.
+const fromApp = { origin: "https://app.example.com", "sec-fetch-site": "same-origin" };
 
 beforeEach(() => {
   for (const name of AUTH_VARIABLES) {
@@ -42,6 +50,10 @@ beforeEach(() => {
   mocks.innerGet.mockResolvedValue(new Response("inner get"));
   mocks.innerPost.mockResolvedValue(new Response("inner post"));
   mocks.drizzleAdapter.mockReturnValue({ name: "adapter" });
+  mocks.createRateLimitStore.mockReturnValue({
+    increment: async () => ({ count: 1, created: true }),
+    purgeBefore: async () => undefined,
+  });
   mocks.nextAuth.mockImplementation(() => ({
     handlers: { GET: mocks.innerGet, POST: mocks.innerPost },
     auth: mocks.auth,
@@ -69,7 +81,7 @@ describe("@/auth with no environment, as during `next build`", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", headers: fromApp }));
     expect(get.status).toBe(404);
     expect(post.status).toBe(404);
     expect((await get.json()).error.code).toBe("not_found");
@@ -104,15 +116,55 @@ describe("@/auth when enabled", () => {
     process.env.AUTH_EMAIL_FROM = "Login <login@mail.example.com>";
     process.env.DATABASE_URL = "postgres://user:pw@db.example.com/app";
     process.env.APP_ORIGIN = "https://app.example.com";
+    process.env.RATE_LIMIT_SECRET = "r".repeat(40);
   };
 
   it("hands requests to Auth.js", async () => {
     enable();
     const { handlers } = await import("@/auth");
     const get = await handlers.GET(route("/api/v1/auth/session"));
-    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST" }));
+    const post = await handlers.POST(route("/api/v1/auth/signin/resend", { method: "POST", headers: fromApp }));
     expect(await get.text()).toBe("inner get");
     expect(await post.text()).toBe("inner post");
+  });
+
+  it("refuses a sign-in over the limit before Auth.js sends mail", async () => {
+    enable();
+    mocks.createRateLimitStore.mockReturnValue({
+      increment: async () => ({ count: 21, created: false }),
+      purgeBefore: async () => undefined,
+    });
+    const { handlers } = await import("@/auth");
+    const response = await handlers.POST(
+      route("/api/v1/auth/signin/resend", { method: "POST", headers: { ...fromApp, "x-forwarded-for": "203.0.113.7" } }),
+    );
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toMatch(/^\d+$/);
+    expect(mocks.innerPost).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 for sign-in when the limiter is not configured, without sending mail", async () => {
+    enable();
+    delete process.env.RATE_LIMIT_SECRET;
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { handlers } = await import("@/auth");
+    const response = await handlers.POST(
+      route("/api/v1/auth/signin/resend", { method: "POST", headers: { ...fromApp, "x-forwarded-for": "203.0.113.7" } }),
+    );
+    expect(response.status).toBe(500);
+    expect(mocks.innerPost).not.toHaveBeenCalled();
+    expect(String(log.mock.calls[0]?.[0])).toContain("rate_limit_misconfigured");
+    expect(String(log.mock.calls[0]?.[0])).toContain("RATE_LIMIT_SECRET");
+    log.mockRestore();
+  });
+
+  it("does not need the limiter for sign-out or the other Auth.js POSTs", async () => {
+    enable();
+    delete process.env.RATE_LIMIT_SECRET;
+    const { handlers } = await import("@/auth");
+    const response = await handlers.POST(route("/api/v1/auth/signout", { method: "POST", headers: fromApp }));
+    expect(await response.text()).toBe("inner post");
+    expect(mocks.createRateLimitStore).not.toHaveBeenCalled();
   });
 
   it("builds the Auth.js config from the environment, with the four auth tables and the database", async () => {

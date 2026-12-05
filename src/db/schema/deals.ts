@@ -51,6 +51,9 @@ export const applications = pgTable(
     createdAt: createdAt(),
     // v1.2
     comprehensionNote: text("comprehension_note"),
+    // Which of the offer's angle cards the creator would take (US-04). Null is "my own". Same
+    // name and meaning as deals.angle_index; 0-based, so below C-15 (three cards).
+    angleIndex: smallint("angle_index"),
   },
   (t) => [
     unique("applications_offer_creator_unique").on(t.offerId, t.creatorId),
@@ -66,6 +69,7 @@ export const applications = pgTable(
       "applications_comprehension_note_length_check",
       sql`char_length(${t.comprehensionNote}) <= 200`,
     ),
+    check("applications_angle_index_check", sql`${t.angleIndex} between 0 and 2`),
   ],
 );
 
@@ -89,9 +93,10 @@ export const deals = pgTable(
     creatorId: uuid("creator_id")
       .notNull()
       .references(() => creators.id),
-    // The data model keeps the default `active` although accepted applications are
-    // meant to start in awaiting_confirmation (OQ-36). Transition code sets it.
-    status: text("status").notNull().default("active"),
+    // R9 (ADR-010): the default is the creator-confirmation state, so a deal inserted without a
+    // status can never skip confirmation. Transition code still sets the state explicitly, and a
+    // free rebook sets `invited`.
+    status: text("status").notNull().default("awaiting_confirmation"),
     termsSnapshot: jsonb("terms_snapshot").$type<Record<string, unknown>>().notNull(),
     termsHash: text("terms_hash").notNull(),
     // Null until the founder decides.
