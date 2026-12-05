@@ -4,7 +4,8 @@ export const CREATOR_COPY = {
   "cd.browse": "Browse offers", // unworded here; same label as the empty-state action
 
   "cd.task.confirm.title": "Confirm the terms with {startup}", // unworded
-  "cd.task.confirm.detail": "Once both of you confirm, these terms are locked.", // FES-001 section 17.2
+  // R22 (ADR-023): the creator confirms within 72 hours; the founder's agreement is the published offer.
+  "cd.task.confirm.detail": "{startup} agreed to these terms by publishing the offer. Confirm within {hours} hours to start.", // unworded
   "cd.task.confirm.action": "Confirm terms", // FES-001 section 17.2
   "cd.task.invited.title": "{startup} invited you to work together", // unworded
   "cd.task.invited.detail": "Read the terms and accept to start.", // unworded
