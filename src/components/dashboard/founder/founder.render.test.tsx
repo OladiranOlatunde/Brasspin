@@ -96,7 +96,7 @@ describe("founder deals", () => {
     const html = await deals("busy");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Waiting on Sam Okoye");
-    expect(html).toContain("Confirm the terms");
+    expect(html).toContain("Awaiting confirmation");
     expect(html).toContain("Due Sat 5 Dec 2026");
     expect(html).toContain("Statement issued");
     expect(html).toContain("Applied");
