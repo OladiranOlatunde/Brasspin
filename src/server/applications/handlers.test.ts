@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TERMS_CONFIRM_HOURS } from "@/config/constants";
+import { APPLICATION_LIMIT_PER_USER_PER_DAY, TERMS_CONFIRM_HOURS } from "@/config/constants";
+import { createApplyLimit } from "@/server/applications/apply-limit";
 import { createApplicationHandlers } from "@/server/applications/handlers";
 import { FakeApplicationRepository } from "@/server/applications/fake-repository.test-utils";
 import { createApplicationService } from "@/server/applications/service";
@@ -7,6 +8,7 @@ import { hashTerms } from "@/server/domain/terms-hash";
 import type { Terms } from "@/server/domain/terms";
 import { makeOfferRow, makeStartup, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
 import type { OfferRow } from "@/server/offers/repository";
+import type { RateLimitStore } from "@/server/rate-limit/store";
 
 const ORIGIN = "https://app.example.com";
 const NOW = new Date("2026-12-03T12:00:00.000Z");
@@ -17,6 +19,19 @@ const CREATOR_B = "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb";
 const APP_B = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 const APP_C = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
 const CREATOR_C = "cccccccc-0000-4000-8000-cccccccccccc";
+
+function memoryStore(): RateLimitStore {
+  const counts = new Map<string, number>();
+  return {
+    async increment(key, windowStart) {
+      const id = `${key}|${windowStart.toISOString()}`;
+      const count = (counts.get(id) ?? 0) + 1;
+      counts.set(id, count);
+      return { count, created: count === 1 };
+    },
+    async purgeBefore() {},
+  };
+}
 
 function setup(initialUser: string | null = USER_B, offerChange: Partial<OfferRow> = {}) {
   const repo = new FakeApplicationRepository();
@@ -36,6 +51,7 @@ function setup(initialUser: string | null = USER_B, offerChange: Partial<OfferRo
       return state.user;
     },
     appOrigin: ORIGIN,
+    applyLimit: createApplyLimit({ store: memoryStore(), secret: "s".repeat(32), now: () => NOW }),
   });
   return { repo, handlers, state };
 }
@@ -167,6 +183,27 @@ describe("POST /api/v1/offers/{id}/applications", () => {
     if (row) repo.offers.set(OFFER_ID, { ...row, offer: { ...row.offer, status: "filled", slotsFilled: 2 } });
     const again = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
     expect(again.status).toBe(200);
+  });
+
+  it("allows 20 applications a day per user and answers 429 with Retry-After on the 21st, writing nothing (PRD 11.3)", async () => {
+    const { handlers, repo } = setup(USER_B, { slotsTotal: 50 });
+    for (let i = 0; i < APPLICATION_LIMIT_PER_USER_PER_DAY; i += 1) {
+      const ok = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      expect([200, 201]).toContain(ok.status);
+    }
+    const before = repo.applications.size;
+    const refused = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(repo.applications.size).toBe(before);
+  });
+
+  it("does not spend the allowance on a request that fails validation", async () => {
+    const { handlers } = setup(USER_B, { slotsTotal: 50 });
+    for (let i = 0; i < APPLICATION_LIMIT_PER_USER_PER_DAY + 2; i += 1) {
+      expect((await handlers.apply(post(applyPath, applyBody({ platform: "nope" })), OFFER_ID)).status).toBe(422);
+    }
+    expect((await handlers.apply(post(applyPath, applyBody()), OFFER_ID)).status).toBe(201);
   });
 
   it("answers 409, not a crash, for a live-status offer whose slots_total or platforms is null (R3)", async () => {
