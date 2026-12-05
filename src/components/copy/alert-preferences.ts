@@ -14,5 +14,5 @@ export const ALERT_PREFERENCES_COPY = {
   creatorNeedsConsent: "Check the consent box to request offer alerts.",
   creatorConfirm: "Sample only. No confirmation email was sent. The real signup must use double opt-in.",
   profileLink: "Email alert preferences",
-  signedOut: "Offer alerts can be requested without an account.",
+  signedOut: "Offer alerts can be requested without an account. We email a link to confirm your address (double opt-in) before any alert is sent.",
 } as const;
