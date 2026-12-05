@@ -49,6 +49,7 @@ describe("creatorTasks", () => {
   it("carries the deadline of a terms confirmation and of a delivery", () => {
     expect(creatorTasks([deal("awaiting_confirmation", { dueOn: "2026-12-05" })])[0]).toMatchObject({
       title: "Confirm the terms with Lumen Forms",
+      detail: "Lumen Forms agreed to these terms by publishing the offer. Confirm within 72 hours to start.",
       actionLabel: "Confirm terms",
       dueOn: "2026-12-05",
     });

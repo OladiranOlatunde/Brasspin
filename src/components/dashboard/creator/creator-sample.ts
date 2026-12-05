@@ -7,14 +7,23 @@ function application(id: string, startup: string, title: string, slug: string, p
   return { id, kind: "application", status, offerTitle: title, counterpart: startup, payCents, updatedOn, href: `/offers/${slug}` } as DealRow;
 }
 
-function deal(id: string, startup: string, title: string, payCents: number, status: DealRow["status"], updatedOn: string, dueOn?: string): DealRow {
-  return { id, kind: "deal", status, offerTitle: title, counterpart: startup, payCents, updatedOn, dueOn, href: "/creator/deals" } as DealRow;
+function deal(
+  id: string,
+  startup: string,
+  title: string,
+  payCents: number,
+  status: DealRow["status"],
+  updatedOn: string,
+  dueOn?: string,
+  href = "/creator/deals",
+): DealRow {
+  return { id, kind: "deal", status, offerTitle: title, counterpart: startup, payCents, updatedOn, dueOn, href } as DealRow;
 }
 
 const BUSY: readonly DealRow[] = [
   deal("d1", "Tidepool Analytics", "Dashboard walkthrough", 20000, "paid_marked", "2026-12-02"),
   deal("d2", "Lumen Forms", "Short clips", 12500, "awaiting_confirmation", "2026-12-02", "2026-12-05"),
-  deal("d3", "Pocketbook", "CLI review", 8000, "active", "2026-11-29", "2026-12-12"),
+  deal("d3", "Pocketbook", "CLI review", 8000, "active", "2026-11-29", "2026-12-12", "/creator/deals/sample/deliverables"),
   application("a1", "Brightleaf Habits", "Affiliate post", "brightleaf-habits-affiliate", 5000, "submitted", "2026-12-01"),
   application("a2", "Quillstack", "Editor demo", "quillstack-editor-demo", 45000, "declined", "2026-11-27"),
   application("a3", "Ferrous AI", "Changelog thread", "ferrous-ai-changelog-thread", 30000, "auto_closed", "2026-11-20"),

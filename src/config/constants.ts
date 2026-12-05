@@ -45,6 +45,10 @@ export const TERMS_CONFIRM_HOURS = 72;
 
 // Not in the PRD: bounds how many links a single application can carry. US-04 says "one or more links to my work".
 export const MAX_WORK_LINKS = 5;
+// "Top audience countries (up to 3)" on an application (PRD US-04); mirrors the CHECK on creators.
+export const MAX_AUDIENCE_COUNTRIES = 3;
+// "Formats I produce" is a multi-select; the PRD gives no cap. Assumed, so a request is bounded.
+export const MAX_CREATOR_FORMATS = 10;
 
 // C-20: a second open of the same link by the same visitor inside this window is not a unique click.
 export const CLICK_DEDUPE_MINUTES = 30;
@@ -65,3 +69,7 @@ export const RATE_LIMIT_RETENTION_HOURS = 48;
 export const RATE_LIMIT_SIGNIN_WINDOW_MS = 60 * 60 * 1000;
 export const RATE_LIMIT_API_WINDOW_MS = 60 * 1000;
 export const RATE_LIMIT_APPLICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
+// C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
+export const RETURN_TO_TTL_MINUTES = 60;

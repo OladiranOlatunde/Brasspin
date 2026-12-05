@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { guardAuthRoute } from "@/auth/guard";
 import { EnvError } from "@/config/env";
 
-const request = new Request("https://app.example.com/api/v1/auth/signin", { method: "POST" });
+const request = new Request("https://app.example.com/api/v1/auth/signin", {
+  method: "POST",
+  headers: { origin: "https://app.example.com", "sec-fetch-site": "same-origin" },
+});
 
 const enabledEnv = {
   enabled: true as const,
@@ -55,5 +58,33 @@ describe("guardAuthRoute", () => {
       throw new TypeError("boom");
     });
     await expect(guarded(request)).rejects.toThrow("boom");
+  });
+
+  it("refuses a mutating request that does not come from the app (R25)", async () => {
+    const handler = vi.fn(() => new Response("should not run"));
+    const crossSite = new Request("https://app.example.com/api/v1/auth/signin", {
+      method: "POST",
+      headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+    });
+    const response = await guardAuthRoute(handler, () => enabledEnv)(crossSite);
+    expect(handler).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden");
+  });
+
+  it("refuses a mutating request with no Origin at all", async () => {
+    const handler = vi.fn(() => new Response("should not run"));
+    const noHeaders = new Request("https://app.example.com/api/v1/auth/signin", { method: "POST" });
+    const response = await guardAuthRoute(handler, () => enabledEnv)(noHeaders);
+    expect(handler).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+  });
+
+  it("does not require an Origin on a read-only request", async () => {
+    const handler = vi.fn(() => new Response("ok"));
+    const get = new Request("https://app.example.com/api/v1/auth/session");
+    const response = await guardAuthRoute(handler, () => enabledEnv)(get);
+    expect(handler).toHaveBeenCalledWith(get);
+    expect(response.status).toBe(200);
   });
 });
