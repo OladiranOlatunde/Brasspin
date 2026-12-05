@@ -8,8 +8,8 @@ type PreviewPageProps = {
   params: Promise<{ state: string }>;
 };
 
-// A review aid: the link page in each state, on sample data. It does not exist in production. The real page is
-// /try/[code], which Backend owns (see the PR: a route handler already occupies that path).
+// A review aid: the link page in each state, on sample data. It does not exist in production. The public page is
+// /try/[code]/link; Backend's /try/[code] route handler sends wrapper-mode links there.
 function previewData(state: string) {
   if (process.env.NODE_ENV === "production") return null;
   return findMockWrapper(state);
@@ -17,7 +17,7 @@ function previewData(state: string) {
 
 export async function generateMetadata({ params }: PreviewPageProps): Promise<Metadata> {
   const data = previewData((await params).state);
-  return data ? wrapperMetadata(data) : {};
+  return data ? wrapperMetadata(data) : { robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function WrapperPreviewPage({ params }: PreviewPageProps) {

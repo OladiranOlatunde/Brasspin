@@ -215,10 +215,11 @@ describe("preview route", () => {
   it("does not exist in production, or for an unknown state", async () => {
     vi.stubEnv("NODE_ENV", "production");
     await expect(WrapperPreviewPage(params("ended"))).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(await generateMetadata(params("ended"))).toEqual({});
+    expect((await generateMetadata(params("ended"))).robots).toEqual({ index: false, follow: false });
     vi.stubEnv("NODE_ENV", "development");
     await expect(WrapperPreviewPage(params("nope"))).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(WrapperPreviewPage(params("constructor"))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect((await generateMetadata(params("nope"))).robots).toEqual({ index: false, follow: false });
     expect(findMockWrapper("__proto__")).toBeNull();
   });
 });
