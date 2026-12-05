@@ -39,7 +39,13 @@ export function ReceiptView({ role, isPublic = false, published = false, spendVi
 
   function downloadImage() {
     const amountText = !hideAmounts && (!isPublic || publicAmount) ? formatCents(75000) : "";
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" rx="24" fill="#FBFAF7"/><text x="72" y="96" font-family="sans-serif" font-size="24" fill="#5B5750">${escapeXml(BRAND.name)} · ${escapeXml(copy["rc.title"])}</text><text x="72" y="190" font-family="sans-serif" font-size="52" font-weight="700" fill="#211F1B">Northwind Notes</text><text x="72" y="250" font-family="sans-serif" font-size="28" fill="#211F1B">Mei Tanaka · 3 approved videos</text><text x="72" y="340" font-family="sans-serif" font-size="25" fill="#211F1B">64 verified signups · source: server event</text><text x="72" y="430" font-family="sans-serif" font-size="40" font-weight="700" fill="#211F1B">${escapeXml(amountText)}</text><text x="72" y="560" font-family="sans-serif" font-size="20" fill="#5B5750">${escapeXml(copy["rc.confirmed"])}</text></svg>`;
+    // A downloaded image cannot use CSS, so it takes the current design tokens (--paper, --ink, --ink-muted) at download time.
+    const rootStyle = getComputedStyle(document.documentElement);
+    const token = (name: string, fallback: string) => rootStyle.getPropertyValue(name).trim() || fallback;
+    const paper = token("--paper", "white");
+    const ink = token("--ink", "black");
+    const muted = token("--ink-muted", "gray");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" rx="24" fill="${paper}"/><text x="72" y="96" font-family="sans-serif" font-size="24" fill="${muted}">${escapeXml(BRAND.name)} · ${escapeXml(copy["rc.title"])}</text><text x="72" y="190" font-family="sans-serif" font-size="52" font-weight="700" fill="${ink}">Northwind Notes</text><text x="72" y="250" font-family="sans-serif" font-size="28" fill="${ink}">Mei Tanaka · 3 approved videos</text><text x="72" y="340" font-family="sans-serif" font-size="25" fill="${ink}">64 verified signups · source: server event</text><text x="72" y="430" font-family="sans-serif" font-size="40" font-weight="700" fill="${ink}">${escapeXml(amountText)}</text><text x="72" y="560" font-family="sans-serif" font-size="20" fill="${muted}">${escapeXml(copy["rc.confirmed"])}</text></svg>`;
     const blob = new Blob([svg], { type: "image/svg+xml" });
     const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -93,7 +99,7 @@ export function ReceiptView({ role, isPublic = false, published = false, spendVi
 
     <section className="mt-5 rounded-xl border border-line bg-paper p-6" aria-labelledby="receipt-privacy">
       <h2 id="receipt-privacy" className="text-lg font-semibold">{copy["rc.share.privacy"]}</h2>
-      {role === "creator" && !isPublic ? <label className="mt-4 flex min-h-11 items-center gap-3"><input type="checkbox" checked={showOnProfile} onChange={(event) => setShowOnProfile(event.target.checked)} className="size-5 accent-brand" />{copy["rc.share.public"]}</label> : role === "founder" && !isPublic ? <label className="mt-4 flex min-h-11 items-center gap-3"><input type="checkbox" checked={allowSpend} onChange={(event) => setAllowSpend(event.target.checked)} className="size-5 accent-brand" />{copy["rc.visibility.spend"]}</label>}
+      {role === "creator" && !isPublic ? <label className="mt-4 flex min-h-11 items-center gap-3"><input type="checkbox" checked={showOnProfile} onChange={(event) => setShowOnProfile(event.target.checked)} className="size-5 accent-brand" />{copy["rc.share.public"]}</label> : role === "founder" && !isPublic ? <label className="mt-4 flex min-h-11 items-center gap-3"><input type="checkbox" checked={allowSpend} onChange={(event) => setAllowSpend(event.target.checked)} className="size-5 accent-brand" />{copy["rc.visibility.spend"]}</label> : null}
       <label className="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" checked={hideAmounts} onChange={(event) => setHideAmounts(event.target.checked)} className="size-5 accent-brand" />{copy["rc.share.hide"]}</label>
       <p className="mt-1 text-sm text-ink-muted">{copy["rc.share.hide.help"]}</p>
       {(showOnProfile || allowSpend) ? <p role="status" className="mt-2 text-sm">{copy["rc.toggle.saved"]}</p> : null}
