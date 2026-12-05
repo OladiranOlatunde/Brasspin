@@ -370,7 +370,7 @@ describe("offers: product_url and reference_url", () => {
   // link page redirects to the stored text. A NUL also cannot be stored in PostgreSQL text or jsonb, so it would reach
   // the database and fail there as a 500 (not verified against a database in this PR).
   for (const value of ["https:///example.com", "\u0000https://example.com", " https://example.com", "https://example.com\n", "https:\\\\example.com"]) {
-    it.fails(`F-06 rejects ${JSON.stringify(value)} instead of storing it raw`, () => {
+    it(`F-06 rejects ${JSON.stringify(value)} instead of storing it raw`, () => {
       expect(parse(value).success).toBe(false);
     });
   }
