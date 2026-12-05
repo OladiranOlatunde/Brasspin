@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { deals, deliverables, offers, trackingLinks } from "@/db/schema";
+import { applications, creators, deals, deliverables, offers, socialAccounts, startups, trackingLinks } from "@/db/schema";
 import type { NewClick, TrackedLink, TrackingRepository } from "@/server/tracking/repository";
+import type { WrapperRecord } from "@/server/tracking/wrapper";
 
 // The only module that writes SQL for the click path. Two statements in the whole request: one
 // read before the redirect, one insert after it.
@@ -23,6 +24,42 @@ export function createDrizzleTrackingRepository(db: Database): TrackingRepositor
         .innerJoin(deliverables, eq(trackingLinks.deliverableId, deliverables.id))
         .innerJoin(deals, eq(deliverables.dealId, deals.id))
         .innerJoin(offers, eq(deals.offerId, offers.id))
+        .where(eq(trackingLinks.code, code))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+
+    // One query for the link page, off the redirect's hot path. The creator's handle comes from the
+    // application the deal was made from (left joins: a free rebook has no application).
+    async findWrapperByCode(code: string): Promise<WrapperRecord | null> {
+      const rows = await db
+        .select({
+          linkRevokedAt: trackingLinks.revokedAt,
+          dealStatus: deals.status,
+          linkMode: deals.linkMode,
+          dealHookLine: deals.hookLine,
+          promoCode: deals.promoCode,
+          offerStatus: offers.status,
+          offerTitle: offers.title,
+          wrapperHeadline: offers.wrapperHeadline,
+          wrapperSubheadline: offers.wrapperSubheadline,
+          demoVideoUrl: offers.demoVideoUrl,
+          ctaLabel: offers.ctaLabel,
+          couponText: offers.couponText,
+          startupName: startups.name,
+          startupWebsiteUrl: startups.websiteUrl,
+          creatorDisplayName: creators.displayName,
+          socialPlatform: socialAccounts.platform,
+          socialVerification: socialAccounts.verification,
+        })
+        .from(trackingLinks)
+        .innerJoin(deliverables, eq(trackingLinks.deliverableId, deliverables.id))
+        .innerJoin(deals, eq(deliverables.dealId, deals.id))
+        .innerJoin(offers, eq(deals.offerId, offers.id))
+        .innerJoin(startups, eq(deals.startupId, startups.id))
+        .innerJoin(creators, eq(deals.creatorId, creators.id))
+        .leftJoin(applications, eq(deals.applicationId, applications.id))
+        .leftJoin(socialAccounts, eq(applications.socialAccountId, socialAccounts.id))
         .where(eq(trackingLinks.code, code))
         .limit(1);
       return rows[0] ?? null;
