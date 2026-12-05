@@ -9,6 +9,7 @@ import { MARKETING_COPY } from "./marketing";
 import { OFFER_BUILDER_COPY } from "./offer-builder";
 import { OFFERS_COPY } from "./offers";
 import { SHELL_COPY } from "./shell";
+import { WRAPPER_COPY } from "./wrapper";
 
 // FES-001 section 19.4, DR-12 and DR-17. CI will grep src/content; this covers the interim copy files.
 const BANNED = [
@@ -54,6 +55,7 @@ const entries = [
   ...Object.entries(SHELL_COPY),
   ...Object.entries(OFFER_BUILDER_COPY),
   ...Object.entries(OFFERS_COPY),
+  ...Object.entries(WRAPPER_COPY),
 ] as Array<[string, string]>;
 
 describe("interim copy files", () => {
