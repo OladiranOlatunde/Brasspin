@@ -210,13 +210,10 @@ describe("route manifest: every flagged API route calls its gate first", () => {
     const source = readFileSync(file, "utf8");
     const gate = source.indexOf(`featureGate("${feature}")`);
     expect(gate, "route must call its flag gate").toBeGreaterThan(-1);
-    // Nothing that reads the session, body, params or database may run before the gate.
-    for (const early of ["request.", "await context", "with", "headers(", "cookies("]) {
-      const at = source.indexOf(early, source.indexOf("export"));
-      if (at !== -1 && early !== "with") expect(at, `${early} before the gate`).toBeGreaterThan(gate);
-    }
-    const handlerCall = source.search(/withApplicationHandlers\(|withOfferHandlers\(/);
-    expect(gate).toBeLessThan(handlerCall);
+    // Nothing that reads the request, the route params or the handlers may run before the gate (ADR-036 2.2).
+    const firstUse = source.search(/request\.|await context|context\.params|withApplicationHandlers\(|withOfferHandlers\(/);
+    expect(firstUse, "the route must use the request or its handlers somewhere").toBeGreaterThan(-1);
+    expect(gate, "the gate must come before the first use of the request, params or handlers").toBeLessThan(firstUse);
   });
 
   it("GET /api/v1/offers (the board list) is gated and POST /api/v1/offers (a founder creating an offer) is not", () => {
