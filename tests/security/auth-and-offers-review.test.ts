@@ -383,6 +383,33 @@ describe("offers: product_url and reference_url", () => {
       expect(parse(value).success).toBe(false);
     });
   }
+
+  // Security replacement cases for #58/#59. The current main validator checks URL syntax and dotted hostnames,
+  // but does not resolve hosts or canonicalize all numeric address forms. These remain expected failures until
+  // the validator implements an SSRF-safe address policy; no user-supplied URL is fetched by the current app.
+  for (const [label, value] of [
+    ["decimal IPv4", "https://2130706433/"],
+    ["octal IPv4", "https://0177.0.0.1/"],
+    ["hex IPv4", "https://0x7f.0.0.1/"],
+    ["IPv6 loopback", "https://[::1]/"],
+    ["IPv4-mapped IPv6 loopback", "https://[::ffff:127.0.0.1]/"],
+    ["trailing-dot loopback", "https://127.0.0.1./"],
+    ["nip.io loopback", "https://127.0.0.1.nip.io/"],
+    ["sslip.io loopback", "https://127.0.0.1.sslip.io/"],
+    ["localtest.me loopback", "https://localtest.me/"],
+  ] as const) {
+    it.fails(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+
+  it("does not permit userinfo even when the hostname is public", () => {
+    expect(parse("https://user:pass@example.com/").success).toBe(false);
+  });
+
+  it.each(["https://bücher.example/", "https://xn--bcher-kva.example/"])("accepts syntactically valid IDN host %s", (value) => {
+    expect(parse(value).success).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
