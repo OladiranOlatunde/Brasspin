@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APPLICATION_AUTO_CLOSE_DAYS, LISTING_EXTENSION_DAYS } from "@/config/constants";
 import { FakeDealRepository } from "@/server/deals/fake-repository.test-utils";
+import { FakeDeliverableRepository } from "@/server/deliverables/fake-repository.test-utils";
 import type { TickRepository } from "@/server/tick/repository";
 import { createTickService } from "@/server/tick/service";
 
@@ -38,6 +39,7 @@ function build(overrides: Partial<TickRepository> = {}, elapsed: () => number = 
   const service = createTickService({
     repo,
     deals,
+    deliverables: new FakeDeliverableRepository(),
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     budgetMs: 1000,
@@ -53,6 +55,8 @@ describe("tick service", () => {
     expect(calls).toEqual(["application_auto_close", "terms_expiry", "offer_extension", "offer_expiry"]);
     expect(report.steps).toEqual([
       { step: "application_auto_close", status: "done", count: 2 },
+      { step: "deliverable_approve_on_silence", status: "done", count: 0 },
+      { step: "deliverable_reject_on_silence", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
       { step: "offer_expiry", status: "done", count: 1 },
@@ -108,7 +112,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 

@@ -163,4 +163,5 @@ export const EVIDENCE_CLASSES = [
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 export type DealStatus = (typeof DEAL_STATUSES)[number];
+export type PostPlatform = (typeof POST_PLATFORMS)[number];
 export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];

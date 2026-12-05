@@ -90,3 +90,8 @@ export const LISTING_EXTENSION_DAYS = 30;
 export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
+
+// US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
+// fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
+export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
+export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
