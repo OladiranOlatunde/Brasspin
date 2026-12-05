@@ -1,4 +1,4 @@
-# ADR-035: The public-page rate limit runs in the Edge middleware and fails open
+# ADR-037: The public-page rate limit runs in the Edge middleware and fails open
 
 | | |
 |---|---|
