@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "@/db/client";
-import { applications, auditLog, creators, deals, offers, startups, users } from "@/db/schema";
+import { applications, auditLog, creators, deals, offers, socialAccounts, startups, users } from "@/db/schema";
 import { auditRow, uniqueViolationOf } from "@/server/offers/repository.drizzle";
 import type {
   AcceptChange,
@@ -11,6 +12,7 @@ import type {
   CreatorRow,
   DeclineChange,
   OfferWithOwner,
+  SocialAccountRef,
 } from "@/server/applications/repository";
 
 // The only module that writes SQL for applications. The driver is neon-http, which has no
@@ -55,26 +57,50 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
       return rows[0] ?? null;
     },
 
+    async findSocialAccount(platform: string, handle: string): Promise<SocialAccountRef | null> {
+      const rows = await db
+        .select({ id: socialAccounts.id, creatorId: socialAccounts.creatorId })
+        .from(socialAccounts)
+        .where(and(eq(socialAccounts.platform, platform), eq(socialAccounts.handle, handle)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+
+    // One transaction (db.batch): the profile (new or updated), the handle, the application and
+    // the audit rows are written together or not at all. Statement order is the FK order.
     async createApplication(input: CreateApplication): Promise<ApplicationRow> {
       const audit = input.audit.map(auditRow);
-      try {
-        if (input.newCreator) {
-          const { row, adultAttestedAt } = input.newCreator;
-          const [, , inserted] = await db.batch([
-            db.insert(creators).values(row),
-            db.update(users).set({ adultAttestedAt }).where(eq(users.id, row.userId)),
-            db.insert(applications).values(input.application).returning(),
-            db.insert(auditLog).values(audit),
-          ]);
-          const created = inserted[0];
-          if (!created) throw new Error("insert returned no row");
-          return created;
+      const { profile, newCreator } = input;
+      const statements: BatchItem<"pg">[] = [];
+
+      if (newCreator) {
+        const { row, adultAttestedAt } = newCreator;
+        statements.push(
+          db.insert(creators).values({
+            ...row,
+            formats: profile.formats,
+            audienceCountries: profile.audienceCountries,
+            activeDealsBand: profile.activeDealsBand,
+          }),
+          db.update(users).set({ adultAttestedAt }).where(eq(users.id, row.userId)),
+        );
+      } else {
+        const changes: Partial<typeof creators.$inferInsert> = {};
+        if (profile.formats.length > 0) changes.formats = profile.formats;
+        if (profile.audienceCountries.length > 0) changes.audienceCountries = profile.audienceCountries;
+        if (profile.activeDealsBand !== null) changes.activeDealsBand = profile.activeDealsBand;
+        if (Object.keys(changes).length > 0) {
+          statements.push(db.update(creators).set(changes).where(eq(creators.id, input.application.creatorId)));
         }
-        const [inserted] = await db.batch([
-          db.insert(applications).values(input.application).returning(),
-          db.insert(auditLog).values(audit),
-        ]);
-        const created = inserted[0];
+      }
+
+      if ("row" in input.socialAccount) statements.push(db.insert(socialAccounts).values(input.socialAccount.row));
+      const applicationAt = statements.length;
+      statements.push(db.insert(applications).values(input.application).returning(), db.insert(auditLog).values(audit));
+
+      try {
+        const results = await db.batch(statements as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+        const created = (results[applicationAt] as ApplicationRow[])[0];
         if (!created) throw new Error("insert returned no row");
         return created;
       } catch (error) {
