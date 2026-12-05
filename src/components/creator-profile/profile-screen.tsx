@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { addCents, divideCentsRounded, formatUsd } from "@/lib/money";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { CREATOR_PROFILE_COPY as copy } from "@/components/copy/creator-profile";
 import { Card } from "@/components/kit/card";
@@ -27,8 +28,8 @@ function levelFor(receipts: number) {
 function ProofPreview() {
   const level = levelFor(sampleReceipts.length);
   const signups = sampleReceipts.reduce((sum, item) => sum + item.signups, 0);
-  const spend = sampleReceipts.reduce((sum, item) => sum + item.spendCents, 0);
-  const average = Math.round(spend / signups);
+  const spend = sampleReceipts.reduce((sum, item) => addCents(sum, item.spendCents), 0);
+  const average = divideCentsRounded(spend, signups);
   return <section aria-labelledby="proof-title" className="flex flex-col gap-4">
     <h2 id="proof-title" className="text-title-2 font-semibold">{copy["cp.public.title"]}</h2>
     <InlineNotice tone="info">{copy["cp.public.sample"]}</InlineNotice>
@@ -41,7 +42,7 @@ function ProofPreview() {
         <p>{fillCopy(copy["cp.public.receipts"], { n: sampleReceipts.length })}</p>
         <p>{fillCopy(copy["cp.public.signups"], { n: signups })}</p>
       </div>
-      {sampleReceipts.length >= 3 ? <p className="mt-4 border-t border-line pt-4 text-sm">{copy["cp.public.average"]}: <strong className="font-mono">${(average / 100).toFixed(2)}</strong></p> : <p className="mt-4 text-sm text-ink-muted">{copy["cp.public.no.average"]}</p>}
+      {sampleReceipts.length >= 3 ? <p className="mt-4 border-t border-line pt-4 text-sm">{copy["cp.public.average"]}: <strong className="font-mono">{formatUsd(average)}</strong></p> : <p className="mt-4 text-sm text-ink-muted">{copy["cp.public.no.average"]}</p>}
     </Card>
     <ul className="grid gap-3 sm:grid-cols-3">
       {sampleReceipts.map((receipt, index) => <li key={receipt.startup} className="rounded-lg border border-line bg-paper p-4 text-sm">
