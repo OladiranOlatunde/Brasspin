@@ -1,4 +1,5 @@
 import type { NewClick, TrackedLink, TrackingRepository } from "@/server/tracking/repository";
+import type { WrapperRecord } from "@/server/tracking/wrapper";
 
 // An in-memory TrackingRepository for tests. recordClick decides is_unique the way the SQL does:
 // unique only if the same link and ip_hash have no click in the minutes before it.
@@ -17,7 +18,31 @@ export function makeLink(overrides: Partial<TrackedLink> = {}): TrackedLink {
   };
 }
 
+export function makeWrapperRecord(overrides: Partial<WrapperRecord> = {}): WrapperRecord {
+  return {
+    linkRevokedAt: null,
+    dealStatus: "active",
+    linkMode: "wrapper",
+    dealHookLine: "I stopped sending invoices by hand",
+    promoCode: "ALEX20",
+    offerStatus: "live",
+    offerTitle: "Make 5 short videos about Acme",
+    wrapperHeadline: null,
+    wrapperSubheadline: "Invoices in under a minute.",
+    demoVideoUrl: "https://www.youtube-nocookie.com/embed/abc123",
+    ctaLabel: "Try Acme",
+    couponText: "20% off the first year",
+    startupName: "Acme",
+    startupWebsiteUrl: "https://acme.example.com",
+    creatorDisplayName: "Alex Rivera",
+    socialPlatform: "youtube",
+    socialVerification: "self_reported",
+    ...overrides,
+  };
+}
+
 export class FakeTrackingRepository implements TrackingRepository {
+  readonly wrappers = new Map<string, WrapperRecord>();
   readonly links = new Map<string, TrackedLink>();
   readonly clicks: StoredClick[] = [];
   lookups: string[] = [];
@@ -34,6 +59,12 @@ export class FakeTrackingRepository implements TrackingRepository {
     this.lookups.push(code);
     if (this.failLookup) throw this.failLookup;
     return this.links.get(code) ?? null;
+  }
+
+  async findWrapperByCode(code: string): Promise<WrapperRecord | null> {
+    this.lookups.push(code);
+    if (this.failLookup) throw this.failLookup;
+    return this.wrappers.get(code) ?? null;
   }
 
   async recordClick(click: NewClick): Promise<void> {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_WORK_LINKS } from "@/config/constants";
+import { MAX_ANGLE_CARDS, MAX_AUDIENCE_COUNTRIES, MAX_CREATOR_FORMATS, MAX_WORK_LINKS } from "@/config/constants";
 import { ACTIVE_DEALS_BANDS, SOCIAL_PLATFORMS, USES_PRODUCT_ANSWERS } from "@/server/domain/enums";
 import { httpsUrl } from "@/server/domain/offer-input";
 
@@ -40,6 +40,30 @@ export const applyInputSchema = z.strictObject({
   // "One or more links to my work". https only: they are shown to the founder as links.
   work_links: z.array(httpsUrl).min(1, "Add at least one link to your work.").max(MAX_WORK_LINKS),
   platform: z.enum(SOCIAL_PLATFORMS),
+  // "My channel/handle for the platform". Stored on social_accounts as self-reported. A leading @
+  // is dropped and the case is folded so one handle cannot be claimed twice by spelling.
+  handle: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/^@+/, "").toLowerCase())
+    .pipe(z.string().regex(/^[a-z0-9._-]{1,64}$/, "Enter your handle: letters, numbers, dots, dashes and underscores.")),
+  // Which of the founder's angle cards the creator would take; null (or absent) is "my own".
+  // Whether the index exists on this offer is checked against the offer, not here.
+  angle_index: z.number().int().min(0).max(MAX_ANGLE_CARDS - 1).nullish().transform((value) => value ?? null),
+  // "Formats I produce" (multi-select) and "Top audience countries" (up to 3, self-reported): both
+  // optional and both stored on the creator's profile.
+  formats: z
+    .array(z.string().trim().min(1, "A format cannot be empty.").max(40))
+    .max(MAX_CREATOR_FORMATS)
+    .refine((list) => new Set(list.map((item) => item.toLowerCase())).size === list.length, "List each format once.")
+    .nullish()
+    .transform((value) => value ?? []),
+  audience_countries: z
+    .array(z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{2}$/, "Use a two-letter country code.")))
+    .max(MAX_AUDIENCE_COUNTRIES)
+    .refine((list) => new Set(list).size === list.length, "List each country once.")
+    .nullish()
+    .transform((value) => value ?? []),
   active_deals_self_reported: z.enum(ACTIVE_DEALS_BANDS).nullish().transform((value) => value ?? null),
   // "In one sentence: what does this product do and who is it for?" Optional, never scored.
   comprehension_note: optionalText("Answer", 200),
