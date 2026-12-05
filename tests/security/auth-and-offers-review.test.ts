@@ -384,9 +384,9 @@ describe("offers: product_url and reference_url", () => {
     });
   }
 
-  // Security replacement cases for #58/#59. The current main validator checks URL syntax and dotted hostnames,
-  // but does not resolve hosts or canonicalize all numeric address forms. These remain expected failures until
-  // the validator implements an SSRF-safe address policy; no user-supplied URL is fetched by the current app.
+  // Numeric and bracketed address forms are rejected by the validator on main (#58). The wildcard-DNS names below
+  // still resolve to loopback and the validator does not resolve hosts, so they remain expected failures until an
+  // SSRF-safe address policy exists; no user-supplied URL is fetched by the current app (ADR-005).
   for (const [label, value] of [
     ["decimal IPv4", "https://2130706433/"],
     ["octal IPv4", "https://0177.0.0.1/"],
@@ -394,6 +394,12 @@ describe("offers: product_url and reference_url", () => {
     ["IPv6 loopback", "https://[::1]/"],
     ["IPv4-mapped IPv6 loopback", "https://[::ffff:127.0.0.1]/"],
     ["trailing-dot loopback", "https://127.0.0.1./"],
+  ] as const) {
+    it(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+  for (const [label, value] of [
     ["nip.io loopback", "https://127.0.0.1.nip.io/"],
     ["sslip.io loopback", "https://127.0.0.1.sslip.io/"],
     ["localtest.me loopback", "https://localtest.me/"],
