@@ -21,7 +21,8 @@ describe("creator dashboard", () => {
     expect(count(html, "text-on-primary")).toBe(1);
     expect(html).toContain("Also on your list");
     expect(html).toContain("Confirm the terms with Lumen Forms");
-    expect(html).toContain("Once both of you confirm, these terms are locked.");
+    expect(html).toContain("Lumen Forms agreed to these terms by publishing the offer. Confirm within 72 hours to start.");
+    expect(html).not.toContain("both of you");
     expect(html).toContain("Deliver for Pocketbook");
     expect(html.indexOf("Confirm Tidepool Analytics paid you")).toBeLessThan(html.indexOf("Also on your list"));
     expect(html).toContain("Sample data only. None of this is real.");
@@ -49,7 +50,7 @@ describe("creator dashboard", () => {
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Waiting on Brightleaf Habits");
     expect(html).toContain("Due Sat 5 Dec 2026");
-    for (const label of ["Marked paid", "Confirm the terms", "In progress", "Applied", "Not this time", "Closed with no reply", "Completed", "Terms not confirmed in time"]) {
+    for (const label of ["Marked paid", "Awaiting confirmation", "In progress", "Applied", "Not this time", "Closed with no reply", "Completed", "Terms not confirmed in time"]) {
       expect(html).toContain(label);
     }
     expect(html).not.toMatch(/Declined|Rejected|Unsuccessful/);
