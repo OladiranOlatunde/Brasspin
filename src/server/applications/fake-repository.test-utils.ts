@@ -8,6 +8,7 @@ import type {
   CreatorRow,
   DeclineChange,
   OfferWithOwner,
+  SocialAccountRef,
 } from "@/server/applications/repository";
 
 // An in-memory ApplicationRepository for tests. It behaves like the Drizzle one where it
@@ -80,6 +81,7 @@ export class FakeApplicationRepository implements ApplicationRepository {
       decidedAt: null,
       createdAt: new Date("2026-12-02T10:00:00.000Z"),
       comprehensionNote: null,
+      angleIndex: null,
       ...partial,
     };
     this.applications.set(application.id, application);
@@ -122,6 +124,13 @@ export class FakeApplicationRepository implements ApplicationRepository {
     );
   }
 
+  readonly socialAccounts = new Map<string, { id: string; creatorId: string; platform: string; handle: string }>();
+
+  async findSocialAccount(platform: string, handle: string): Promise<SocialAccountRef | null> {
+    const found = [...this.socialAccounts.values()].find((row) => row.platform === platform && row.handle === handle);
+    return found ? { id: found.id, creatorId: found.creatorId } : null;
+  }
+
   async createApplication(input: CreateApplication): Promise<ApplicationRow> {
     this.createCalls += 1;
     this.beforeCreate?.();
@@ -140,6 +149,7 @@ export class FakeApplicationRepository implements ApplicationRepository {
       throw new UniqueViolation("applications_offer_creator_unique");
     }
 
+    const { profile } = input;
     if (newCreator) {
       this.addCreator({
         id: newCreator.row.id ?? crypto.randomUUID(),
@@ -147,8 +157,34 @@ export class FakeApplicationRepository implements ApplicationRepository {
         handle: newCreator.row.handle,
         displayName: newCreator.row.displayName,
         createdAt: newCreator.row.createdAt ?? new Date(),
+        formats: profile.formats,
+        audienceCountries: profile.audienceCountries,
+        activeDealsBand: profile.activeDealsBand,
       });
       this.attested.set(newCreator.row.userId, newCreator.adultAttestedAt);
+    } else {
+      const current = this.creators.get(application.creatorId);
+      if (current) {
+        this.creators.set(current.id, {
+          ...current,
+          formats: profile.formats.length > 0 ? profile.formats : current.formats,
+          audienceCountries: profile.audienceCountries.length > 0 ? profile.audienceCountries : current.audienceCountries,
+          activeDealsBand: profile.activeDealsBand ?? current.activeDealsBand,
+        });
+      }
+    }
+    let socialAccountId: string;
+    if ("row" in input.socialAccount) {
+      const { row } = input.socialAccount;
+      socialAccountId = row.id ?? crypto.randomUUID();
+      this.socialAccounts.set(socialAccountId, {
+        id: socialAccountId,
+        creatorId: row.creatorId,
+        platform: row.platform,
+        handle: row.handle,
+      });
+    } else {
+      socialAccountId = input.socialAccount.existingId;
     }
     const stored = this.addApplication({
       id: application.id ?? crypto.randomUUID(),
@@ -159,6 +195,8 @@ export class FakeApplicationRepository implements ApplicationRepository {
       usesNote: application.usesNote ?? null,
       workLinks: application.workLinks ?? [],
       platform: application.platform,
+      socialAccountId,
+      angleIndex: application.angleIndex ?? null,
       activeDealsSelfReported: application.activeDealsSelfReported ?? null,
       comprehensionNote: application.comprehensionNote ?? null,
       status: application.status ?? "submitted",
