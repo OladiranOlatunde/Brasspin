@@ -361,6 +361,7 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
         creatorId: application.creatorId,
         termsSnapshot: frozen.snapshot,
         termsHash: frozen.hash,
+        canonVersion: frozen.canonVersion,
         measurementDays: offer.measurementDays,
         attributionDays: offer.attributionDays,
         promoCode: input.promo_code,
