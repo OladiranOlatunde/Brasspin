@@ -46,7 +46,7 @@ Claim tags follow `AGENTS.md` §2. Line numbers refer to `origin/main` at 49f409
 - **API routes:** return the **same** `404 not_found` envelope as a missing resource (PRD §10.6.1), not `403` or `501`.
 - **Order of checks:** the flag is checked **first**, before authentication, the `Origin` check, body parsing and the database. An anonymous caller and a signed-in caller get the same response, and the response says nothing about why.
 - **Navigation, buttons and links:** not rendered. Not disabled, no tooltip (FES ER-10).
-- **One list:** a typed constant (proposal: `FLAGGED_SURFACES` in `src/config/feature-flags.ts`) names every flagged route, nav item and email link and the flag that governs it. Navigation, the future sitemap and the tests all read this one list, so a surface cannot be hidden in one place and shown in another.
+- **One list:** a typed constant in `src/config/feature-flags.ts` names every flagged path and the flag that governs it. Navigation, the future sitemap and the tests all read this one list, so a surface cannot be hidden in one place and shown in another. Backend's PR #116 implements it as `FLAGGED_PATHS` with `isPathEnabled` and `filterEnabledPaths`; this ADR adopts that name. It lists **paths only**. Nav items and email links are not in it yet; the proposal is to extend it (or add a sibling list) so the email-link test has a source.
 
 ### 2.3 What each flag hides
 
@@ -107,7 +107,7 @@ For applications switched off while some are `submitted`: a hidden queue cannot 
 
 | Part | Owner |
 |---|---|
-| `readFeatureFlags(source)` in `src/config/feature-flags.ts` and `FLAGGED_SURFACES` | Frontend (`src/config/feature-flags.ts` is Frontend's file in `docs/LANES.md`) |
+| `readFeatureFlags(source)` and `FLAGGED_PATHS` in `src/config/feature-flags.ts` | Written by Backend in PR #116 under the founder's instruction. `docs/LANES.md` lists this file as Frontend's. OQ-77 asks the founder to pick one owner |
 | The API guard helper in `src/server/http/` and its use in the route handlers | Backend |
 | Page guards, nav filtering, removing the marketing button | Frontend |
 | The manifest shortcut and service worker cache list (PR #96) | Frontend |
@@ -115,6 +115,10 @@ For applications switched off while some are `submitted`: a hidden queue cannot 
 | Route-manifest test, flags-off end-to-end run, email-link test | QA |
 
 The flag reader is a cross-lane contract: Backend imports from a Frontend-owned file. If the founder prefers one owner, move the reader to `src/config/env.ts` (Backend). Flagged for the founder.
+
+### 2.8 Implementation status (5 December 2026)
+
+Backend's open PR #116 (`backend/feature-flags`, CI green when read) implements section 2.1 and the API half of 2.2 and 2.3: `readFeatureFlags`, `isFeatureEnabled`, `featureGate` (404 before session, database and body), the gate on `GET /api/v1/offers`, the owner-only rule on `GET /api/v1/offers/{slug}`, and the gate on apply, accept and decline. Its handover entry lists what is left for Frontend (page guards, nav filtering, the marketing button) and QA/ops (flags `true` for the board and apply journeys, `.env.example`). The T1 skip waits for the tick PR (#108, stacked and not on main). The founder application queue endpoint (`GET /offers/{id}/applications`) does not exist yet, so there is nothing to gate. Not on main: none of this is verified there.
 
 ## 3. Alternatives considered
 
@@ -132,7 +136,7 @@ Founder decision; no rationale beyond the quoted words was supplied. Architect's
 
 ## 5. Consequences
 
-- A new board or application route must be added to `FLAGGED_SURFACES`. The route-manifest test fails if a route under the flagged areas is missing from it.
+- A new board or application route must be added to `FLAGGED_PATHS`. The route-manifest test fails if a route under the flagged areas is missing from it.
 - The existing Playwright flows (PR #74, merged) visit `/offers` and the apply page. They must run with both flags `true`, or they fail. QA sets this in the test environment and adds a second, flags-off run of the launch journey.
 - Copy for the empty cases (a creator with no board) belongs to Content. FES §12.1 says the creator bar has the same four slots as the founder bar. With "Browse" removed the creator bar has three. **Designer to propose the replacement slot.** Not decided here.
 - PRD §10.11 T1 gets a guard (skip while off).
