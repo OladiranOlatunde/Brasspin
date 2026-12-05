@@ -1,3 +1,4 @@
+import { isReservedLinkCode } from "@/server/domain/tracking/link-code";
 import { newRequestId } from "@/server/http/error-response";
 import type { Hop, TryService } from "@/server/tracking/service";
 
@@ -28,6 +29,8 @@ const text = (status: number, body: string, extra: Record<string, string> = {}) 
     status,
     headers: { ...BASE_HEADERS, "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", ...extra },
   });
+
+const text404 = (): TryResult => ({ response: text(404, "This link is not active."), afterResponse: null });
 
 export function createTryHandlers(deps: TryHandlerDeps) {
   async function handle(request: Request, code: string, hop: Hop): Promise<TryResult> {
@@ -75,11 +78,21 @@ export function createTryHandlers(deps: TryHandlerDeps) {
     }
   }
 
+  // The product's own /try paths. `/try/healthcheck` is the uptime check (PRD 11): 200, no database,
+  // no click. `/try/preview` is the sample link page, a page and not a redirect; if it reaches this
+  // handler no such page exists, so it is a plain 404 and never looked up as a link.
+  const reserved = (code: string): TryResult =>
+    code.toLowerCase() === "healthcheck"
+      ? { response: text(200, "ok"), afterResponse: null }
+      : { response: text(404, "This link is not active."), afterResponse: null };
+
   return {
     // GET /try/{code}
-    entry: (request: Request, code: string) => handle(request, code, "entry"),
+    entry: (request: Request, code: string) =>
+      isReservedLinkCode(code) ? Promise.resolve(reserved(code)) : handle(request, code, "entry"),
     // GET /try/{code}/go
-    go: (request: Request, code: string) => handle(request, code, "go"),
+    go: (request: Request, code: string) =>
+      isReservedLinkCode(code) ? Promise.resolve(text404()) : handle(request, code, "go"),
   };
 }
 
