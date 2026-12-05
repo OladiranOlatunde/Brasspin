@@ -12,6 +12,7 @@ const valid = () => ({
   uses_note: "Used the free tier last month.",
   work_links: ["https://youtube.com/watch?v=abc123"],
   platform: "youtube",
+  handle: "alexmakesvideos",
   active_deals_self_reported: "0-2",
 });
 
@@ -30,10 +31,35 @@ describe("applyInputSchema", () => {
     expect(parsed.adult_attested).toBeUndefined();
   });
 
-  it("only needs the four required fields", () => {
-    const parsed = applyInputSchema.parse({ pitch: "Hi", uses_product: "no", work_links: ["https://a.example.com"], platform: "x" });
+  it("only needs the five required fields", () => {
+    const parsed = applyInputSchema.parse({ pitch: "Hi", uses_product: "no", work_links: ["https://a.example.com"], platform: "x", handle: "alex" });
     expect(parsed.uses_note).toBeNull();
     expect(parsed.active_deals_self_reported).toBeNull();
+    expect(parsed.angle_index).toBeNull();
+    expect(parsed.formats).toEqual([]);
+    expect(parsed.audience_countries).toEqual([]);
+  });
+
+  it("normalises the handle: drops leading @, trims, lower-cases", () => {
+    expect(applyInputSchema.parse({ ...valid(), handle: "  @@Alex.Makes_Videos-1 " }).handle).toBe("alex.makes_videos-1");
+  });
+
+  it("normalises audience countries to upper case and trims formats", () => {
+    const parsed = applyInputSchema.parse({ ...valid(), audience_countries: [" us", "gb "], formats: [" Short video "] });
+    expect(parsed.audience_countries).toEqual(["US", "GB"]);
+    expect(parsed.formats).toEqual(["Short video"]);
+  });
+
+  it("accepts angle_index 0, 1 and 2 and null, and rejects 3, -1 and 1.5", () => {
+    for (const ok of [0, 1, 2, null]) expect(applyInputSchema.safeParse({ ...valid(), angle_index: ok }).success).toBe(true);
+    for (const bad of [3, -1, 1.5, "1"]) expect(applyInputSchema.safeParse({ ...valid(), angle_index: bad }).success).toBe(false);
+  });
+
+  it("limits audience countries to three and formats to ten", () => {
+    expect(applyInputSchema.safeParse({ ...valid(), audience_countries: ["US", "GB", "DE"] }).success).toBe(true);
+    expect(detailsFor({ ...valid(), audience_countries: ["US", "GB", "DE", "FR"] })[0]).toMatchObject({ field: "audience_countries" });
+    const eleven = Array.from({ length: 11 }, (_, i) => `format ${i}`);
+    expect(detailsFor({ ...valid(), formats: eleven })[0]).toMatchObject({ field: "formats" });
   });
 
   it("turns blank optional text into null and trims", () => {

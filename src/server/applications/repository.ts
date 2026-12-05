@@ -1,10 +1,12 @@
-import type { applications, creators } from "@/db/schema";
+import type { applications, creators, socialAccounts } from "@/db/schema";
 import type { AuditEntry, OfferRow, StartupRow } from "@/server/offers/repository";
 
 export type ApplicationRow = typeof applications.$inferSelect;
 export type NewApplicationRow = typeof applications.$inferInsert;
 export type CreatorRow = typeof creators.$inferSelect;
 export type NewCreatorRow = typeof creators.$inferInsert;
+export type NewSocialAccountRow = typeof socialAccounts.$inferInsert;
+export type SocialAccountRef = { id: string; creatorId: string };
 
 export type OfferWithOwner = { offer: OfferRow; startup: StartupRow };
 
@@ -23,6 +25,12 @@ export type CreateApplication = {
   application: NewApplicationRow;
   // Set on a creator's first application: the profile and the 18+ attestation are written with it.
   newCreator: { row: NewCreatorRow; adultAttestedAt: Date } | null;
+  // The channel/handle the creator applied with (US-04). Either one they already have, or a new
+  // self-reported row written with the application so the FK is satisfied.
+  socialAccount: { existingId: string } | { row: NewSocialAccountRow };
+  // Profile fields the application carries. A new profile gets them in its row. An existing profile
+  // is updated with the ones that were given (a non-empty list, a non-null band) and keeps the rest.
+  profile: { formats: string[]; audienceCountries: string[]; activeDealsBand: string | null };
   audit: AuditEntry[];
 };
 
@@ -67,6 +75,8 @@ export interface ApplicationRepository {
   // Whether the user has already attested they are 18 or older. Null when the user is unknown.
   findAdultAttestedAt(userId: string): Promise<Date | null>;
   findApplicationByOfferAndCreator(offerId: string, creatorId: string): Promise<ApplicationRow | null>;
+  // The creator who holds a handle on a platform, or null. (platform, handle) is unique.
+  findSocialAccount(platform: string, handle: string): Promise<SocialAccountRef | null>;
   // Inserts the application, the audit rows and, on a first application, the creator profile and
   // the attestation, in one transaction. Throws UniqueViolation on a duplicate handle, a second
   // profile for the same user, or a second application by the same creator to the same offer.
