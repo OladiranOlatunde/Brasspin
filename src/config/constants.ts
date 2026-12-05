@@ -43,6 +43,11 @@ export const SESSION_REFRESH_HOURS = 24;
 // C-53: how long a creator has to confirm the frozen terms before the slot reopens.
 export const TERMS_CONFIRM_HOURS = 72;
 
+// NOT IN THE PRD (gap OQ-14, default proposed for the founder): the PRD stores no per-deliverable
+// due dates, so on confirmation deliverable number N is due N x this many days after the creator
+// confirms. Deadline extensions (F-45) move it later; a stored schedule would replace it.
+export const DELIVERABLE_SPACING_DAYS = 7;
+
 // Not in the PRD: bounds how many links a single application can carry. US-04 says "one or more links to my work".
 export const MAX_WORK_LINKS = 5;
 // "Top audience countries (up to 3)" on an application (PRD US-04); mirrors the CHECK on creators.
