@@ -19,17 +19,42 @@ export const invalid = (requestId: string, details: ValidationDetail[]) =>
     requestId,
   });
 
-export async function readJson(
-  request: Request,
-): Promise<{ ok: true; value: unknown } | { ok: false; detail: ValidationDetail }> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  const tooLarge: ValidationDetail = { field: "body", rule: "too_large", message: "The request body is too large." };
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, detail: tooLarge };
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return { ok: false, detail: tooLarge };
+type Body = { ok: true; value: unknown } | { ok: false; detail: ValidationDetail };
+
+const TOO_LARGE: ValidationDetail = { field: "body", rule: "too_large", message: "The request body is too large." };
+
+const declaredLength = (request: Request) => Number(request.headers.get("content-length") ?? "0");
+
+function parse(text: string): Body {
+  if (text.length > MAX_BODY_BYTES) return { ok: false, detail: TOO_LARGE };
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
     return { ok: false, detail: { field: "body", rule: "json", message: "The request body must be valid JSON." } };
   }
+}
+
+export async function readJson(request: Request): Promise<Body> {
+  const declared = declaredLength(request);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, detail: TOO_LARGE };
+  return parse(await request.text());
+}
+
+// For an endpoint whose body is optional: no body at all is the empty object. A body that is
+// sent must still be JSON, sent as JSON, and within the size limit.
+export async function readOptionalJson(request: Request): Promise<Body> {
+  const declared = declaredLength(request);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, detail: TOO_LARGE };
+  // A missing content-length does not mean an empty body (a chunked request has none), so only
+  // an explicit zero, or no body stream at all, is treated as empty without reading.
+  if (request.body === null || request.headers.get("content-length") === "0") return { ok: true, value: {} };
+  const text = await request.text();
+  if (text.trim() === "") return { ok: true, value: {} };
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return {
+      ok: false,
+      detail: { field: "content-type", rule: "content_type", message: "Send the request as application/json." },
+    };
+  }
+  return parse(text);
 }
