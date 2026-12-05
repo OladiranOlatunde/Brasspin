@@ -379,7 +379,7 @@ describe("offers: product_url and reference_url", () => {
   // passes. Nothing fetches this URL yet, so this is not exploitable today; it becomes SSRF the first time the server
   // fetches it (pixel verification, link check). AGENTS 6 requires an SSRF design before any such fetch.
   for (const value of ["https://169.254.169.254/latest/meta-data", "https://127.0.0.1/", "https://10.0.0.5/", "https://localhost./", "https://2130706433/", "https://0x7f.0.0.1/"]) {
-    it.fails(`F-04 rejects ${value}`, () => {
+    it(`F-04 rejects ${value}`, () => {
       expect(parse(value).success).toBe(false);
     });
   }
