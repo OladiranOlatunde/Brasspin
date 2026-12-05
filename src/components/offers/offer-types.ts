@@ -20,6 +20,8 @@ export type OfferDeliverable = {
 };
 
 export type OfferStatus = "live" | "full" | "ended";
+export const OFFER_PLATFORMS = ["youtube", "tiktok", "instagram", "x"] as const;
+export type OfferPlatform = (typeof OFFER_PLATFORMS)[number];
 
 // What a creator sees. One shape feeds the board card, the offer page and the builder preview.
 // The nullable fields are unset only while a founder is still filling in the builder.
@@ -33,6 +35,8 @@ export type OfferView = {
   objective: Objective | null;
   deliverableType: DeliverableType | null;
   deliverables: readonly OfferDeliverable[];
+  platforms?: readonly OfferPlatform[];
+  angleCards?: readonly string[];
   usageRights: UsageRights | null;
   audienceProblem: string;
   mustShow: string;

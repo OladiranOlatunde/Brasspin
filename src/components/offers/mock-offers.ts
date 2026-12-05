@@ -22,6 +22,10 @@ export const MOCK_OFFERS: readonly MockOffer[] = [
         "Founders and team leads who sit in back-to-back calls and lose the decisions afterwards.",
       mustShow: "A recording turning into a list of action items on screen.",
       mustAvoid: "No productivity claims in hours saved.",
+      angleCards: [
+        "Show the meeting-to-action-list flow on a real project.",
+        "Explain how a team can find decisions after a call.",
+      ],
       paymentDays: 7,
       status: "live",
     },
