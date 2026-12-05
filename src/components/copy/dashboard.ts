@@ -24,7 +24,7 @@ export const DASHBOARD_COPY = {
   "dash.app.auto_closed": "Closed with no reply", // unworded
 
   "dash.deal.invited": "Invited", // unworded
-  "dash.deal.awaiting_confirmation": "Confirm the terms", // unworded
+  "dash.deal.awaiting_confirmation": "Awaiting confirmation", // unworded
   "dash.deal.active": "In progress", // unworded
   "dash.deal.measuring": "Measuring", // unworded
   "dash.deal.awaiting_founder_review": "Review needed", // unworded
