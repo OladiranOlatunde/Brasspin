@@ -101,6 +101,22 @@ describe("apply (SQL as bp_app)", () => {
     expect(count.rows[0].n).toBe(1);
   });
 
+  // OQ-49 leaves the Postgres RLS policy set and request identity mechanism unresolved. Keep the desired
+  // database boundary visible as an expected failure until the schema and transaction context are decided.
+  it.fails("OQ-49: a creator-scoped database request cannot read another creator's application", async () => {
+    const service = serviceFor(appConnections[0]!);
+    const first = await service.applyToOffer(USER_B, OFFER, applyInput(), "req-tenant-b");
+    const second = await service.applyToOffer(USER_C, OFFER, applyInput({ display_name: "Carol" }), "req-tenant-c");
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+
+    const app = appConnections[0]!;
+    await app.client.query("select set_config('app.user_id', $1, false)", [USER_B]);
+    const visible = await app.client.query("select id from applications order by id");
+    expect(visible.rows.map((row) => row.id)).not.toContain(second.value.view.application_id);
+  });
+
   it("the unique index (offer, creator) turns a raced duplicate into UniqueViolation, not a second row", async () => {
     const repo = createDrizzleApplicationRepository(appConnections[0]!.db);
     const creator = await repo.findCreatorByUser(USER_B);
