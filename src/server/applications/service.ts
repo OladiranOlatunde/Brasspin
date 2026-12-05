@@ -291,7 +291,9 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // Slots are respected (US-05): nothing changes when the offer is full. The state machine
     // decides whether the offer can take another deal; this is the same check the SQL makes.
     const offerStatus = offer.status as OfferStatus;
-    if (offer.slotsTotal === null || offer.deliverableType === null) {
+    // R3: a null slots_total is a draft (409). A null deliverable_type or terms is a validation
+    // error (422), reported below, and neither changes anything.
+    if (offer.slotsTotal === null) {
       return fail("state_conflict", "This offer is not ready for acceptance.", { allowed: [] });
     }
     if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
