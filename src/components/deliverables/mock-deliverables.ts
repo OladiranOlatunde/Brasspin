@@ -93,7 +93,7 @@ export const MOCK_DEAL: DealDeliverables = {
       state: "approved",
       dueOn: "2026-11-18",
       posts: [X],
-      evidence: evidence({ state: "creator_submitted", views: 4200, fileCount: 2, windowEndsOn: "2026-12-01" }),
+      evidence: evidence({ state: "creator_submitted", views: 4200, fileCount: 2, windowEndsOn: "2026-12-01", submittedOn: "2026-12-01" }),
     }),
   ],
 };

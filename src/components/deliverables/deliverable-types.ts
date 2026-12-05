@@ -35,6 +35,7 @@ export type DeliverableEvidence = {
   views?: number; // verified or creator-reported, per `state`
   fileCount?: number; // screenshots sent
   windowEndsOn?: string; // YYYY-MM-DD
+  submittedOn?: string; // YYYY-MM-DD; starts the founder's 3-day decision window
 };
 
 export type Deliverable = {

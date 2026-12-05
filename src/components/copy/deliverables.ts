@@ -105,6 +105,17 @@ export const DELIVERABLES_COPY = {
   "dv.ev.files.remove": "Remove {name}", // unworded, the accessible name
   "dv.ev.files.remove.short": "Remove", // unworded
   "dv.ev.files.count": "{n} of {max} screenshots sent", // unworded
+  "dv.review.title": "Review creator-reported numbers", // unworded, PRD E-14
+  "dv.review.decision.label": "Decision", // unworded
+  "dv.review.views.unit": "views", // unworded
+  "dv.review.files.count": "{count} screenshots submitted", // unworded
+  "dv.review.deadline": "Decide by {date}. If you do nothing, the statement is issued without these numbers.", // unworded, PRD US-09
+  "dv.review.accept": "Accept numbers",
+  "dv.review.exclude": "Exclude numbers",
+  "dv.review.submit": "Record decision",
+  "dv.review.done.accepted": "Numbers accepted. They can be included in the statement.", // unworded
+  "dv.review.done.excluded": "Numbers excluded. The statement will show what they would add if accepted.", // unworded, PRD US-09
+  "dv.review.expired": "The 3-day review window has ended. These numbers are excluded from the statement.", // unworded, PRD EC-19
   "dv.ev.done.title": "Numbers sent", // unworded
   "dv.ev.cta": "Send numbers", // unworded
   "dv.err.views": "Enter a whole number, like 12430.", // unworded
