@@ -203,7 +203,7 @@ export class FakeApplicationRepository implements ApplicationRepository {
     if (!row || !application) return null;
     const { offer } = row;
     // The same guards as the SQL: a live offer with a free slot, and a still-submitted application.
-    if (offer.status !== change.offerFrom || offer.slotsFilled >= offer.slotsTotal) return null;
+    if (offer.status !== change.offerFrom || offer.slotsTotal === null || offer.slotsFilled >= offer.slotsTotal) return null;
     if (application.status !== change.applicationFrom) return null;
     if (change.promoCode !== null) {
       const clash = await this.findDealByPromo(change.startupId, change.promoCode);
