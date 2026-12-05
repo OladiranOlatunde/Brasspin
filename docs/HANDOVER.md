@@ -1,3 +1,12 @@
+# Handover
+
+## frontend/a11y-pass (B5)
+
+- Fixed UX-A11Y-01: public not-found EmptyState can render as the page's `h1`; apply not-found inherits the fixed page.
+- Fixed UX-A11Y-02: empty Card headings default to `h2` under dashboard page `h1`s. The public offers results section opts into `h3` because its parent section is `h2`.
+- Updated component render assertions for page-level EmptyState and Card heading levels.
+- Needs another lane: QA should rerun the pinned 12 dashboard scenarios and flip UX-A11Y-01 and UX-A11Y-02 if their checks pass. Full checklist keyboard, screen reader, zoom/reflow, contrast and axe passes remain QA-owned.
+
 # Handover log
 
 Newest entry last. One entry per meaningful piece of work (CLAUDE.md section 7).
@@ -134,6 +143,33 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+# Frontend and ops handover
+
+## A6 — PR #63 environment example
+
+- Audited environment reads on `origin/main` and open Backend PR refs #81, #82, #83, #85, #88, #90, #91 and #92. The added Backend variables are `RETURN_TO_SECRET` and `RATE_LIMIT_SECRET`; both are present in `.env.example`. `DATABASE_MIGRATION_URL` and `DATABASE_URL` are read by Drizzle/runtime configuration and are present.
+- Added the operator step for provisioning `bp_app` as a login in each environment after applying the role-grant migration. The password placeholder is explicitly set out of band; no real value is included. The file directs operators to keep local, preview, staging and production settings and secrets separate.
+- `.env.example` also labels the Auth.js, tracking, CI, seed and k6 variables as required or optional for their use case. The seed and k6 variables are placeholders for their respective ops tasks and are not read by current application code on main.
+- Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped in wrapper install with `ERR_PNPM_IGNORED_BUILDS` for esbuild. Direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code; direct Vitest passed (83 files, 4,032 passed, 16 expected-fail, 55 todo). No build run.
+- Needs another lane: none for this `.env.example` change. Backend owns the role-grant migration and actual database provisioning.
+
+## frontend/statements-ui (B1)
+
+- Added founder and creator statement routes under their deal pages.
+- Includes itemised lines, total, calculation details, revision history, founder revisions with a required reason and cent-valued adjustment, and creator acknowledgement.
+- Founder revision controls close immediately after creator acknowledgement; statement versions remain visible in the session.
+- Sample UI only. Backend statement reads/writes, durable versioning, real settlement data, actual due date/payment handshake, and persistence across roles are not implemented here.
+- OQ-59 remains undecided; no integrity-correction UI was added.
+- Needs another lane: Backend APIs and persistence for statements, revisions, acknowledgements, roles and audit history; QA coverage (tests/ is outside this lane).
+
+### PR #93 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `ec458b2`; resolved only the `docs/HANDOVER.md` add/add conflict by retaining both histories.
+- `pnpm lint` with `HOME=/tmp/agent-home` and `PNPM_HOME=/tmp/agent-home/.local/share/pnpm` still stops during dependency setup on `ERR_PNPM_IGNORED_BUILDS` for esbuild. `gh run view --log-failed` was attempted for the previous CI run but GitHub returned HTTP 403 for its signed log archive.
+- Direct equivalent checks on installed project binaries: ESLint passed; TypeScript passed; Vitest passed (101 files, 4,777 passed, 16 expected failures, 55 todo).
+- Fixed lint findings: replaced statement float formatting and dollar conversion with integer-cent helpers; routed product name through `BRAND.name`; replaced direct cents addition with `addCents`.
+- Added `addCents`, `parseUsdInput`, and `formatUsdInput` in a standalone money-helper commit (`572f3af`) with unit tests (8 passed). The UI fix and safe-indexing type fix are in the following task commit.
 
 ## frontend/pwa (B4)
 
