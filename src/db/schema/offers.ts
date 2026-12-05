@@ -38,27 +38,27 @@ export const offers = pgTable(
       .references(() => startups.id),
     slug: text("slug").notNull().unique(),
     status: text("status").notNull().default("draft"),
-    title: text("title").notNull(),
-    productUrl: text("product_url").notNull(),
-    objective: text("objective").notNull(),
-    deliverableType: text("deliverable_type").notNull(),
-    audienceProblem: text("audience_problem").notNull(),
-    mustShow: text("must_show").notNull(),
-    noGo: text("no_go").notNull(),
+    title: text("title"),
+    productUrl: text("product_url"),
+    objective: text("objective"),
+    deliverableType: text("deliverable_type"),
+    audienceProblem: text("audience_problem"),
+    mustShow: text("must_show"),
+    noGo: text("no_go"),
     angleCards: jsonb("angle_cards").$type<unknown[]>().notNull().default([]),
     contentFormats: text("content_formats").array().notNull().default([]),
     targetRegions: text("target_regions").array().notNull().default([]),
     targetLanguages: text("target_languages").array().notNull().default([]),
-    platforms: text("platforms").array().notNull(),
+    platforms: text("platforms").array(),
     minFollowers: integer("min_followers"),
     followerMinIsRequired: boolean("follower_min_is_required").notNull().default(false),
     beginnerFriendly: boolean("beginner_friendly").notNull().default(false),
     // {organic_repost, paid_ads_days, spark_code, cross_post, collab_post}
-    usageRights: jsonb("usage_rights").$type<Record<string, unknown>>().notNull(),
-    terms: jsonb("terms").$type<Record<string, unknown>>().notNull(),
+    usageRights: jsonb("usage_rights").$type<Record<string, unknown>>(),
+    terms: jsonb("terms").$type<Record<string, unknown>>(),
     measurementDays: smallint("measurement_days").notNull().default(14),
     attributionDays: smallint("attribution_days").notNull().default(14),
-    slotsTotal: smallint("slots_total").notNull(),
+    slotsTotal: smallint("slots_total"),
     slotsFilled: smallint("slots_filled").notNull().default(0),
     requireDraftLink: boolean("require_draft_link").notNull().default(false),
     disclosureRequired: boolean("disclosure_required").notNull().default(true),
@@ -101,6 +101,19 @@ export const offers = pgTable(
   },
   (t) => [
     index("offers_live").on(t.status, t.listingEndsAt),
+    // R3 (ADR-004): eleven columns are nullable while the offer is a draft and required once it is
+    // anything else (pending_payment included). Per-column CHECKs pass on NULL, so only this one
+    // enforces completeness. Content validity (validateTerms, title length) is the publish
+    // transition's job.
+    check(
+      "offers_published_complete_check",
+      sql`${t.status} = 'draft' or (
+        ${t.title} is not null and ${t.productUrl} is not null and ${t.objective} is not null
+        and ${t.deliverableType} is not null and ${t.audienceProblem} is not null
+        and ${t.mustShow} is not null and ${t.noGo} is not null and ${t.platforms} is not null
+        and ${t.usageRights} is not null and ${t.terms} is not null and ${t.slotsTotal} is not null
+      )`,
+    ),
     check("offers_status_check", inList(t.status, OFFER_STATUSES)),
     check("offers_title_length_check", sql`char_length(${t.title}) between 5 and 100`),
     check("offers_objective_check", inList(t.objective, OBJECTIVES)),

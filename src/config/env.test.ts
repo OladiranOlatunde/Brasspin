@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, readAuthEnv, readTrackingEnv } from "@/config/env";
+import { EnvError, readAuthEnv, readRateLimitEnv, readTrackingEnv } from "@/config/env";
 
 const SECRET = "s".repeat(40);
 const VALID = {
@@ -112,6 +112,34 @@ describe("readTrackingEnv", () => {
       expect(error).toBeInstanceOf(EnvError);
       expect((error as EnvError).variables).toEqual(["TRACKING_SALT_SECRET"]);
       expect((error as EnvError).message).not.toContain("short");
+    }
+  });
+});
+
+describe("readRateLimitEnv", () => {
+  const valid = { RATE_LIMIT_SECRET: "r".repeat(32), DATABASE_URL: "postgres://user:pw@db.example.com/app" };
+
+  it("returns the counter secret and the database URL", () => {
+    expect(readRateLimitEnv(valid)).toEqual({ secret: "r".repeat(32), databaseUrl: valid.DATABASE_URL });
+  });
+
+  it("names every missing variable and never a value", () => {
+    try {
+      readRateLimitEnv({ DATABASE_URL: "postgres://user:hunter2@db.example.com/app" });
+      throw new Error("expected an EnvError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvError);
+      expect((error as EnvError).variables).toEqual(["RATE_LIMIT_SECRET"]);
+      expect(`${(error as EnvError).message}`).not.toContain("hunter2");
+    }
+  });
+
+  it("rejects a secret shorter than 32 characters", () => {
+    try {
+      readRateLimitEnv({ ...valid, RATE_LIMIT_SECRET: "short" });
+      throw new Error("expected an EnvError");
+    } catch (error) {
+      expect((error as EnvError).variables).toEqual(["RATE_LIMIT_SECRET"]);
     }
   });
 });
