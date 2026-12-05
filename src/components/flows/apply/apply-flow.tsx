@@ -5,15 +5,16 @@ import { useOnline } from "@/components/hooks/use-online";
 import type { OfferView } from "@/components/offers/offer-types";
 import { ApplyClosed } from "./apply-closed";
 import { ApplyExisting } from "./apply-existing";
-import { INITIAL_APPLY_DRAFT, type ApplyDraft, type ApplyField } from "./apply-draft";
+import { INITIAL_APPLY_DRAFT, PLATFORMS, type ApplyDraft, type ApplyField } from "./apply-draft";
 import { ApplyForm, APPLY_FIELD_IDS, type ApplyNotice } from "./apply-form";
 import { ApplySent } from "./apply-sent";
-import { firstInvalidApplyField, validateApplication, type ApplyErrors } from "./apply-validation";
-import { mockSubmitApplication, type ExistingApplication } from "./mock-applications";
+import { firstInvalidApplyField, validateApplication, type ApplyContext, type ApplyErrors } from "./apply-validation";
+import { mockSubmitApplication, SAMPLE_CONTEXT, type ExistingApplication } from "./mock-applications";
 
 type ApplyFlowProps = {
   offer: OfferView;
   similar: readonly OfferView[];
+  context?: ApplyContext;
 };
 
 type Phase =
@@ -23,8 +24,8 @@ type Phase =
   | { name: "closed" }
   | { name: "duplicate"; existing: ExistingApplication };
 
-// US-04 against sample data. The one write goes through mock-applications until the /api/v1 endpoints exist.
-export function ApplyFlow({ offer, similar }: ApplyFlowProps) {
+// US-04 against sample data. The one write goes through mock-applications until the /api/v1 endpoint is wired.
+export function ApplyFlow({ offer, similar, context = SAMPLE_CONTEXT }: ApplyFlowProps) {
   const online = useOnline();
   const [draft, setDraft] = useState<ApplyDraft>(INITIAL_APPLY_DRAFT);
   const [touched, setTouched] = useState<ReadonlySet<ApplyField>>(() => new Set());
@@ -33,8 +34,16 @@ export function ApplyFlow({ offer, similar }: ApplyFlowProps) {
   const [notice, setNotice] = useState<ApplyNotice | null>(null);
   const attempts = useRef(0);
   const previous = useRef(phase.name);
+  const applyContext = useMemo(
+    () => ({
+      ...context,
+      allowedPlatforms: offer.platforms ?? PLATFORMS,
+      angleCount: offer.angleCards?.length ?? 0,
+    }),
+    [context, offer],
+  );
 
-  const errors = useMemo(() => validateApplication(draft), [draft]);
+  const errors = useMemo(() => validateApplication(draft, applyContext), [draft, applyContext]);
   const visible: ApplyErrors = Object.fromEntries(
     Object.entries(errors).filter(([field]) => submitted || touched.has(field as ApplyField)),
   );
@@ -63,7 +72,7 @@ export function ApplyFlow({ offer, similar }: ApplyFlowProps) {
     attempts.current += 1;
     setPhase({ name: "submitting" });
     try {
-      const result = await mockSubmitApplication(offer.slug, draft, attempts.current);
+      const result = await mockSubmitApplication(offer.slug, draft, applyContext, attempts.current);
       if (result.ok) setPhase({ name: "sent" });
       else if (result.reason === "duplicate") setPhase({ name: "duplicate", existing: result.existing });
       else if (result.reason === "closed") setPhase({ name: "closed" });
@@ -80,7 +89,7 @@ export function ApplyFlow({ offer, similar }: ApplyFlowProps) {
   if (phase.name === "sent") return <ApplySent startupName={offer.startupName} />;
   if (phase.name === "duplicate") return <ApplyExisting startupName={offer.startupName} existing={phase.existing} />;
   if (phase.name === "closed") {
-    return <ApplyClosed reason="closed-while-writing" similar={similar} keptText={draft.angle.trim()} />;
+    return <ApplyClosed reason="closed-while-writing" similar={similar} keptText={draft.pitch.trim()} />;
   }
 
   return (
@@ -88,6 +97,7 @@ export function ApplyFlow({ offer, similar }: ApplyFlowProps) {
       offer={offer}
       draft={draft}
       errors={visible}
+      firstApplication={applyContext.firstApplication}
       onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       onBlur={(field) => setTouched((current) => (current.has(field) ? current : new Set(current).add(field)))}
       onSubmit={handleSubmit}
