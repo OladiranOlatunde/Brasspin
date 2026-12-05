@@ -12,6 +12,19 @@
 - **Unticked items block.** PRD Appendix I says "Tick every item before the public announcement. Unticked items are launch blockers unless marked 'may follow'." The PRD does not say which Appendix I items must also be ticked for the 15 December soft launch to invite its first 10 founders. This file treats all of them as blocking both, which is the cautious reading. Open item 3 asks the founder to relax that where they choose. The one item marked *may follow* below is my addition, not the PRD's.
 - **[COUNSEL O-21]** marks a legal, money, payment, tax, disclosure or privacy item that counsel has to review.
 
+## Evidence commands and stop gates
+
+Use these commands from a clean checkout of the exact commit intended for release. The deployment provider is not selected, and several production routes below are absent from `origin/main`; do not replace missing checks with direct database edits.
+
+| Check | Owner | Command or action | Verification |
+|---|---|---|---|
+| CI for release commit | Architect | `gh run list --workflow CI --branch main --limit 5` then `gh run view <run-id> --json headSha,conclusion,status` | `headSha` equals the release commit, `status` is `completed`, `conclusion` is `success`; confirm the `checks`, `db` and `secret-scan` jobs in the run. |
+| Local validation before a release candidate | QA | Run separately: `pnpm lint`; `pnpm typecheck`; `pnpm test` | Each exits 0; record exact commit and test totals. CI build is the build evidence. |
+| `/try` redirect and cookie check | QA | With a staging URL and seeded fixture: `BASE_URL="https://staging.example" TRY_CODE="fixture-code" k6 run ops/k6/try-redirect.js` | k6 thresholds pass: redirect, no `Set-Cookie`, no failures, p95 ≤150 ms. Save the complete output and region. Replace example values with approved staging values only. |
+| Production health endpoint | Backend + QA | **Blocked:** `src/app/api/health` is not on main. Do not curl an assumed route. | No health response can be used as evidence until Backend adds the route and QA pins its response contract. |
+| Tick freshness and five-minute cadence | Backend + Architect | **Blocked:** no tick route or scheduler is on main. | No timestamp or authenticated test exists. Keep the launch box unticked until the scheduled job and observable last-success timestamp exist. |
+| Operator actions and audit evidence | Backend + Founder | **Blocked:** no `/ops` route is on main. Do not run SQL mutations. | No operator action can be verified until each action writes and exposes its audit row. |
+
 ## 1. Commercial and legal (blockers)
 
 - [ ] Written Polar approval of the exact marketplace model is on file, or an approved fallback (Paddle or another merchant of record) is live. **Founder.** PRD D-29, R28, O-18, Appendix I.

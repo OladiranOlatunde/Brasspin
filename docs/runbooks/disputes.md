@@ -20,6 +20,27 @@ The operator's job is narrower than it sounds:
 2. **Handle fraud and abuse.** Void a receipt, unpublish content, suspend a user, all through `/ops` with an audit row.
 3. **Leave disagreements between the two parties with the two parties.** Say what the record shows. Do not say who is right.
 
+## Operator procedure with owner and verification
+
+1. **Founder/operator — open a case.** Capture the affected deal ID, statement version or receipt ID, reporter, received time, correlation ID and the requested outcome. Keep private evidence in the approved support system; do not copy it into email. **Command:** none; no support case system is selected. **Verify:** a case ID exists before any follow-up.
+2. **Founder/operator — classify it.** Compare the complaint to the tables below: disagreement, record error, or fraud/abuse. **Command:** use the party-visible statement/event log if that screen is available. **Verify:** write the classification and the evidence source into the case. If a screen is absent, stop and mark blocked.
+3. **Backend + QA — investigate a suspected record defect.** Reproduce only from a fixture or test data. For settlement calculations, run `pnpm test -- src/server/domain/settlement/settlement.test.ts`. **Verify:** attach the test output and inputs hash to the escalation; passing this test does not authorize editing a production statement.
+4. **Founder/operator — respond and close only the support case.** State what the shared record shows and whether the matter was handed to Backend. **Command:** send from the approved support inbox after it is selected. **Verify:** sent-message ID is linked to the case; do not mark the product dispute resolved on behalf of either party.
+
+**Production action gate:** the current `origin/main` has no `/ops`, dispute, receipt, webhook or report action route. Recheck from a main checkout with `git ls-tree -r --name-only origin/main src/app/api src/server | rg '/(ops|disput|receipt|webhook|report)'`. Until the relevant route and audit test exist, there is no supported command to void a receipt, alter a dispute state, unpublish a report or repair settlement data. **Owner:** Backend. **Verification:** the action appears in `audit_log` with `actor_kind = 'operator'` and the state transition test passes before an operator uses it. Never substitute a direct SQL update.
+
+| Case | Owner and steps | Command/action | Verification |
+|---|---|---|---|
+| Founder marked paid; creator says not received | Founder/operator: confirm the message is from the creator account, capture deal ID and statement version, tell both parties the record is informational | No operator mutation. Use the party-visible payment record only if available. | A support case ID exists; if the dispute screen exists, state is `disputed` and both notifications are recorded. No receipt is created. Otherwise stop as blocked. |
+| Marked amount differs | Founder/operator: compare the statement total with the founder's declaration; don't edit either | No supported production command is available on main. | Both values remain visible separately; a matching test covers any amount warning before release. |
+| Bonus or zero-bonus disagreement | Founder/operator: point to the event log and evidence label. Backend/QA: reproduce any calculation complaint from fixture data | `pnpm test -- src/server/domain/settlement/settlement.test.ts` for the test fixture only. | Test output and inputs hash are attached to the case; no hand calculation or production edit. |
+| Creator-reported views disputed | Founder: review evidence only through the founder review UI once available. Backend: persist the decision and deadline | No supported review API on main; do not use the sample UI in PR #79 as a production action. | API record stores accept/exclude with timestamp; statement reflects the decision; otherwise keep launch gate unticked. |
+| Refund or chargeback after statement | Founder: check provider record and pause/escalate; Backend owns state transition | No payment-provider integration/route is on main. Do not issue a manual refund or SQL update. | Provider event ID, resulting state and audit event agree; otherwise blocked and sent to Backend. |
+| Deliverable approval or deleted post | Founder: record URL, date and issue; use only the deliverable transition when it exists | No deliverable action route on main. | State history shows the allowed transition and note; otherwise do not mark approved/rejected manually. |
+| Receipt factual error or removal | Founder/operator: capture receipt ID and reason; Backend performs the sanctioned visibility/void action | No receipt or `/ops` route on main. | Receipt action has an audit row and the public receipt reflects it; until implemented, do not change it. |
+| Listing payment refunded or charged back | Founder: capture payment-provider event and offer ID; Backend owns pause transition | No provider webhook or operator command on main. | Offer is paused once and an alert includes the provider event ID; otherwise escalate, do not reactivate manually. |
+| Suspected fraud or abuse | Founder: preserve report ID, affected user and evidence reference; Backend handles suspension/removal policy | No report or suspension route on main. Do not delete records or contact the accused from an unapproved address. | Restricted action is audited and appeal path is recorded; if unavailable, preserve the case and wait for Backend. |
+
 ## First question: record error or disagreement?
 
 | If the problem is... | It is a... | Go to |

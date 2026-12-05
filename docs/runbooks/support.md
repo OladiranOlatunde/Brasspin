@@ -17,6 +17,15 @@ PRD §10.16: one inbox, an auto-reply with links to the FAQ, and the operator ha
 
 So most messages get a short answer that points to what the product already does. The operator does not chase, match, negotiate, mediate or pay.
 
+## Case steps, owners and verification
+
+1. **Founder/operator owns intake.** Record the received time, verified account, offer/deal ID, request category and any correlation ID in the support case system. Do not ask for credentials, bank details or a full payment card. **Command:** none; the support inbox/case system is not selected yet. **Verify:** retain the case ID and confirm the requester received an acknowledgement. Until an inbox is selected and tested, support intake is a launch blocker.
+2. **Founder/operator owns triage.** Match the message to one row in the table below, set the stated severity, and use only data visible to the affected party. **Command:** no production CLI is defined. **Verify:** case note names the relevant product screen, record ID and next owner; if the screen is missing, mark `blocked` and stop.
+3. **Backend owns system-state investigation; QA owns reproduction.** Escalate record errors with record ID, correlation ID, expected behavior, actual behavior and timestamps. For settlement math, QA may reproduce with `pnpm test -- src/server/domain/settlement/settlement.test.ts`. **Verify:** save the failing or passing test output; a passing pure test does not establish production data was repaired.
+4. **Founder owns the customer reply.** Use the relevant template after verifying its facts. **Command:** send from the approved support inbox once the address is chosen. **Verify:** save the sent-message ID in the case and confirm there are no exclamation marks or unreviewed counsel claims.
+
+**Current system gate:** `/ops`, health, webhook, tick, receipt, report and email-outbox operator routes are not present on main. Run `git ls-tree -r --name-only origin/main src/app/api src/server | rg '/(ops|health|webhook|tick|receipt|report|email)'` from a checkout of main to re-check after a release. Empty output means those paths were not found; it does not authorize a direct database action. **Owner:** Backend. **Verify:** the exact route and audit test exist on the release commit before any operator procedure relies on them.
+
 ## Hard rules
 
 1. **Never hold, move or promise creator money** (PRD K3). Do not offer to pay, advance, refund or "make good" any deal money. **[COUNSEL O-21]**
