@@ -36,5 +36,20 @@ Result: 18 pins flipped (defect fixed), 1 still holds (F-02, see below). Lint, t
 ## Closed independently of #48
 F-09: `pnpm audit --prod` on main reports no known vulnerabilities (the `postcss` override from #37).
 
-## After #48 merges
-Flip in `qa/security-pins-update`: F-01, F-04, F-06, F-05 (create), F-03 Permissions-Policy to plain tests; F-02 to the author's `rejects.toThrow` form plus a test that a suspended user gets no identity from `getSession`. Add pins for open items 2 to 5.
+## Replacement PR review (5 Dec 2026)
+
+PR #48 is superseded; do not merge it as the carrier of these findings. Current replacement ownership is:
+
+| Finding | Replacement | Original-pin comparison | Current conclusion |
+|---|---|---|---|
+| F-01 fail-closed publish | #61 | The original publish pin is still expected to flip: the replacement implements fail-closed behavior (commercial ladders remain blocked until a verifier exists). The added no-slot/no-persistence assertion is still required. | Flip only after running the preserved original pin against #61; that run has not been done in this update. |
+| F-02 suspended session | #62 | The original session-rejection pin is expected to flip; the new cookie and database-session-row assertions must prove revocation, beyond the throw-only behavior reviewed in #48. | Flip only after those assertions run against #62; not run in this update. |
+| F-03 Permissions-Policy | #81 | The last pin remains `it.fails` while #81 is open; its merge is the stated trigger to turn it into a plain test. | Does not flip yet. |
+| F-04 private/internal URL addresses | #58 | #58 changes the validator and converts the decimal, octal and hex address pins to plain tests. The visible diff supports literal-address rejection; DNS-rebinding / names resolving to loopback remain outside this validator's guarantee. | Pin flips claimed by #58 still need the original-pin run; not run in this update. |
+| F-05 persistent sign-in rate limit | #78 | #78 replaces the process-local limiter with a Postgres-backed limiter. | The PR is open; no original-pin run performed here. |
+| F-06 unsafe URL syntax | #59 | #59 changes the validator and converts malformed URL pins to plain tests. The visible diff covers leading/trailing whitespace, controls, backslashes and missing host syntax. | Pin flips claimed by #59 still need the original-pin run; not run in this update. |
+| F-07 Origin / Sec-Fetch-Site | #81 | The original behavior pin remains expected to flip when #81's middleware lands; OQ-60 cases remain separately required. | Does not flip yet. |
+
+The task's replacements #58, #59, #61, #62, #78 and #81 are all still open as of this review. I inspected #58 and #59's diffs but did not execute the original pins against those heads. Therefore no replacement pin is independently marked verified-flipped here. The historical #48 verification above remains evidence about #48 only.
+
+PR #25 (old security review, zero files changed) is no longer needed as a standalone review: its actionable findings are carried by the replacement PRs above and by the existing verification record. It remains for the founder to close; QA will not close it.
