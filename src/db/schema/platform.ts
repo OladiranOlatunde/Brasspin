@@ -3,7 +3,9 @@ import {
   bigserial,
   boolean,
   check,
+  integer,
   jsonb,
+  primaryKey,
   pgTable,
   smallint,
   text,
@@ -152,3 +154,19 @@ export const claimTokens = pgTable("claim_tokens", {
   claimedAt: tstz("claimed_at"),
   suppressed: boolean("suppressed").notNull().default(false),
 });
+
+// R15 (ADR-016): sign-in and API rate-limit counts in Postgres. `key` is a keyed hash of scope and
+// value, never a raw email or address. NOT append-only: the application role needs UPDATE and
+// DELETE here. Old windows are purged opportunistically on write.
+export const rateLimitCounters = pgTable(
+  "rate_limit_counters",
+  {
+    key: text("key").notNull(),
+    windowStart: tstz("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.key, t.windowStart] }),
+    check("rate_limit_counters_count_check", sql`${t.count} >= 0`),
+  ],
+);
