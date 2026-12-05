@@ -23,6 +23,15 @@ export const OFFERS_COPY = {
   "of.show": "Must show", // unworded
   "of.avoid": "Must avoid", // unworded
   "of.deliverable.line": "{quantity} × {format}, due {date}", // unworded
+  "of.deliverable.line.noDate": "{quantity} × {format}", // unworded
+  "of.api.error": "We couldn’t load current offers. Try again.",
+  "of.api.retry": "Try again",
+  "of.api.timing.unavailable": "Shown in the agreed terms",
+  "of.deliverable.line.noDate": "{quantity} × {format}", // unworded
+  "of.api.loading": "Loading current offers…",
+  "of.api.error": "We couldn’t load current offers. Try again.",
+  "of.api.retry": "Try again",
+  "of.api.timing.unavailable": "Shown in the agreed terms",
   "of.disclosure": "Posts must say they're paid.", // unworded
   "of.back": "All offers", // unworded
   "of.similar": "Offers that are open now", // unworded
