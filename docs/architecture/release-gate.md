@@ -1,178 +1,208 @@
 # Release gate: 15 December 2026 soft launch
 
-**Status:** Proposed (Architect). Written 4 December 2026 against `origin/main`.
-**Sources:** PRD Appendix I (launch readiness), PRD §14.3 (Gate A, launch-announcement gate), founder rulings R1–R31 (ADR-002..033), QA review findings F-01..F-05, `docs/STATUS.md`.
+**Status:** Proposed (Architect). First written 4 December 2026. **State cells refreshed 5 December 2026** against `origin/main` at **5b58728** (CI on that commit: success) and the open pull requests as listed by `gh pr list` that day.
+**Sources:** PRD Appendix I (launch readiness), PRD §14.3 (Gate A, launch-announcement gate), founder rulings R1 to R31 (ADR-002 to ADR-032), founder decisions of 5 December 2026 (ADR-033 to ADR-036, all Proposed), QA review findings F-01 to F-05.
 
 This is a checklist, not a plan. A row is ticked only when the evidence column names something that exists. Nothing here changes scope, money logic or any locked decision.
 
 ## How to read it
 
 - **Owner** is the lane accountable for getting the item to done: Founder, Backend, Frontend, QA, Architect, Content, Designer. It is not who merges (the founder merges everything).
-- **State** uses only these values, taken from the repository on 4 December 2026:
+- **State** uses only these values, taken from the repository on 5 December 2026:
   - **On main**: code or doc exists on `origin/main`.
-  - **PR open**: exists on an open PR, not on main.
-  - **Stacked only**: merged into a non-`main` branch, so it is *not* on main (see §1).
-  - **No code**: nothing found on main or in any branch checked.
+  - **PR open**: exists on an open PR whose base is `main`, not on main yet.
+  - **Stacked only**: exists on a branch that is not an ancestor of `main`. This includes a PR that shows "merged" but whose base was another branch (see section 1). It is **not** on main.
+  - **No code**: nothing found on main or in any open branch checked.
   - **Founder**: a decision, approval or external action only the founder can take.
-  - **Unverified**: code exists but the check was never run (for example SQL never run against Postgres).
+  - **Unverified**: code exists but the check was never run, or the claim could not be confirmed from the repository.
 - **Blocker** means the soft launch cannot go ahead with the row unticked. "May follow" is only used where PRD Appendix I says so.
 - Evidence is the file or PR. If a claim is not backed by one, the state is *No code* or *Unverified*, never *On main*.
+- "CI red" below means the `checks` job (lint, typecheck, unit tests, build) or the `db` job (real Postgres tests) failed on that PR when read.
 
 ## 1. Where the code actually is (read this first)
 
-Evidence from `git ls-tree origin/main` on 4 December 2026:
+Evidence from `origin/main` (5b58728), `git merge-base --is-ancestor`, and `gh pr list`, 5 December 2026.
 
 | Area | On `origin/main` |
 |---|---|
-| API routes | `auth/[...nextauth]`, `offers`, `offers/[offerRef]`, `offers/[offerRef]/publish`, `startups/me` |
-| Settlement engine | `src/server/domain/settlement/*` (pure, tested) |
-| Tracking | `/try/[code]` route and `go/` |
-| Not found on main | applications, accept, decline, deals, deliverables, webhooks, tick/cron, pixel/events ingest, Polar, Resend, admin, receipts, `.env.example` |
+| API routes | `auth/[...nextauth]`, `offers` (create, list), `offers/[offerRef]` (read), `offers/[offerRef]/publish`, `offers/[offerRef]/applications` (apply), `applications/[id]/accept`, `applications/[id]/decline`, `startups/me` |
+| Settlement | `src/server/domain/settlement/*` (pure, tested), `validateTerms` with non-decreasing tier amounts (R10), metric guards (R19) |
+| Tracking | `/try/[code]`, `/try/[code]/go`, the wrapper page and the 302 to `/try/{code}/link` for wrapper links (R20, PRs #76 and #90) |
+| Database | Migrations 0000 to 0005 (core schema, Auth.js tables, R3/R9/R15, role grants, angle index); real-Postgres tests in the CI `db` job (PR #85) |
+| Security | Origin and Sec-Fetch-Site checks and signed `returnTo` (PR #81), Postgres sign-in rate limit (PR #78), security headers and money lint selectors (PR #34) |
+| Docs | PRD v1.4, ADR-001 to ADR-032, data model, folder structure, `docs/HANDOVER.md`, `docs/OPEN_QUESTIONS.md` pointer |
+| **Not found on main** | `Idempotency-Key` handling, `canon_version`, deal confirm (F-47), deliverables routes, tick and cron, event ingest and HMAC, Polar, outbox sending, receipts, admin, feature flags, invites, passes, `.env.example`, `docs/STATUS.md` |
 
-PR #46 (applications, accept, decline) shows **merged**, but its base was `backend/startups-api`, not `main`. `origin/backend/startups-api` is not an ancestor of `origin/main` and differs from it by 166 files, so it is **stacked only** and badly stale. This is the same trap as PRs #21/#28 earlier. Fix: a PR from the top of the stack to `main` after merging `main` into it. Until that happens, "application, accept and decline work" is **not true on main**.
+### The stacked-merge trap, again (backend)
 
-With 11 days to 15 December, the realistic risk is not polish. It is that the deal lifecycle, event ingest and settlement wiring do not exist on `main` yet. §9 says what that means for the date.
+This is the same failure as PR #46 and PRs #21 and #28 before it, and it is live now.
+
+- **PR #91** (Idempotency-Key on publish and accept) shows **MERGED**. Its base was `backend/apply-fields`, and `origin/backend/apply-fields` is **not** an ancestor of `main` (3 commits not on main). `Idempotency-Key` appears in no file under `src/` on main. It is **not on main**.
+- **PRs #111 and #115** both say they land idempotency and `canon_version` on main. Their trees are **identical** (`git diff` between the two branch tips is empty). Merge one and close the other.
+- **PRs #92, #106, #108, #109, #110 and #117** have bases that are branches (`backend/idempotency`, `backend/canon-version`, `backend/confirm-terms`, `backend/tick`, `backend/deliverables`, `backend/extension-requests`). Merging them in order lands code on those branches, **not on main**. The tip, `backend/extension-requests`, has 7 commits not on main. GitHub retargets a stacked PR to `main` only when its base branch is deleted after the merge; whether that happens here is unverified.
+- **What to do:** merge #115 (or #111) to main; retarget the next PR (#106) to `main`; merge; repeat down the stack, one at a time, checking `git merge-base --is-ancestor <branch> origin/main` after each. Without this, confirm, tick, deliverables and the YouTube check are not on main on 15 December.
+
+### What the open frontend PRs are
+
+PRs #93 to #105 (except #97) are Frontend PRs on sample data. #93, #94, #96, #98 to #103 and #105 fail both `checks` and `db`; #104 fails `checks`; #95 and #97 pass (#97 conflicts with main). The founder noted that lint was never run. Their mergeable state was UNKNOWN. They do not touch the server, so they do not add backend behaviour even when green.
+
+With 10 days to 15 December, the realistic risk is still not polish. It is that the deal lifecycle, event ingest and settlement wiring are not on `main`, and that **with the board and the application queue off by default (ADR-036), the only way to start a deal is invite-first (ADR-034), which has no code yet.**
 
 ## 2. Gates restated
 
 | Gate | Date | Condition | Owner |
 |---|---|---|---|
-| Gate A | 29 Dec 2026 | ≥15 founders, ≥10 offers, ≥25 applications (PRD §14.3) | Founder |
+| Gate A | 29 Dec 2026 | ≥15 founders, ≥10 offers, ≥25 applications (PRD §14.3). With applications off by default, the founder must restate this gate (open: not decided) | Founder |
 | Soft launch | 15 Dec 2026 | Every **Blocker** row below ticked, no unresolved critical security issue | Founder (call), Architect (this list) |
 | Launch announcement | after soft launch | ≥10 genuine Founding Partner offers live; pixel path verified on a live external domain | Founder |
 
-The announcement gate is deliberately later than the soft launch. Soft launch means invited users, no public announcement.
+The announcement gate is deliberately later than the soft launch. Soft launch means invited users, no public announcement. Founding Partner now means a Founding Annual Pass holder if ADR-035 is approved (OQ-73).
 
 ## 3. Product
 
 | # | Item (PRD Appendix I) | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| P-01 | Anonymous offer browsing; paused, filled, expired never shown as open | Frontend | Unverified | Board UI not confirmed on main; no list endpoint found in `api/v1` | Yes |
-| P-02 | Founder registers as individual; email verified before publishing | Backend | Stacked only / PR open | Auth.js on main; verification gate not evidenced. PR #48 touches auth | Yes |
-| P-03 | Offer builder, templates, Hook & Proof Vault, fit check; authority acknowledgement required to publish | Frontend + Backend | Partial | Offers CRUD and publish on main. Builder UI, vault and fit check not confirmed | Yes (builder, authority ack); vault may follow |
-| P-04 | Multi-slot offers; atomic slot locking proven by two simultaneous accepts | Backend + QA | Stacked only | Accept lives in #46's stack. Concurrency test needs real Postgres (`*.db.test.ts`, CI `db` job) | Yes |
-| P-05 | Apply, accept, terms confirmation, 72 h expiry | Backend | Stacked only | #46 (apply/accept/decline). Terms confirmation (F-47) and the 72 h expiry job: no code | Yes |
-| P-06 | Deliverables, drafts, revisions, extension requests, post logging | Backend | No code | No deliverables routes on main | Yes |
-| P-07 | Link page works on mobile; outbound click gets its own click token; direct mode | Frontend + Backend | Partial | `/try/[code]` and `go/` on main. R20 wrapper page not built; lane conflict open (see OQ list) | Yes |
-| P-08 | Escalators non-stacking, capped, base protected; UGC has no ladders | Backend | On main (pure logic) | Settlement engine + `validateTerms`. R30 stricter `validateTerms` must be live before any offer publishes | Yes |
-| P-09 | Conversion, customer, revenue ladders cannot publish without a verified source | Backend | Unverified | QA F-01: `commercial_source` is unverified at publish | Yes |
+| P-01 | Anonymous offer browsing; paused, filled, expired never shown as open | Frontend | On main (sample data) | `(public)/offers` pages use sample offers; PR #98 wires them to the API (CI red). **Founder decision 2: the board is hidden at launch (ADR-036)** | **No** while the board is off. Yes if the founder turns it on |
+| P-02 | Founder registers as individual; email verified before publishing | Backend | Unverified | Auth.js on main. PR #48 (green) adds `src/auth/guard`, `src/middleware.ts`; whether publish requires a verified email was not confirmed | Yes |
+| P-03 | Offer builder, templates, Hook & Proof Vault, fit check; authority acknowledgement required to publish | Frontend + Backend | Partial | Offers create and publish on main. Builder UI on main; vault, fit check and the authority acknowledgement not confirmed | Yes (builder, authority ack); vault may follow |
+| P-04 | Multi-slot offers; atomic slot locking proven by two simultaneous accepts | Backend + QA | **On main** | Race test in `src/server/applications/repository.db.test.ts`; CI `db` job green on #85 and on main | Yes (met) |
+| P-05 | Apply, accept, terms confirmation, 72 h expiry | Backend | Partial | Apply, accept, decline on main (#72). **Confirm and 72 h expiry: Stacked only** (#106, #108). **Invite-first path: No code** (ADR-034, PR #112) | Yes |
+| P-06 | Deliverables, drafts, revisions, extension requests, post logging | Backend | **Stacked only** | Routes in #109, #110; YouTube post check in #117. None on main. Deliverable screens are on main on sample data (#79) | Yes |
+| P-07 | Link page works on mobile; outbound click gets its own click token; direct mode | Frontend + Backend | **On main** | `/try/[code]`, `/go`, wrapper page, wrapper redirect (R20) | Yes (met, p95 unmeasured: H-02) |
+| P-08 | Escalators non-stacking, capped, base protected; UGC has no ladders | Backend | **On main** (pure logic) | Settlement engine and `validateTerms` including R10 | Yes (met) |
+| P-09 | Conversion, customer, revenue ladders cannot publish without a verified source | Backend | Unverified | QA F-01. PR #48 changes `offers/service.ts` and `offer-input.ts`; whether it closes F-01 was not read | Yes |
 | P-10 | Measurement window, late-event grace, evidence labels | Backend | On main (pure logic) | Engine only; not wired to ingest | Yes |
 | P-11 | Batch proration (6 of 10 → 60% of base) | Backend | On main (pure logic) | Settlement worked examples | Yes |
-| P-12 | Results page separates the six levels; event log matches statement | Frontend + Backend | No code | No results route found | Yes |
-| P-13 | Payment handshake: founder declaration vs creator confirmation | Backend + Frontend | No code | No route found | Yes |
-| P-14 | Rebooking free and private; expired rights not copied | Backend | No code | — | May follow |
-| P-15 | Digest and tier-unlock emails send once | Backend | No code | No Resend integration on main | May follow (digest); unlock email Yes if escalators ship |
+| P-12 | Results page separates the six levels; event log matches statement | Frontend + Backend | PR open (UI only) | #100 (CI red, sample data). No results API | Yes |
+| P-13 | Payment handshake: founder declaration vs creator confirmation | Backend + Frontend | PR open (UI only) | Screens in #93, #94, #101 (CI red). No backend route | Yes |
+| P-14 | Rebooking free and private; expired rights not copied | Backend | PR open (UI only) | #103 (CI red). No backend. The rebook path shares the `invited` state with ADR-034 | May follow |
+| P-15 | Digest and tier-unlock emails send once | Backend | PR open (templates only) | #64 templates (conflicting with main). No outbox sender | May follow (digest); unlock email Yes if escalators ship |
 
 ## 4. Money and settlement (§10.7 is the only implementation)
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| M-01 | Settlement invariants INV-01..13 pass; terms-hash mismatch blocks settlement | QA | On main | Invariant and settlement tests under `tests/` and `src/server/domain/settlement` | Yes |
-| M-02 | All money is integer cents; no float math outside the exempt zones | QA | On main | `tests/invariants/float-money.test.ts`; ESLint selectors are in PR #34 (not yet on main) | Yes |
-| M-03 | Terms hash computed from canonical JSON; version fixed | Architect + Backend | Founder | OQ-62 (canonical JSON version) unresolved | Yes |
-| M-04 | Infinity / out-of-range metric inputs rejected | Backend | Founder | OQ-63 unresolved | Yes |
-| M-05 | No escrow, wallet, payout or scoring wording or logic (K3) | QA | On main | `tests/invariants/k3-terminology.test.ts` | Yes |
-| M-06 | Reversals / integrity correction rule decided | Founder | Founder | OQ-59 | Yes |
+| M-01 | Settlement invariants INV-01..13 pass; terms-hash mismatch blocks settlement | QA | **On main** | `tests/invariants`, `tests/settlement`, `src/server/domain/settlement/settlement.test.ts`; main CI green. QA PR #86 (red) adds R10 and R19 cases | Yes (met) |
+| M-02 | All money is integer cents; no float math outside the exempt zones | QA | **On main** | `tests/invariants/float-money.test.ts`; ESLint money selectors in `eslint.config.mjs` (#34) | Yes (met) |
+| M-03 | Terms hash computed from canonical JSON; version fixed | Architect + Backend | Founder decided; code Stacked only | R18 (ADR-019) decided. `canon_version` column is in #111 and #115, not on main | Yes |
+| M-04 | Infinity / out-of-range metric inputs rejected | Backend | **On main** | R19 (ADR-020): `metrics.ts` rejects non-integer, negative and NaN; `guard.ts` rejects unsafe integers | Yes (met) |
+| M-05 | No escrow, wallet, payout or scoring wording or logic (K3) | QA | **On main** | `tests/invariants/k3-terminology.test.ts` | Yes (met) |
+| M-06 | Reversals / integrity correction rule decided | Founder | Founder decided; code No code | R29 (ADR-030): no founder revision after acknowledgement; integrity correction only | Yes |
 
 ## 5. Data model
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| D-01 | R3 offers nullable-while-draft + `offers_published_complete_check` | Backend | No code | Pending migration (data-model sync PR #54 §13) | Yes |
-| D-02 | R9 `deals.status` default `awaiting_confirmation`, disputed exits | Backend | No code | Pending migration | Yes |
-| D-03 | R15 `rate_limit_counters` table | Backend | No code | Pending migration | Yes |
-| D-04 | Auth.js tables documented and migrated | Backend | On main / doc in PR #54 | Doc only until #54 merges | Yes |
-| D-05 | SQL for #39, #44, #46 actually run against Postgres | QA | Unverified | Never executed. CI `db` job exists (PR #51, merged) but covers only the `*.db.test.ts` that exist | Yes |
-| D-06 | DB roles, grants, row-level security | Backend + Architect | No code | None on main | Yes |
-| D-07 | Migrations reviewed as non-destructive and reversible plan | Architect | Founder | Needs founder sign-off per CLAUDE.md §4 | Yes |
+| D-01 | R3 offers nullable-while-draft + `offers_published_complete_check` | Backend | **On main** | `drizzle/0003_rulings_r3_r9_r15.sql` (#77) | Yes (met) |
+| D-02 | R9 `deals.status` default `awaiting_confirmation`, disputed exits | Backend | Partial | Default set in 0003. The `disputed` exit transitions are not in `deal.ts` | Yes |
+| D-03 | R15 `rate_limit_counters` table | Backend | **On main** | 0003; used by the sign-in limiter (#78) | Yes (met) |
+| D-04 | Auth.js tables documented and migrated | Backend | **On main** | `0002_auth_adapter.sql`; data model §4.34 to §4.36 | Yes (met) |
+| D-05 | SQL for the migrations and repositories run against Postgres | QA | **On main** | CI `db` job runs `*.db.test.ts` and `tests/db` against real Postgres (#85, #89). Covers what exists; not the stack | Yes (met for main) |
+| D-06 | DB roles, grants, row-level security | Backend + Architect | Partial | `0004_app_role_grants.sql` on main. **Row-level security: not enabled** (OQ-49 open) | Yes |
+| D-07 | Migrations reviewed as non-destructive and reversible plan | Architect | Founder | Needs founder sign-off per CLAUDE.md §4. Pending migrations: 0006 `idempotency_keys` and 0007 `canon_version` (#111/#115); invites, passes and `deals.creator_id` (ADR-034, ADR-035) not written | Yes |
 
 ## 6. Commercial and legal
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| L-01 | Written Polar approval for the exact model (D-29, R28), or approved fallback | Founder | Founder | Not in repo. OQ-57 wording also open | Yes |
+| L-01 | Written Polar approval for the exact model (D-29, R28), or approved fallback | Founder | Founder | Not in repo. The product is now two passes, not a $39 listing (ADR-035); the request wording needs updating. OQ-57 | Yes |
 | L-02 | Seller-of-record responsibilities written; accountant consulted (O-7) | Founder | Founder | — | Yes |
-| L-03 | Founder and creator terms, privacy notice, content rules published (O-9, O-21) | Founder + Content | Founder | Counsel review not evidenced | Yes |
+| L-03 | Founder and creator terms, privacy notice, content rules published (O-9, O-21) | Founder + Content | Founder | Counsel review not evidenced. Refund, support and suspension text is draft (ADR-017) | Yes |
 | L-04 | Pixel consent guidance reviewed (O-6); wrapper sets no cookies | Content + QA | Unverified | No cookie test found | Yes |
 | L-05 | Sponsorship disclosure clear in brief and kit | Content | No code | — | Yes |
 | L-06 | Rights, cancellation, direct-payment responsibility stated plainly | Content | Founder | — | Yes |
 | L-07 | Equity-discussion label stays off (O-12) | Backend | Unverified | Confirm flag default is off | Yes |
-| L-08 | T19 off (R27) | Backend | Unverified | Confirm flag default is off | Yes |
+| L-08 | T19 off (R27) | Backend | Unverified | The tick is Stacked only (#108); confirm there | Yes |
 
 ## 7. Security and reliability
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| S-01 | Cross-tenant tests for every route | QA | Partial | Exist for routes on main; each new route needs its own | Yes |
-| S-02 | HMAC signature, replay and domain-check tests | Backend + QA | No code | No event ingest on main | Yes |
+| S-01 | Cross-tenant tests for every route | QA | Partial | Exist for routes on main; each new route needs its own. `tests/db` covers applications (#89) | Yes |
+| S-02 | HMAC signature, replay and domain-check tests | Backend + QA | No code | No event ingest route on main | Yes |
 | S-03 | Duplicate events do not count twice | Backend | No code | — | Yes |
-| S-04 | Unsafe redirect destinations blocked; no server-side fetch of user URLs without the SSRF design | Backend + QA | Partial | QA F-04. `/try` redirect validation on main; confirm coverage | Yes |
-| S-05 | Security headers: HSTS, nosniff, Referrer-Policy, `frame-ancestors`, report-only CSP | Backend | PR open | #34. QA F-03: `Permissions-Policy` still open (`it.fails` pin) | Yes |
-| S-06 | CSRF: Origin / Sec-Fetch-Site checks (R25) and Idempotency-Key on mutations | Backend | PR open / Founder | #48 partial; OQ-60 gaps | Yes |
-| S-07 | Rate limiting in production | Backend | PR open | #48 is in-memory, not production-ready. Needs the `rate_limit_counters` table (D-03) | Yes |
-| S-08 | Suspended users cannot keep sessions | Backend | Unverified | QA F-02 | Yes |
-| S-09 | `commercial_source` verified before publish | Backend | Unverified | QA F-01 (same as P-09) | Yes |
-| S-10 | Signed `returnTo` | Backend | Founder | OQ-61 | May follow |
-| S-11 | Receipt privacy tests | QA | No code | No receipts route | Yes |
+| S-04 | Unsafe redirect destinations blocked; no server-side fetch of user URLs without the SSRF design | Backend + QA | Partial | QA F-04. Redirect validation on main; QA PR #87 (URL canonicalization cases, CI red) and #48 | Yes |
+| S-05 | Security headers: HSTS, nosniff, Referrer-Policy, `frame-ancestors`, report-only CSP | Backend | **On main** (except one) | `next.config.ts` (#34). **`Permissions-Policy` is not on main**: PR #107 (CI red) | Yes |
+| S-06 | CSRF: Origin / Sec-Fetch-Site checks (R25) and Idempotency-Key on mutations | Backend | Split | **CSRF: On main** (#81). **Idempotency-Key: Stacked only** (#91; recovery in #111/#115) | Yes |
+| S-07 | Rate limiting in production | Backend | Partial | Sign-in: On main (#78, Postgres counter). 20 applications per user per day: #83 (green). Public pages: #107 (red). Ingest: No code | Yes |
+| S-08 | Suspended users cannot keep sessions | Backend | Unverified | QA F-02. #48 changes `src/auth/guard.ts`; not confirmed to close it | Yes |
+| S-09 | `commercial_source` verified before publish | Backend | Unverified | Same as P-09 | Yes |
+| S-10 | Signed `returnTo` | Backend | **On main** | #81, ADR-025 | May follow (met) |
+| S-11 | Receipt privacy tests | QA | No code | Receipt screens are UI only (#102, red); no receipts route | Yes |
 | S-12 | Admin actions write audit rows | Backend | No code | No admin routes | Yes |
-| S-13 | Backups restored in a drill (RPO 24 h, RTO 8 h) | Founder + Backend | Founder | Depends on hosting choice (H-01) | Yes |
+| S-13 | Backups restored in a drill (RPO 24 h, RTO 8 h) | Founder + Backend | Founder | Depends on the host (ADR-033). Render's pricing page lists point-in-time recovery of 3 days on its Hobby workspace; not tested | Yes |
 | S-14 | Alerts fire with severity, correlation id and safe next action | Backend | No code | — | Yes |
-| S-15 | No unresolved critical security issue | QA | Founder | QA to sign off on the list at the freeze | Yes |
-| S-16 | Secrets: no server secret in client code; `.env.example` exists and lists every variable | Backend | No code | `.env.example` missing from main | Yes |
+| S-15 | No unresolved critical security issue | QA | Founder | QA signs at the freeze. Threat model PR #69 is open (conflicting, `db` red) | Yes |
+| S-16 | Secrets: no server secret in client code; `.env.example` exists and lists every variable | Backend | PR open | #63 (green, mergeable). Must add `BOARD_ENABLED` and `APPLICATIONS_ENABLED` (ADR-036) | Yes |
 
 ## 8. Performance, hosting and operations
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| H-01 | Hosting decision (ADR-033, OQ-64): recommended Option A, Vercel Pro + Neon paid | Founder | Founder | ADR-033 is Proposed in PR #56. Plan prices are unverified | Yes |
-| H-02 | `/try/[code]` p95 ≤ 150 ms under a k6 run against the chosen hosting | QA | No code | Not measured. Neon scale-to-zero cold start is the known risk | Yes |
-| H-03 | Cron for expiry and tick runs at the required frequency (Hobby is daily only) | Backend | No code | No tick route on main | Yes |
-| H-04 | Lighthouse budgets met on board and offer page (LCP ≤ 2.0 s, PRD governs) | Frontend + QA | Unverified | `pnpm lhci` not run in this review | Yes |
-| H-05 | Accessibility (axe) clean on touched screens | QA | Unverified | — | Yes |
-| H-06 | CI green on `main` (lint, typecheck, unit, DB job) | QA | On main | Verified after PR #42. Re-check at freeze | Yes |
+| H-01 | Hosting decision (ADR-033, OQ-64, OQ-78). **Vercel Pro is rejected.** ADR-033 now recommends Render paid web service and Postgres at about $13 a month | Founder | Founder | ADR-033 rewritten 5 Dec (PR #56, green). All prices dated 5 Dec and unverified | Yes |
+| H-02 | `/try/[code]` p95 ≤ 150 ms under a k6 run against the chosen hosting | QA | No code | The k6 script is PR #66 (conflicting). Not run. Nothing measured | Yes |
+| H-03 | Cron for expiry and tick runs at the required frequency | Backend | **Stacked only** | `src/app/api/cron/tick/route.ts` and `src/server/tick` are in #108 (conflicting) and its stack. The host's cron job (ADR-033) is untested | Yes |
+| H-04 | Lighthouse budgets met on board and offer page (LCP ≤ 2.0 s, PRD governs) | Frontend + QA | Unverified | Not run. The board is hidden at launch (ADR-036), so the offer page budget applies to the invite page (ADR-034) instead | Yes |
+| H-05 | Accessibility (axe) clean on touched screens | QA | Partial | Playwright and structural audit merged (#74); axe blocked on a dependency. #97 fixes pinned heading issues (green, conflicting) | Yes |
+| H-06 | CI green on `main` (lint, typecheck, unit, DB job) | QA | **On main** | `checks` and `db` succeeded on 5b58728. Most open frontend PRs fail both | Yes (met) |
 
 ## 9. Marketplace (announcement gate and soft-launch content)
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| K-01 | ≥10 genuine Founding Partner offers live | Founder | Founder | Not a code task | Announcement gate |
-| K-02 | Initial creators recruited; applications relevant | Founder | Founder | — | Soft launch |
-| K-03 | Seeded drafts and wrapper previews sent to the 15 targets (F-34); cap per OQ-58 | Founder + Content | Founder | OQ-58 cap unresolved | Soft launch |
-| K-04 | First campaigns complete without routine operator intervention | Backend + Founder | No code | Needs P-05, P-06, P-13 and ingest | Soft launch |
+| K-01 | ≥10 genuine Founding Partner offers live | Founder | Founder | Not a code task. Meaning of "Founding Partner" depends on ADR-035 | Announcement gate |
+| K-02 | Initial creators recruited | Founder | Founder | The creators are the founders' own (invite-first) | Soft launch |
+| K-03 | Seeded drafts and wrapper previews sent to the seeded list (F-34); cap per OQ-58 | Founder + Content | Founder | OQ-58 cap unresolved | Soft launch |
+| K-04 | First campaigns complete without routine operator intervention | Backend + Founder | No code | Needs P-05, P-06, P-13, ingest, and invite-first | Soft launch |
 | K-05 | North star and supporting metrics instrumented (§14) | Backend | No code | — | Soft launch |
-| K-06 | Launch demo is a real complete journey; no instant-payment claim | Founder + Content | Founder | Demo cannot be real until K-04 | Announcement gate |
+| K-06 | Launch demo is a real complete journey; no instant-payment claim | Founder + Content | Founder | Cannot be real until K-04 | Announcement gate |
 | K-07 | Pixel path verified on a live external domain | QA + Founder | No code | Needs S-02 and the pixel script | Announcement gate |
 
 ## 10. Process and documentation gates
 
 | # | Item | Owner | State | Evidence / what is missing | Blocker |
 |---|---|---|---|---|---|
-| G-01 | PRD v1.4 change control merged (PR #53) and rulings ADR-018..032 merged (PR #52) | Founder | PR open | Both open | Yes |
-| G-02 | Data-model, folder-structure and hosting docs merged (#54, #55, #56) | Founder | PR open | Docs only; no runtime effect | No |
-| G-03 | PR #34 (headers + ESLint) and #48 (auth guards) merged; `next.config.ts` conflict between them resolved by whichever merges second | Founder + Backend | PR open | Both edit `next.config.ts` | Yes |
-| G-04 | `docs/STATUS.md` matches this list at freeze | Architect | No code | Update at freeze | Yes |
-| G-05 | R20 wrapper page lane conflict ruled: frontend builds the page, but `src/app/try/**` is backend-owned in `docs/LANES.md` | Founder | Founder | One-line lane change or an explicit exception | Yes |
+| G-01 | PRD v1.4 change control and rulings ADR-018 to ADR-032 merged | Founder | **On main** | PRs #52 and #53 merged | Yes (met) |
+| G-02 | Data-model, folder-structure docs merged; hosting ADR | Founder | Partial | #54 and #55 merged. #56 open | No |
+| G-03 | PR #34 (headers and lint) merged | Founder + Backend | **On main** | Merged. PR #48 (green, mergeable) is the open follow-up on `next.config.ts` and auth guards | Yes (#34 met; #48 open) |
+| G-04 | `docs/STATUS.md` matches this list at freeze | Architect | No code | `docs/STATUS.md` does not exist on main. `docs/HANDOVER.md` does | Yes |
+| G-05 | R20 wrapper page lane conflict ruled | Founder | Resolved in practice | #76 (Frontend) and #90 (Backend) both merged; `docs/LANES.md` has no ownership line for `src/app/try` | No |
+| G-06 | **Backend stack lands on main** (section 1): #115 or #111 first, then #106, #108, #109, #110, #117 retargeted one at a time | Founder + Backend | **Stacked only** | `backend/extension-requests` has 7 commits not on main | **Yes** |
+| G-07 | Duplicate PR closed: #111 and #115 are identical | Founder | PR open | Close one | Yes |
+| G-08 | Each open PR drops its own entry in `docs/HANDOVER.md` or it conflicts; one consolidated file | Architect | PR open | Consolidation PR (this refresh's companion) | No |
 
-## 11. What this means for 15 December
+## 11. Rows added for the 5 December decisions
+
+| # | Item | Owner | State | Evidence / what is missing | Blocker |
+|---|---|---|---|---|---|
+| N-01 | **Invite-first deals** work end to end on a phone (ADR-034). With the board and applications off, this is the only way to start a deal | Backend + Frontend | **No code** | ADR-034 and the PRD v1.5 draft are PR #112 (Proposed). No migration, route or page | **Yes** |
+| N-02 | `BOARD_ENABLED` and `APPLICATIONS_ENABLED`, default off (ADR-036) | Backend + Frontend | Partial | Backend half: PR #116 (green, mergeable). Frontend half (page guards, nav, marketing button): No code | Yes |
+| N-03 | Campaign Pass and Founding Annual Pass: entitlement, Polar products, seat cap, pricing math from config (ADR-035) | Backend + Frontend + Founder | No code | ADR-035 is PR #113 (Proposed). Paywall UI #95 (green) is built for the $39 listing and needs rework. Founder to decide whether the soft launch charges | Founder |
+| N-04 | Per-deal price math and the three config invariants (ADR-035 §2.3) | Backend + QA | No code | — | With N-03 |
+| N-05 | YouTube is the only platform with automatic live-post verification, and the UI says so | Backend + Frontend | Partial | Backend check in #117 (stacked, Stacked only). UI statement: No code. No ADR covers this decision | Yes |
+| N-06 | Invite email, sign-in email and invite limits (ADR-034 §4) | Backend + Content | No code | Resend Free is 100 emails a day (vendor page, 5 Dec); check against 15 founders | Yes |
+
+## 12. What this means for 15 December
 
 Counting only rows marked Blocker for the soft launch:
 
-- **Done on main:** settlement engine and its invariants (M-01, M-02, M-05, P-08, P-10, P-11), offers create/publish, `/try` redirect, CI.
-- **Built but not on main:** applications API (stacked, stale), headers + lint (#34), auth guards (#48).
-- **Not started or not found:** deliverables, payment handshake, results page, event ingest and HMAC, cron, receipts, admin audit, email, alerts, `.env.example`, the three pending migrations, the wrapper page.
-- **Only the founder can unblock:** Polar approval, legal pages, hosting, backups drill, OQ-56/58/59/60/61/62/63/64, R20 lane ruling.
+- **Done on main:** settlement engine and invariants (M-01, M-02, M-04, M-05, P-08, P-10, P-11), slot locking (P-04), apply, accept and decline, the link page and wrapper (P-07), the first three migrations of the rulings (D-01 to D-04), the security headers and CSRF (S-05 except one header, S-06 CSRF half, S-10), CI green (H-06).
+- **Built but not on main:** `Idempotency-Key`, `canon_version`, deal confirm, the tick, deliverables and extension requests (the stacked backend branches, G-06); feature flags API half (#116); security blockers and auth guards (#48); application rate limit (#83); `Permissions-Policy` (#107).
+- **Not started or not found:** invite-first (N-01), passes and Polar (N-03), deliverables screens wired to the server, payment handshake backend, results backend, event ingest and HMAC, receipts, admin audit, outbox sending, alerts, row-level security, the frontend half of the flags, `docs/STATUS.md`.
+- **Only the founder can unblock:** Polar approval for the passes, legal pages, hosting (ADR-033), backups drill, whether the soft launch charges, OQ-56/57/58/60/61, OQ-65 to OQ-78 as they are raised, ADR-034 to ADR-036 approval.
 
-Architect's read, stated plainly: the full Appendix I list will not be true on 15 December at the current rate. Two honest options for the founder to choose between (not decided here):
+Architect's read, stated plainly: the full Appendix I list will not be true on 15 December at the current rate. **The single largest gap is that the product's launch path (invite-first, with the board and applications hidden) has no code.** Two honest options for the founder (not decided here):
 
-1. **Narrow the soft launch** to what the PRD already treats as protected Core, and move the rest to the 21 December staged-delivery line the PRD already names (§15.1). The cut line in §15 decides what leaves. This needs a PRD change-control entry.
-2. **Hold the date** and treat everything in §3–§8 marked Blocker as the scope, with the stacked-PR repair as the first task on Monday.
+1. **Narrow the soft launch** to what the PRD already treats as protected Core, and move the rest to the 21 December staged-delivery line the PRD names (§15.1). This needs a PRD change-control entry.
+2. **Hold the date** and treat every Blocker row as scope, with the stack landing (G-06) as the first task on Monday.
 
-Either way the first three actions are the same:
+Either way the first four actions are the same:
 
-1. Repair the stack: PR from `backend/startups-api` to `main` after merging `main` into it, review, merge (Backend, Founder).
-2. Merge #52, #53, #34, #48 in an order that resolves the `next.config.ts` overlap (Founder).
-3. Run the unverified SQL against Postgres in the CI `db` job (QA).
+1. Land the backend stack on main (G-06, G-07): one PR at a time, retarget, check ancestry.
+2. Merge the green, mergeable PRs that are already safe to take: #48, #56 (after the founder reads ADR-033), #63, #83, #116.
+3. Decide ADR-034, ADR-035 and ADR-036, so Backend can start N-01 and N-03.
+4. Turn the red frontend PRs green (run `pnpm lint` first) or park them; none adds server behaviour.
 
-## 12. Freeze procedure
+## 13. Freeze procedure
 
-At freeze (proposed: 12 December 2026), the Architect re-runs the evidence checks in §1, updates every State cell from the repository, and the QA lane signs S-15. Any row still *No code* or *Unverified* with Blocker = Yes is reported to the founder as a launch blocker, not downgraded.
+At freeze (proposed: 12 December 2026), the Architect re-runs the evidence checks in section 1, updates every State cell from the repository, and the QA lane signs S-15. Any row still *No code* or *Unverified* with Blocker = Yes is reported to the founder as a launch blocker, not downgraded.
