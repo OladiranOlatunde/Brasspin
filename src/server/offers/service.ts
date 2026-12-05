@@ -39,6 +39,9 @@ export type OfferServiceDeps = {
   now: () => Date;
   newId: () => string;
   randomSuffix: () => string;
+  // BOARD_ENABLED. While off, only the owner can read an offer by its slug: nobody can browse the
+  // board. Left out, the board is on (tests build the service directly; the runtime always passes it).
+  boardEnabled?: () => boolean;
 };
 
 const SLUG_ATTEMPTS = 5;
@@ -160,7 +163,9 @@ export function createOfferService(deps: OfferServiceDeps) {
     const user = userId === null ? null : { id: userId };
     const resource = { ownerUserId: row.startup.ownerUserId, status: row.offer.status as OfferStatus };
     if (!can(user, "offer:read", resource)) return fail("not_found", "Offer not found.");
-    return ok(user !== null && user.id === row.startup.ownerUserId ? toOwnerOffer(row) : toPublicOffer(row));
+    const isOwner = user !== null && user.id === row.startup.ownerUserId;
+    if (!isOwner && deps.boardEnabled && !deps.boardEnabled()) return fail("not_found", "Offer not found.");
+    return ok(isOwner ? toOwnerOffer(row) : toPublicOffer(row));
   }
 
   async function listOffers(filters: ListFilters, cursor: Cursor | null, limit: number): Promise<ServiceResult<OfferPage>> {

@@ -134,3 +134,13 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+## 5 Dec 2026: E feature flags BOARD_ENABLED and APPLICATIONS_ENABLED (Claude Code, Backend Engineer)
+
+Founder decision 2: the public board and the application queue are hidden behind flags, default OFF. Nothing is deleted.
+
+- `src/config/feature-flags.ts`: `readFeatureFlags`, `isFeatureEnabled`, `isPathEnabled`, `filterEnabledPaths`, `FLAGGED_PATHS`. Only the exact text `true` turns a flag on; any other value (unset, `1`, `TRUE`, a typo) leaves it off.
+- API: `GET /api/v1/offers` (board list) is 404 while `BOARD_ENABLED` is off. `GET /api/v1/offers/{slug}` is 404 for anyone but the owner while it is off (the founder still reads their own offer, which invite-first needs). `POST /offers/{id}/applications`, `/applications/{id}/accept` and `/decline` are 404 while `APPLICATIONS_ENABLED` is off, before the session, database or body are touched. `POST /api/v1/offers` and `/publish` are never gated.
+- The service default is "board on" when `boardEnabled` is not passed, so the existing tests build it unchanged; the runtime always passes the real flag.
+
+**Needs another lane (Frontend):** call `notFound()` in `/offers` and `/offers/[slug]` when `!isFeatureEnabled("board")`, and in `/offers/[slug]/apply` when `!isFeatureEnabled("applications")`; build the nav with `filterEnabledPaths` (`src/components/shell/nav-config.ts` links to `/offers`) and any sitemap with the same function; the marketing page's `/offers` link and the Playwright/axe journeys that browse the board or apply need the flags set to `true` in their environment (QA, ops). Ops: add both variables to `.env.example` and the hosting settings (default off; unverified which host settings exist).

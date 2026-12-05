@@ -1,6 +1,7 @@
 import "server-only";
 import { getSession } from "@/auth";
 import { EnvError, readRuntimeEnv } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
 import { getDatabase } from "@/db/client";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createOfferHandlers, type OfferHandlers } from "@/server/offers/handlers";
@@ -20,6 +21,7 @@ export async function withOfferHandlers(run: (handlers: OfferHandlers) => Promis
         now: () => new Date(),
         newId: () => crypto.randomUUID(),
         randomSuffix: () => randomSlugSuffix(),
+        boardEnabled: () => isFeatureEnabled("board"),
       }),
       getUserId: async () => {
         const session = await getSession();
