@@ -15,8 +15,8 @@ No agent edits these. A conflict goes in the PR description; the founder decides
 | Lane | Edits | Never touches |
 |---|---|---|
 | architect | `docs/architecture/**`, `docs/adr/**` | any code |
-| backend | `src/server`, `src/db`, `src/lib`, `src/auth`, `src/app/api`, `drizzle/`, `package.json`, `pnpm-lock.yaml`, `src/config/constants.ts`, `src/config/env.ts` | UI, tests |
-| frontend | `src/app` (except `api`), `src/components`, `src/styles`, `public`, `src/config/feature-flags.ts` | server code, API routes, `package.json` |
+| backend | `src/server`, `src/db`, `src/lib`, `src/auth`, `src/app/api`, `drizzle/`, `package.json`, `pnpm-lock.yaml`, `src/config/**` (constants, env, feature flags, brand, plan and seat limits; founder ruling 5 Dec 2026) | UI, tests |
+| frontend | `src/app` (except `api`), `src/components`, `src/styles`, `public` | server code, API routes, `package.json` |
 | qa | `tests/**`, `e2e/**`, `playwright.config.ts`, `vitest.config.ts` | app code |
 | content | `docs/launch`, `docs/runbooks`, `docs/help` | code, specs |
 

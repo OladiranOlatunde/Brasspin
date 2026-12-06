@@ -51,6 +51,7 @@ export type AcceptChange = {
   creatorId: string;
   termsSnapshot: unknown;
   termsHash: string;
+  canonVersion: number;
   measurementDays: number;
   attributionDays: number;
   promoCode: string | null;

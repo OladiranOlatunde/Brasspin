@@ -3,6 +3,7 @@ import { issuesToDetails } from "@/server/domain/offer-input";
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
 import { invalid, json, readJson, readOptionalJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import type { ApplicationService, ServiceFailure } from "@/server/applications/service";
 
 // HTTP layer for the application endpoints (PRD 10.6.2). Thin on purpose: it parses and checks
@@ -13,6 +14,8 @@ export type ApplicationHandlerDeps = {
   // The signed-in user's id, or null. Never throws for "not signed in".
   getUserId: (request: Request) => Promise<string | null>;
   appOrigin: string;
+  // Idempotency-Key (OQ-56). Required on accept: it freezes terms and creates the deal.
+  idempotency: IdempotencyRunner;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,16 +75,18 @@ export function createApplicationHandlers(deps: ApplicationHandlerDeps) {
       if (who instanceof Response) return who;
       if (!UUID.test(applicationId)) return errorResponse({ code: "not_found", message: "Application not found.", requestId });
 
-      const body = await readOptionalJson(request);
-      if (!body.ok) return invalid(requestId, [body.detail]);
-      const parsed = acceptInputSchema.safeParse(body.value);
-      if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
+      return deps.idempotency({ userId: who.userId, request, requestId, required: true }, async () => {
+        const body = await readOptionalJson(request);
+        if (!body.ok) return invalid(requestId, [body.detail]);
+        const parsed = acceptInputSchema.safeParse(body.value);
+        if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
 
-      const result = await deps.service.acceptApplication(who.userId, applicationId, parsed.data, requestId);
-      if (!result.ok) return failure(result, requestId);
-      const { created, ...accepted } = result.value;
-      // 201 when this call made the deal; 200 with the same deal when it already existed.
-      return json(created ? 201 : 200, accepted, PRIVATE);
+        const result = await deps.service.acceptApplication(who.userId, applicationId, parsed.data, requestId);
+        if (!result.ok) return failure(result, requestId);
+        const { created, ...accepted } = result.value;
+        // 201 when this call made the deal; 200 with the same deal when it already existed.
+        return json(created ? 201 : 200, accepted, PRIVATE);
+      });
     },
 
     // POST /api/v1/applications/{id}/decline
@@ -91,15 +96,18 @@ export function createApplicationHandlers(deps: ApplicationHandlerDeps) {
       if (who instanceof Response) return who;
       if (!UUID.test(applicationId)) return errorResponse({ code: "not_found", message: "Application not found.", requestId });
 
-      // Decline takes no body; anything sent is refused so nothing is silently ignored.
-      const body = await readOptionalJson(request);
-      if (!body.ok) return invalid(requestId, [body.detail]);
-      if (typeof body.value !== "object" || body.value === null || Object.keys(body.value).length > 0) {
-        return invalid(requestId, [{ field: "body", rule: "unknown_field", message: "This request takes no body." }]);
-      }
+      // Honoured when sent (OQ-56 route audit): a retry of a lost answer gets the first answer back.
+      return deps.idempotency({ userId: who.userId, request, requestId, required: false }, async () => {
+        // Decline takes no body; anything sent is refused so nothing is silently ignored.
+        const body = await readOptionalJson(request);
+        if (!body.ok) return invalid(requestId, [body.detail]);
+        if (typeof body.value !== "object" || body.value === null || Object.keys(body.value).length > 0) {
+          return invalid(requestId, [{ field: "body", rule: "unknown_field", message: "This request takes no body." }]);
+        }
 
-      const result = await deps.service.declineApplication(who.userId, applicationId, requestId);
-      return result.ok ? json(200, result.value, PRIVATE) : failure(result, requestId);
+        const result = await deps.service.declineApplication(who.userId, applicationId, requestId);
+        return result.ok ? json(200, result.value, PRIVATE) : failure(result, requestId);
+      });
     },
   };
 }
