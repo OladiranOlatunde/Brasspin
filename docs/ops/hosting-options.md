@@ -1,5 +1,7 @@
 # Hosting options research
 
+> **Position of record (6 December 2026).** This page is background research. The recommendation is in [ADR-033](../adr/ADR-033-hosting-recommendation.md): **Option A, a Render paid web service plus Render Postgres (about $13 a month), with an external cron call for the tick. Vercel Pro is rejected** (founder constraint, 5 December). The founder has not yet chosen (OQ-78). Release gate item H-01 in [release-gate.md](../architecture/release-gate.md) tracks the decision. Prices below were read on 5 December and are not confirmed at checkout. Where this page and ADR-033 differ, ADR-033 governs.
+
 **Checked:** 5 December 2026
 
 **Purpose:** shortlist low-cost hosting candidates for Brasspin's Next.js app, PostgreSQL, five-minute authenticated tick and `/try/{code}` redirect. This is research, not a hosting decision. Founder approval is still required under O-19.
