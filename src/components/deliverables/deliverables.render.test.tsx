@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import DeliverablesPage from "@/app/(app)/creator/deals/[dealId]/deliverables/page";
 import DeliverablePage from "@/app/(flow)/creator/deals/[dealId]/deliverables/[n]/page";
 import EvidencePage from "@/app/(flow)/creator/deals/[dealId]/deliverables/[n]/evidence/page";
-import { DELIVERABLE_STATES } from "./deliverable-types";
+import { DELIVERABLE_STATES, type Deliverable, type LoggedPost } from "./deliverable-types";
+import { EvidencePanel } from "./evidence-panel";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/creator/deals",
@@ -169,12 +170,12 @@ describe("evidence", () => {
     expect(html).not.toContain("<form");
   });
 
-  it("11 (read from the API): the number, labelled verified by the source, and nothing to add", async () => {
+  it("11 (a YouTube post with a live verdict): says live and when it was checked, claims no view count", async () => {
     const html = await evidence("11");
-    expect(html).toContain("12,430 views");
-    expect(html).toContain("Verified by YouTube");
+    expect(html).toContain("Live on YouTube, checked Tue 1 Dec 2026");
     expect(html).toContain("bg-verified-tint");
-    expect(html).toContain("There&#x27;s nothing for you to add.");
+    expect(html).not.toMatch(/\d views/);
+    expect(html).not.toContain("Verified by YouTube");
     expect(html).not.toContain("<form");
   });
 
@@ -188,7 +189,7 @@ describe("evidence", () => {
     const html = await evidence("13");
     expect(html).toContain("You can add your own numbers instead.");
     expect(html).toContain("Send numbers");
-    expect(html).toContain("Creator-reported");
+    expect(html).toContain("Reported by creator");
   });
 
   it("8 (another platform): asks for views and up to five screenshots, with the limits", async () => {
@@ -210,7 +211,7 @@ describe("evidence", () => {
   it("15 (sent): the creator-reported number with its label, how many screenshots, and the founder's three days", async () => {
     const html = await evidence("15");
     expect(html).toContain("4,200 views");
-    expect(html).toContain("Creator-reported");
+    expect(html).toContain("Reported by creator");
     expect(html).not.toContain("bg-verified-tint");
     expect(html).toContain("2 of 5 screenshots sent");
     expect(html).toContain("Pocketbook has 3 days to accept or exclude them.");
@@ -220,5 +221,27 @@ describe("evidence", () => {
   it("is not found for a deliverable with no post, or an unknown one", async () => {
     await expect(evidence("1")).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(evidence("99")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+});
+
+describe("evidence label by platform (founder decision 3)", () => {
+  const base = { n: 1, format: "Video", dueOn: "2026-12-01", mustShow: "", mustAvoid: "", disclosureRequired: true, requireDraft: false, platformsAllowed: ["youtube", "tiktok"], trackingCode: "x", state: "approved", evidence: { state: "api_verified", views: 99999 } } as const;
+  const html = (post: LoggedPost) =>
+    render(<EvidencePanel dealId="d" startupName="Pocketbook" deliverable={{ ...base, posts: [post] } as unknown as Deliverable} />);
+
+  it("a TikTok post is Reported by creator: never Live on YouTube, never Verified by YouTube, never a view count", () => {
+    const out = html({ url: "https://tiktok.com/x", platform: "tiktok", postedOn: "2026-11-20", liveCheck: { status: "live", checkedOn: "2026-12-01" } });
+    expect(out).toContain("Reported by creator");
+    expect(out).not.toContain("Live on YouTube");
+    expect(out).not.toContain("Verified by YouTube");
+    expect(out).not.toContain("99,999");
+  });
+
+  it("a YouTube post that is not live, or has no verdict yet, is Reported by creator", () => {
+    for (const liveCheck of [{ status: "not_live", checkedOn: "2026-12-01" }, { status: "unknown", checkedOn: "2026-12-01" }, undefined] as const) {
+      const out = html({ url: "https://youtube.com/watch?v=a", platform: "youtube", postedOn: "2026-11-20", liveCheck });
+      expect(out).toContain("Reported by creator");
+      expect(out).not.toContain("Live on YouTube");
+    }
   });
 });
