@@ -102,3 +102,7 @@ export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
 export const EXTENSION_MAX_DAYS = 7;
 export const EXTENSION_AUTO_GRANT_HOURS = 48;
 export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
+// How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
+// C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
+export const RETURN_TO_TTL_MINUTES = 60;
