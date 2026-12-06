@@ -184,3 +184,16 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,774 passed, 16 expected failures, 55 todo).
 - The original full test run found a hard-coded product name in `src/components/disputes/dispute-resolution.tsx`; it now imports `BRAND.name`. The full suite passed after the fix.
 - pnpm wrapper check commands are being run with HOME and PNPM_HOME under `/tmp`; install currently stops at `ERR_PNPM_IGNORED_BUILDS` for esbuild. GitHub Actions log archive access returns HTTP 403; refreshed check status is pending after push.
+
+## frontend/pwa (B4)
+
+- Added the installable manifest, icons, service worker, offline fallback and update notice. Static assets are cached; API, authentication, try, checkout and token routes bypass the cache.
+- No `next.config.ts` changes. Offline behavior is opt-in for private data and does not queue consequential actions.
+- Needs another lane: QA for install, cache-bypass and offline behavior on supported browsers/devices; architecture/QA for production service-worker and cache review.
+
+## PR #96 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main`; the only merge conflict was the add/add handover file, which now keeps both histories.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,775 passed, 16 expected failures, 55 todo).
+- Fixed the lint issue by using `Link` on the offline page. Fixed the remaining guard failures by moving PWA theme metadata colors out of the app layout into named config values and removing product-name text from service-worker cache namespaces.
+- No service-worker route or `next.config.ts` change was added.
