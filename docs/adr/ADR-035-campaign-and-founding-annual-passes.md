@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed.** Founder decision of 5 December 2026 (item 4) sets the two products and their numbers. The entitlement design is an Architect proposal. Nothing here is approved until the founder says so. |
+| **Status** | **Accepted** by the founder on 6 December 2026 with the rulings in section 7 and ADR-039 (the Founding Annual Pass is capped at 20 deals). Open: OQ-75, a value problem the cap creates. Original status text: **Proposed.** Founder decision of 5 December 2026 (item 4) sets the two products and their numbers. The entitlement design is an Architect proposal. Nothing here is approved until the founder says so. |
 | **Date** | 5 December 2026 |
 | **Author** | Principal Software Architect |
 | **Founder decision (verbatim)** | "Two paid products, no tiers: Campaign Pass $49 (one launch, up to 5 deals) and Founding Annual Pass $199 (first 20 founders, unlimited active deals for 12 months). Hold seat limits and prices in config constants so they can change." |
@@ -27,12 +27,12 @@ Claim tags follow `AGENTS.md` §2. Line numbers are for `docs/Brasspin_PRD.md` o
 | | Campaign Pass | Founding Annual Pass |
 |---|---|---|
 | Price | $49.00 (`CAMPAIGN_PASS_PRICE_CENTS` 4900) | $199.00 (`FOUNDING_ANNUAL_PRICE_CENTS` 19900) |
-| What it buys | One launch: one offer, up to 5 deals (`CAMPAIGN_PASS_MAX_DEALS` 5) | Unlimited active deals for 12 months (`FOUNDING_ANNUAL_MONTHS` 12) |
+| What it buys | One launch: one offer, up to 5 deals (`CAMPAIGN_PASS_MAX_DEALS` 5) | **Up to 20 deals** over 12 months, across any offers (`FOUNDING_ANNUAL_MAX_DEALS` 20, `FOUNDING_ANNUAL_MONTHS` 12). Founder ruling 6 Dec 2026, ADR-039. This replaces "unlimited active deals" everywhere below |
 | Who can buy | Any founder, any time | The first 20 founders (`FOUNDING_ANNUAL_SEATS` 20), while seats remain |
 | Billing | One payment through Polar. No subscription, no stored card, no automatic renewal | Same |
 | Tiers | None | None |
 
-All five constants live in `src/config/constants.ts` and are the **only** place these numbers appear (`AGENTS.md` §4.6). Copy such as "{n} of {seats} seats left" injects them. FES `land.founding` and `pw.founding.*` write "30" as a literal today (OQ-23) and must change.
+All six constants (the five above plus `FOUNDING_ANNUAL_MAX_DEALS`) live in `src/config/constants.ts` and are the **only** place these numbers appear (`AGENTS.md` §4.6). Copy such as "{n} of {seats} seats left" injects them. FES `land.founding` and `pw.founding.*` write "30" as a literal today (OQ-23) and must change.
 
 The existing `FOUNDING_COHORT_SIZE`, `LISTING_PRICE_CENTS` and `LISTING_DAYS` stay in the file, marked dormant with a pointer to this ADR. The founder asked that nothing be deleted.
 
@@ -79,7 +79,7 @@ Prices are integer cents. Per-deal figures are rounded **up** to the next cent w
 
 1. `CAMPAIGN_PASS_PRICE_CENTS < FOUNDING_ANNUAL_PRICE_CENTS`. Otherwise the annual pass would cost no more than one launch and the Campaign Pass would never be worth buying.
 2. `breakEvenLaunches = ceil(FOUNDING_ANNUAL_PRICE_CENTS / CAMPAIGN_PASS_PRICE_CENTS)` lies between 2 and 12 inclusive. Below 2 the annual pass dominates; above 12 (one launch a month) the Campaign Pass dominates for a typical year. The current value is 5.
-3. The number of deals at which the annual pass becomes cheaper per deal than a fully used Campaign Pass, `floor(FOUNDING_ANNUAL_PRICE_CENTS * CAMPAIGN_PASS_MAX_DEALS / CAMPAIGN_PASS_PRICE_CENTS) + 1`, is at most `CAMPAIGN_PASS_MAX_DEALS * 12` (a full launch every month). Today that number is 21 against a limit of 60.
+3. **Fails under the 20-deal cap (OQ-75).** The number of deals at which the annual pass becomes cheaper per deal than a fully used Campaign Pass, `floor(FOUNDING_ANNUAL_PRICE_CENTS * CAMPAIGN_PASS_MAX_DEALS / CAMPAIGN_PASS_PRICE_CENTS) + 1`, is at most `CAMPAIGN_PASS_MAX_DEALS * 12` (a full launch every month). Today that number is 21 against a limit of 60, but the annual pass now stops at 20 deals, so it is never cheaper per deal than a fully used Campaign Pass ($9.95 against $9.80). This rule cannot hold as written. It stays in the ADR so the build test is written against the founder's answer to OQ-75, not silently dropped.
 4. The paywall shows both products with the same amount of text, neither pre-selected, no countdown, no "most popular" badge, and a seat counter that shows the real number. This follows the design bar (founder decision 5).
 
 ### 2.4 What counts as a deal
@@ -225,21 +225,31 @@ Founder decision; no rationale beyond the quoted words was supplied. Architect's
 | Polar fees or plan differ from the page read | Unverified; confirm at checkout (O-10) |
 | A late webhook after a seat hold lapsed | Automatic refund path, tested |
 
-## 7. Open decisions (for the founder)
+## 7. Rulings and open decisions
+
+Founder rulings of 6 December 2026:
+
+| ID | Ruling |
+|---|---|
+| D-29 | Written approval given for Polar as the payment processor for both passes. |
+| Cap | The Founding Annual Pass is capped at **20 deals** (ADR-039). Not "unlimited". |
+| OQ-70 | Campaign Pass has no clock in V1 (recommendation, accepted). |
+| OQ-73 | The Founding Partner badge goes to Founding Annual holders. The "first 30, first listing free" copy is retired. |
+| OQ-74 | "One launch" is one offer in V1, with no credit toward the annual pass (recommendation, accepted). |
+| Refunds, seller disclosure, annual renewal, existing-customer migration (OQ-71, OQ-72) | Drafts in `docs/legal-drafts/` for founder review. Not binding and not shown to customers until the founder approves them in writing. |
+
+Open:
 
 | ID | Question | Recommendation |
 |---|---|---|
-| OQ-70 | Does a Campaign Pass have a time limit? | No clock in V1. The founder closes the offer. |
-| OQ-71 | Can a second Founding Annual year be bought, and at what price? | Decide before month 10. Promise nothing in copy until then. |
-| OQ-72 | Should an unused pass be refundable (for example 14 days, no deal at `active`)? | Yes, subject to counsel (O-21). R16 stays the default until then. |
-| OQ-73 | Does the Founding Partner badge go to Founding Annual holders, and is the cohort 20, not 30? | Yes. Retire the "first 30, first listing free" copy. |
-| OQ-74 | What is "one launch"? One offer, or a startup campaign that may span several offers? Is a Campaign Pass credited toward the annual pass? | One offer in V1, no credit. Revisit once real founders show how they negotiate. |
+| OQ-75 | With a 20-deal cap, $199 costs $9.95 per deal at the cap and $19.90 at 10 deals. A fully used Campaign Pass costs $9.80 per deal. The annual pass is never cheaper per deal. Its only advantages are several launches and 12 months. The founder asked that value be "genuinely appealing". Does the cap or the price change? | Choose one: (a) keep $199 and raise the cap to at least 30 deals ($6.63 per deal); (b) keep the cap at 20 and lower the price (at $149 it is $7.45 per deal); (c) keep both and sell the annual pass only as "many launches in one year" with per-deal math shown honestly. Architect recommends (a). Until decided, Backend builds with `FOUNDING_ANNUAL_MAX_DEALS` 20 and `FOUNDING_ANNUAL_PRICE_CENTS` 19900, and the config test for rule 3 is written as `it.todo`. |
+| OQ-76 | Is the Founding Annual Pass still limited to the first 20 founders (`FOUNDING_ANNUAL_SEATS` 20), or open to everyone? The founder's answer to "seats or deals" was "deals". It did not say whether seats also stay. | Keep 20 seats (the "Founding" name needs a cohort). Config constant, so changing it is one line. |
 
 ## 8. Approval record
 
 | Role | Decision | Date |
 |---|---|---|
-| Founder | Direction decided 5 Dec 2026. Design pending | |
+| Founder | Direction decided 5 Dec 2026. Design accepted 6 Dec 2026 with ADR-039. OQ-75 and OQ-76 open | 6 Dec 2026 |
 | Principal Software Architect | Proposed | 5 Dec 2026 |
 | QA / Security | Pending review | |
 
