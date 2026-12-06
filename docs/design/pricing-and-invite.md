@@ -1,6 +1,6 @@
 # Pricing and invite-first deals
 
-Status: design specification and final editorial copy, 5 December 2026. Not implemented or launch-approved. Founder decisions 1–6 override the old free-first-listing and $39 model. PRD/FES change control remains with Architect. Sources: AGENTS.md §§2,5,8,11; PRD US-01/02/05, R17/R22/R25/R28, K3, §8.5; FES-001 §§6–11,14.3,16,19,21; accessibility-checklist.md; launch/founding-30-offer.md and outreach-variants.md (superseded commercial copy); proposed ADR-034 in PR #112 (not approved).
+Status: revised design and editorial specification, 6 December 2026. Not implemented or launch-approved. ADR-034 and ADR-035 mechanisms remain proposed until approved. Founder decisions 1–6 override the old free-first-listing and $39 model. PRD/FES change control remains with Architect. Sources: AGENTS.md §§2,5,8,11; PRD US-01/02/05, R17/R22/R25/R28, K3, §8.5; FES-001 §§6–11,14.3,16,19,21; accessibility-checklist.md; launch/founding-30-offer.md and outreach-variants.md (superseded commercial copy); proposed invite ADR-034 in PR #112 and pass ADR-035 in PR #113 (not approved).
 
 ## 1. Product and information architecture
 
@@ -26,12 +26,12 @@ Reading order:
 | Campaign Pass | Founding Annual Pass |
 |---|---|
 | $49.00 USD once | $199.00 USD for 12 months |
-| One launch, up to 5 deals | Unlimited active deals during the 12-month term |
+| One launch, up to 5 deals | Up to 10 active deals per offer for 12 months; no proposed annual total-deal cap |
 | $49.00 for one deal; $9.80 per deal if all five are used | Available to the first 20 founders |
 | Creator fees are separate | Example: 5 deals = $39.80 each; 20 deals = $9.95 each |
 | No claim of automatic renewal or launch duration | Examples are not forecasts or minimum usage |
 
-Campaign examples for 1–5 deals: $49.00, $24.50, $16.33 (rounded), $12.25, $9.80. Annual examples divide the annual fee by actual number of deals; no invented cap, no zero-deal division, no promise of savings. At five full Campaign Pass purchases ($245.00), the annual fee is $46.00 lower, but only if the founder actually needs five separate launches and qualifies. Do not use this as a promotional badge. Prices/capacity from server config in integer cents; proposed names CAMPAIGN_PASS_PRICE_CENTS=4900, CAMPAIGN_PASS_MAX_DEALS=5, FOUNDING_ANNUAL_PASS_PRICE_CENTS=19900, FOUNDING_ANNUAL_PASS_SEAT_LIMIT=20, FOUNDING_ANNUAL_PASS_MONTHS=12. Backend owns rounding and entitlement rules. Do not calculate payable totals in UI.
+Campaign examples for 1–5 deals: $49.00, $24.50, about $16.34 (rounded UP for this illustration), $12.25, $9.80. Mathematical qualification: $49.00 / 3 = $16.333…; conventional half-up to the nearest cent gives $16.33, while $16.34 is a ceiling. Do not falsely call $16.34 half-up. Final monetary calculations remain integer cents through money.ts; founder/QA to confirm illustration policy. Annual examples divide the annual fee by actual number of deals; up to 10 active deals per offer but no invented overall annual deal cap, no zero-deal division, no promise of savings. At five full Campaign Pass purchases ($245.00), the annual fee is $46.00 lower, but only if the founder actually needs five separate launches and qualifies. Do not use this as a promotional badge. Prices/capacity from server config in integer cents; ADR-035 names CAMPAIGN_PASS_PRICE_CENTS=4900, CAMPAIGN_PASS_MAX_DEALS=5, FOUNDING_ANNUAL_PRICE_CENTS=19900, FOUNDING_ANNUAL_SEATS=20, FOUNDING_ANNUAL_MONTHS=12; existing MAX_SLOTS_PER_OFFER=10 applies per offer. No differently named replacement constants. Backend owns rounding and entitlement rules. Do not calculate payable totals in UI.
 
 Shared copy: “The pass covers access to {{brand}}. Creator fees are separate. You agree the amount with each creator and pay them directly. We do not hold or transfer creator payments.” Counsel O-21 review required. Show actual seller identity and refund terms before purchase, not invented placeholders in live UI. Seller line template: “Sold by {approved_seller_display_name}. See refund terms.” Merchant-of-record legal identity must be reconciled with O-20 by Founder/counsel; no payment-provider brand in product copy. Tax line: “Any applicable tax and the final total are shown before you pay.” Counsel review required. Refund policy for the new passes is undecided; do not reuse the old zero-applicant extension or promise refunds. Block live checkout until approved terms and seller disclosure are available.
 
@@ -61,7 +61,7 @@ Return screen must not infer purchase from URL or browser success. Server-verifi
 - Error: “We couldn't confirm your purchase. Don't pay again until we check.” Primary: Check purchase status; quiet support link.
 - Already purchased: show existing entitlement, no second checkout.
 - Offline: “Reconnect to check your purchase.” No queued charge.
-- Refunded/revoked: “This pass is no longer active.” Primary: View your offers; no automatic loss of existing deal records. Entitlement/refund behavior requires decision.
+- Payment reversed / access ended: “This pass is no longer active.” Primary: View your offers; no automatic loss of existing deal records. Entitlement/refund behavior requires decision.
 - Permission denied: “Sign in with the account used for this purchase.” No order details exposed.
 
 ## 5. Creator invite on phone
@@ -80,24 +80,25 @@ H1 You're invited to a paid deal
 [ Due               {date} ]
 [ Usage rights      {rights} ]
 [ Payment           {agreed_timing} ]
-[ Read full terms ▾ ]
+[ Full frozen terms visible: bonus conditions, deadlines, rights, disclosure, cancellation and payment ]
 [ Accept invite ]   (one ink button)
 Decline invite       (underlined secondary)
 You pay nothing to accept.
 The founder pays you directly.
 ```
-Base fee and cap from frozen terms, not invented. If conditional, state conditions beside amount. Expand full terms in place with accessible disclosure; include bonus thresholds, eligibility, windows, caps, rights, disclosure, cancellation and direct payment. Never hide material terms behind tooltip. For UGC production, no results-gated base fee. Founder identity and product visible from authorized invite preview only, no unsupported trust badge. No public indexing; no third-party scripts or prefetch; private no-store and no-referrer. Do not expose recipient email to unauthenticated token holder; masked hint only if approved. Do not show other invitees.
+Base fee and cap from frozen terms, not invented. If conditional, state conditions beside amount. Render ALL frozen terms visibly by default ABOVE Accept in reading and focus order, including bonus thresholds, eligibility, windows, caps, rights, disclosure, cancellation, dispute handling and direct payment. No accordion, disclosure or tooltip may hide material terms. For UGC production, no results-gated base fee. Founder identity and product visible from authorized invite preview only, no unsupported trust badge. No public indexing; no third-party scripts or prefetch; private no-store and no-referrer. Follow proposed ADR-034: show the masked invited-address hint (for example j***@example.com) in sign-in and wrong-account states; never disclose the full recipient address. Invite token is not an authentication credential. Do not show other invitees.
 
-Accept when signed out: “Confirm your email to accept this invite.” Primary: Send me a sign-in link. No editable recipient field under proposed locked-email rule. After send: “Check your email. We sent a sign-in link to the address this invite was sent to. It works for 15 minutes.” Primary: Open Mail if supported; otherwise Send link again when allowed. Quiet Wrong email? Ask the founder to send a new invite. No countdown timer; show resend availability in words. Auth link can open another browser; signed return context must be approved for invite routes, no raw token in analytics. On return show same terms, primary Accept invite; no mutation from opening auth link. If already signed in correctly, direct accept POST. Then “Invite accepted. Confirm the terms before you start work.” Primary: Review and confirm terms. Do not merge acceptance and R22 confirmation without founder ruling.
+Accept when signed out: “Confirm your email to accept this invite.” Primary: Send me a sign-in link. No editable recipient field under proposed locked-email rule. After send: “We sent a sign-in link to {masked_invited_email}. It works for 15 minutes.” Masking is supplied by the server. Primary: Open Mail if supported; otherwise Send link again when allowed. Quiet Wrong email? Ask the founder to send a new invite. No countdown timer; show resend availability in words. Auth link can open another browser; signed return context must be approved for invite routes, no raw token in analytics. On return show same terms, primary Accept invite; no mutation from opening auth link. If already signed in correctly, direct accept POST. Then “Invite accepted. Confirm the terms before you start work.” Primary: Review and confirm terms. Do not merge acceptance and R22 confirmation without founder ruling.
 
 | State | Copy / primary action |
 |---|---|
 | Loading | Loading your invite…; skeleton, no amounts guessed. |
 | Valid | You're invited to a paid deal / Accept invite. |
-| Expired | This invite has expired. Ask the founder for a new link. No accept action. |
-| Revoked/invalid | This invite is no longer available. Ask the founder for a new link. Avoid distinguishing unknown tokens. |
-| Already accepted (authorized) | You've accepted this invite. / Go to your deal. |
-| Wrong account | This invite was sent to a different email address. / Switch account. |
+| Expired, founder-authorized status | This invitation expired on {expiry_date}. / Send a new invite if allowed. |
+| Revoked, founder-authorized status | You cancelled this invitation. / Back to offer. |
+| Public expired / revoked / consumed / invalid | This invitation is no longer open. Ask the founder for a new link. No action; identical response for all four cases. |
+| Already accepted (authenticated invitee) | You've already accepted this invitation. / Go to your deal. No second accept. |
+| Wrong account | This invitation was sent to {masked_invited_email}. You're signed in with another account. / Switch account. No unmasked address or override. |
 | Paused or unavailable | This deal isn't available to accept right now. / Try again, only if retryable. |
 | Decline | Decline this invite? You won't be able to accept this link afterwards. / Decline invite; quiet Cancel. |
 | Declined | Invite declined. No work is expected from you. No further CTA. |
@@ -140,7 +141,7 @@ Use stable IDs below in the existing copy modules; brand interpolation from BRAN
 | pricing.campaign.detail | One launch. Up to {max_deals} deals. |
 | pricing.campaign.math | {per_deal} per deal if you use all {max_deals}. |
 | pricing.annual.name | Founding Annual Pass |
-| pricing.annual.detail | Unlimited active deals for {months} months. Available to the first {seat_limit} founders. |
+| pricing.annual.detail | Up to {max_active_deals_per_offer} active deals per offer for {months} months. {founder_seats} founder seats. Pending founder confirmation: seats vs deals. |
 | pricing.annual.math | At {example_deals} deals, that's {per_deal} per deal. |
 | pricing.separate | Creator fees are separate. You pay each creator directly. |
 | pricing.pilot | We're preparing a small pilot. Pass purchases are not open yet. |
@@ -150,7 +151,7 @@ Use stable IDs below in the existing copy modules; brand interpolation from BRAN
 | invite.decline | Decline invite |
 | invite.no_fee | You pay nothing to accept. |
 | invite.accepted | Invite accepted. Confirm the terms before you start work. |
-| invite.expired | This invite has expired. Ask the founder for a new link. |
+| invite.expired | This invitation is no longer open. Ask the founder for a new link. |
 | founder.invite.title | Send an invite |
 | founder.invite.email | Creator email |
 | founder.invite.cta | Send invite |
@@ -160,11 +161,11 @@ Use stable IDs below in the existing copy modules; brand interpolation from BRAN
 | auth.invite.sent | Check your email. Your sign-in link works for 15 minutes. |
 | auth.invite.expired | That sign-in link expired. Send a new one. |
 | evidence.youtube.pending | YouTube check pending |
-| evidence.youtube.verified | Live post checked via YouTube API |
+| evidence.youtube.verified | Live on YouTube, checked {date} |
 | evidence.youtube.failed | We couldn't check this post on YouTube. |
-| evidence.other | Creator-reported. Automatic post checks aren't available for this platform. |
+| evidence.other | Creator-reported. We have not independently checked whether this post is live. |
 
-YouTube label only after official API result proves post is live, not creator ownership, performance or payment. Until integration verified, use creator-reported even for YouTube. No scraping. Other platforms remain creator-reported until approved API access exists.
+Show “Live on YouTube, checked {date}” only after a successful official API check with actual server-recorded check date. It does not establish creator ownership, performance or payment. Until integration verified, use creator-reported even for YouTube. No scraping. Other platforms remain creator-reported until approved API access exists.
 
 ### Creator invitation email
 
@@ -183,7 +184,7 @@ Review the full terms before deciding. You pay nothing to accept. The founder pa
 
 [Review invite]({invite_url})
 
-This invite is for the email address it was sent to. It expires on {expiry_date}, if an expiry is confirmed by the server. If you weren't expecting it, you can ignore it.
+This invite is for the email address it was sent to. If an expiry is provided, render a separate sentence: “This invitation expires on {expiry_date}.” If you weren't expecting the email, you can ignore it. Never send conditional instructions as literal email text.
 
 {{brand}}
 
@@ -207,7 +208,7 @@ Hi {first_name}, I'm {sender_name}, building {{brand}}. I'm writing because {rea
 
 We're preparing a small pilot for founders who already know the creators they'd like to work with. The idea is to set the work and pay up front, send a private invite and pay the creator directly.
 
-The planned Campaign Pass is $49.00 for one launch with up to five deals. The planned Founding Annual Pass is $199.00 for 12 months, with unlimited active deals, for the first 20 founders. Creator fees are separate. Purchases aren't open yet.
+The planned Campaign Pass is $49.00 for one launch with up to five deals. The planned Founding Annual Pass is $199.00 for 12 months, with up to 10 active deals per offer and 20 founder seats (pending founder confirmation: seats vs deals). Creator fees are separate. Purchases aren't open yet.
 
 Would you like to see the pilot when it's ready? If you'd rather not hear from me, say so and I won't write again.
 
@@ -232,6 +233,25 @@ Design review only; no rendered UI or assistive technology tests performed.
 
 ## 9. Decisions and implementation handoff
 
-Approved: two products/prices/capacity, invite-first front door, default-off flags, YouTube-only official verification, design bar. Proposed: route names, config identifiers, layout and state copy, example arithmetic, ADR-034 mechanics. Open: launch duration, deal quota consumption/restoration, annual start/end and renewal, seat allocation/refund/repurchase, existing free/rebook entitlement migration, tax/seller/refund policy, actual checkout approval, invite expiry and locked-email rules, decline/revoke and rate limits, signed return allowlist, optional note, historical application visibility. Do not invent defaults for money or legal policy. Founder/Architect resolve; Backend enforces entitlements, flags, token and email lifecycle, verification; Frontend implements registered components and copy; QA verifies actual behavior; Content/counsel approve legal lines and opt-out; Ops verifies hosting/pricing facts and delivery. Hosting not selected or researched here. No claims of current vendor prices or latency.
+Founder decisions: two pass products and prices, 20 founder seats pending clarification of seats vs deals, invite-first front door, default-off flags, YouTube-only official verification and design bar. ADR-034/035 mechanics and identifiers are proposals, not approved runtime contracts. Proposed: route names, config identifiers, layout and state copy, example arithmetic, ADR-034 mechanics. Open: launch duration, deal quota consumption/restoration, annual start/end and renewal, seat allocation/refund/repurchase, existing free/rebook entitlement migration, tax/seller/refund policy, actual checkout approval, invite expiry and locked-email rules, decline/revoke and rate limits, signed return allowlist, optional note, historical application visibility. Do not invent defaults for money or legal policy. Founder/Architect resolve; Backend enforces entitlements, flags, token and email lifecycle, verification; Frontend implements registered components and copy; QA verifies actual behavior; Content/counsel approve legal lines and opt-out; Ops verifies hosting/pricing facts and delivery. Hosting not selected or researched here. No claims of current vendor prices or latency.
 
 No PRD/FES edits, code, schema, payment calls or emails sent. docs/STATUS.md and docs/components.md not found on inspected main; release-gate L-01/L-03 remain unverified. Local lint/typecheck/tests unavailable through repository connector; CI required. Design sign-off remains pending rendered review.
+
+
+## 10. Revised screens and editorial handoff — 6 December
+
+**Review resolution:** S1 $16.34 is an upward illustrative estimate rather than conventional half-up ($16.33); the contradiction is flagged for founder/QA. S2 masked email and uniform public closed-link state follow proposed ADR-034. S3 constant identifiers follow proposed ADR-035. S4 annual copy uses up to 10 active deals per offer and **20 founder seats — pending founder confirmation: seats vs deals**. S5 full terms are visible above Accept.
+
+**Checkout policy placeholders (not approved, do not publish as policy):**
+- Refund terms: **[FOUNDER PLACEHOLDER: refund eligibility, request channel, deadlines, exclusions and effect on active deals. No refund promise.]**
+- Seller disclosure: **[FOUNDER PLACEHOLDER: verified legal seller / merchant-of-record identity, jurisdiction and contact. No unapproved provider name.]**
+- Renewal: **[FOUNDER PLACEHOLDER: whether renewal is offered, how consent is collected, price and what happens when 12 months end. Do not claim automatic renewal.]**
+- Do not enable purchase until founder and counsel approve these terms and the actual checkout is verified.
+
+**Homepage / S-01 while both flags default OFF:** Eyebrow “Paid creator work, clear from the start.” H1 “Know who you want to work with? Start with a clear offer.” Lead “Set the work, pay and deadlines. Invite a creator privately. They see the terms before deciding.” One primary button “Create an offer” when the invite builder exists; while the pilot is unavailable use “See how it works” with no fake registration path. Underlined “See pricing” link. Creator instruction “Received an invite? Open the link in your email.” Trust line “Founders pay creators directly. Creator fees are separate from pass prices.” No Browse, Apply, public offer counts or teaser while flags OFF; keep underlying board and queue code. The live homepage is not changed by this document PR.
+
+**Evidence in UI:** successful official API: “Live on YouTube, checked {date}” with the actual check date. Every other platform, plus YouTube without a successful check: “Creator-reported. We have not independently checked whether this post is live.” No extrapolation to performance, ownership or payment.
+
+**Invite exceptions:** expired, revoked, accepted and invalid public links all read “This invitation is no longer open. Ask the founder for a new link.” Authenticated founder may see “This invitation expired on {expiry_date}” or “You cancelled this invitation”; authenticated invitee may see “You've already accepted this invitation. Go to your deal.” Wrong account: “This invitation was sent to {masked_invited_email}. You're signed in with another account.” Action “Switch account.” All states protect the full invited email.
+
+**Additional final-copy drafts:** see `docs/launch/invite-first-copy-119.md` for the three-email sequence, founder FAQ and missed-delivery explainer, and `docs/launch/landing-page-copy.md` for the homepage-specific replacement. These drafts need review before publication. 
