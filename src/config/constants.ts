@@ -95,3 +95,7 @@ export const TICK_BATCH_SIZE = 200;
 // fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
 export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
 export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
+
+// How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
+// C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
+export const RETURN_TO_TTL_MINUTES = 60;
