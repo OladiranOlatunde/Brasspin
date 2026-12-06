@@ -58,12 +58,17 @@ describe("render check", () => {
     expect(loading).not.toContain("<input");
   });
 
-  it("card states", () => {
+  it("empty states allow a page-level heading", () => {
+    expect(render(<EmptyState headingLevel="h1" title="Missing page" body="Try again." />)).toContain("<h1");
+  });
+
+  it("card states use level-two headings unless nested under a level-two section", () => {
     expect(render(<Card>Body</Card>)).toContain("Body");
     expect(render(<Card state={{ status: "loading" }}>Body</Card>)).not.toContain("Body");
     expect(render(<Card state={{ status: "loading" }} />)).toContain('aria-busy="true"');
     const empty = render(<Card state={{ status: "empty", title: "Nothing", body: "Why", action: <button type="button">Go</button> }} />);
-    expect(empty).toContain("<h3");
+    expect(empty).toContain("<h2");
+    expect(render(<Card emptyHeadingLevel="h3" state={{ status: "empty", title: "No offers", body: "Try another filter." }} />)).toContain("<h3");
     expect(empty).toContain("Go");
     const err = render(<Card state={{ status: "error", message: "Failed" }} />);
     expect(err).toContain('role="alert"');
