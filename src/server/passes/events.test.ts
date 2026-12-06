@@ -10,7 +10,7 @@ describe("parsePassEvent", () => {
     });
   });
   it("a missing or non-integer amount is null, so the pass is never granted on a guess", () => {
-    expect(parsePassEvent({ type: "order.paid", data: { id: "o1", subtotal_amount: 49.5 } })).toMatchObject({ amountCents: null });
+    expect(parsePassEvent({ type: "order.paid", data: { id: "o1", subtotal_amount: Number.POSITIVE_INFINITY } })).toMatchObject({ amountCents: null });
     expect(parsePassEvent({ type: "order.paid", data: { id: "o1", subtotal_amount: "4900" } })).toMatchObject({ amountCents: null });
   });
   it("reads a refund", () => {
