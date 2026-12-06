@@ -1,3 +1,4 @@
+import type { InviteRepository } from "@/server/invites/repository";
 import {
   APPLICATION_AUTO_CLOSE_DAYS,
   DELIVERABLE_FIX_SILENCE_DAYS,
@@ -30,7 +31,8 @@ export type StepName =
   | "deliverable_approve_on_silence"
   | "deliverable_reject_on_silence"
   | "extension_auto_grant"
-  | "youtube_live_check";
+  | "youtube_live_check"
+  | "invite_expiry";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -45,6 +47,8 @@ export type TickDeps = {
   deliverables: DeliverableRepository;
   // The YouTube post-live check (founder decision 3). Left out, the step does nothing.
   liveCheck?: LiveCheckDeps;
+  // Invitations (ADR-034). Left out, the step does nothing.
+  invites?: Pick<InviteRepository, "expirePending">;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -142,6 +146,14 @@ export function createTickService(deps: TickDeps) {
             limit,
             requestId,
           });
+        },
+      },
+      {
+        // ADR-034: an invitation nobody answered in 14 days becomes expired. No deal exists to cancel.
+        step: "invite_expiry",
+        run: async () => {
+          if (!deps.invites) return 0;
+          return (await deps.invites.expirePending({ now, limit, requestId })).length;
         },
       },
       {

@@ -306,3 +306,19 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Copy distinguishes “marked as paid” from creator-confirmed receipt. Completed states link to the receipt screen. Disputed states link to the ADR-010/027 resolution UI.
 - Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
 - Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
+
+## backend/invite-first (F, ADR-034 proposed)
+
+**What.** Invite-first deals (founder decision 1, 5 Dec): a founder invites an address to a live offer, the creator opens the link, signs in as that address and accepts. Only the accept makes a deal, in `awaiting_confirmation` (R22: the creator still confirms the frozen terms). An unaccepted invite never creates a deal and becomes `expired` on the tick.
+
+**Locked rules built.** 128-bit single-use token (16 random bytes, base64url, 22 chars) stored as SHA-256 only; expiry 14 days; at most 10 pending invites per offer (SQL gate in the insert, plus a rank-based clean-up so concurrent creates cannot exceed it); invite emails go through `notifications_outbox` (template `invite.send`, key `invite:<id>:send:<n>`); audit rows for create, resend, revoke, decline, stop, accept and expire.
+
+**Files.** `drizzle/0009_invite_first.sql`, `src/db/schema/invites.ts`, `src/server/invites/*` (token, repository, service, handlers, runtime), `src/server/domain/invite-input.ts`, `src/app/api/v1/offers/[offerRef]/invites/**`, `src/app/api/v1/invites/[token]/**`, tick step `invite_expiry`, constants `INVITE_*`, env `INVITE_HASH_SECRET`, `docs/LANES.md` (Backend owns `src/config/**`).
+
+**Defaults I chose (not founder-set, OQ-68):** max 3 sends per invite, 60 minute resend cooldown, 20 invites per founder per day, 3 invites per address per day, 30 token lookups per IP per minute. Constants in `src/config/constants.ts`.
+
+**Not done / skipped.** Nullable `deals.creator_id` was not added: acceptance creates the deal, so no deal ever exists without a creator. Entitlement checks on invite and accept arrive with the passes PR. No UI (Frontend).
+
+**Risk.** The raw token is in the outbox payload until Emails sends the message. Emails should blank `payload.token` after a successful send. Needs another lane: Emails (`invite.send` template, blank token after send), Ops (`INVITE_HASH_SECRET` >= 32 chars in `.env.example` and the hosts), Frontend (invite landing page, founder invite panel), QA (token replay and cap tests exist for the service; E2E not written).
+
+**Verified.** lint clean, typecheck clean, full test run with a local Postgres: 122 files, 5209 passed, 5 expected fail, 55 todo.

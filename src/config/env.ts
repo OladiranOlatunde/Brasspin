@@ -161,3 +161,18 @@ export function readReturnToEnv(source: Source = process.env): ReturnToEnv {
   }
   return { secret: parsed.data.RETURN_TO_SECRET };
 }
+
+export type InviteEnv = { hashSecret: string; databaseUrl: string };
+
+const inviteSchema = z.object({ INVITE_HASH_SECRET: z.string().min(32), DATABASE_URL: z.url() });
+
+// The key for the invitee-address hash (ADR-034) and the database. Read per request, never at
+// import. Names the variable, never its value.
+export function readInviteEnv(source: Source = process.env): InviteEnv {
+  const parsed = inviteSchema.safeParse({ INVITE_HASH_SECRET: source.INVITE_HASH_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { hashSecret: parsed.data.INVITE_HASH_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}

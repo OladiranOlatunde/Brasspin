@@ -80,6 +80,9 @@ export const DELIVERABLE_STATUSES = [
 // link is not a video.
 export const POST_LIVE_STATUSES = ["live", "not_live", "unknown"] as const;
 
+// An invite is created `pending`; every other status is final.
+export const INVITE_STATUSES = ["pending", "accepted", "declined", "revoked", "expired"] as const;
+
 export const CLICK_UA_CLASSES = ["browser", "bot", "preview", "unknown"] as const;
 export const CLICK_KINDS = [
   "view",
@@ -169,4 +172,5 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 export type DealStatus = (typeof DEAL_STATUSES)[number];
 export type PostPlatform = (typeof POST_PLATFORMS)[number];
 export type PostLiveStatus = (typeof POST_LIVE_STATUSES)[number];
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
 export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];
