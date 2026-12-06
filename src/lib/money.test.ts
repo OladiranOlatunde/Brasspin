@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd, isCents } from "@/lib/money";
+import { addCents, formatUsd, formatUsdInput, isCents, parseUsdInput } from "@/lib/money";
 
 describe("formatUsd", () => {
   it("always shows two decimals", () => {
@@ -37,5 +37,36 @@ describe("isCents", () => {
     expect(isCents(Number.MAX_SAFE_INTEGER + 1)).toBe(false);
     expect(isCents("2500")).toBe(false);
     expect(isCents(null)).toBe(false);
+  });
+});
+
+describe("integer cent helpers", () => {
+  it("adds signed cents without leaving the safe integer range", () => {
+    expect(addCents(100, -25)).toBe(75);
+    expect(() => addCents(Number.MAX_SAFE_INTEGER, 1)).toThrow(RangeError);
+  });
+
+  it("parses decimal input exactly into signed cents", () => {
+    expect(parseUsdInput("12.34")).toBe(1234);
+    expect(parseUsdInput("-0.05")).toBe(-5);
+    expect(parseUsdInput("12")).toBe(1200);
+    expect(parseUsdInput("12.345")).toBeNull();
+    expect(parseUsdInput("90071992547410.00")).toBeNull();
+  });
+
+  it("formats input cents without floating point", () => {
+    expect(formatUsdInput(1234)).toBe("12.34");
+    expect(formatUsdInput(-5)).toBe("-0.05");
+    expect(() => formatUsdInput(1.5)).toThrow(RangeError);
+  });
+});
+
+describe("divideCentsRounded", () => {
+  it("rounds half up to whole cents", async () => {
+    const { divideCentsRounded } = await import("@/lib/money");
+    expect(divideCentsRounded(1000, 3)).toBe(333);
+    expect(divideCentsRounded(1001, 2)).toBe(501);
+    expect(divideCentsRounded(0, 4)).toBe(0);
+    expect(() => divideCentsRounded(100, 0)).toThrow(RangeError);
   });
 });
