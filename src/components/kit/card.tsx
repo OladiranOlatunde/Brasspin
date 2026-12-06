@@ -14,10 +14,11 @@ type CardProps = {
   state?: CardState;
   children?: ReactNode;
   className?: string;
+  emptyHeadingLevel?: "h2" | "h3";
 };
 
 // Flat surface with a hairline border and no shadow (FES-001 DR-05, DR-28).
-export function Card({ state = { status: "ready" }, children, className }: CardProps) {
+export function Card({ state = { status: "ready" }, children, className, emptyHeadingLevel = "h2" }: CardProps) {
   return (
     <section
       aria-busy={state.status === "loading" || undefined}
@@ -32,7 +33,7 @@ export function Card({ state = { status: "ready" }, children, className }: CardP
         </div>
       ) : null}
       {state.status === "empty" ? (
-        <EmptyState title={state.title} body={state.body} action={state.action} headingLevel="h3" />
+        <EmptyState title={state.title} body={state.body} action={state.action} headingLevel={emptyHeadingLevel} />
       ) : null}
       {state.status === "error" ? (
         <div className="p-4 sm:p-6">
