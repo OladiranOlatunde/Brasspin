@@ -362,3 +362,33 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Route audit (OQ-56, OQ-60): every mutating route file is now listed with its protection in `src/server/http/mutating-routes.test.ts`, which fails when a new mutating route is unclassified. Gaps found and fixed: `POST /api/v1/offers` and `POST /api/v1/applications/{id}/decline` ignored `Idempotency-Key`; they now honour it when sent (not required: OQ-56 requires it only on publish and payment-adjacent POSTs). No route lacked an Origin check. Cron tick (secret, OQ-60) and the payment webhook (signature) are exempt by design; Auth.js uses its own CSRF token.
 - Audit log entries (task 8): invite create/resend/revoke/decline/stop/accept/expire and pass create/grant/refunded/expire/hold_expired/checkout_expired, plus problem rows (`refund_due`, `amount_mismatch`, `duplicate_payment`), are written in the same statement as the change.
 - `docs/B9_MONEY_DECISIONS.md`: the decisions I need before building statements, payment handshake, disputes, receipts and event ingest. Stopped on those items only.
+
+## frontend/receipts (B7.4)
+
+- Added creator/founder private receipt routes and public `/r/[id]` route. The public route hides the receipt unless the sample publication state is selected and is always noindex.
+- Receipt card contains parties, dates, approved deliverables, views/clicks/signups/customers/revenue, source labels, payment timeliness, amount visibility, confirmation, short hash and the limitation copy.
+- Creator public toggle and founder spend toggle default off; image hide-amount setting defaults off in private creator view and on for public sharing. Share tools include copy link, SVG image download, X and LinkedIn links. Feedback is yes/no only; public count appears only on the public receipt sample.
+- All values are sample/local UI state; there is no API, signed hash, persistence, public consent enforcement or founder/creator synchronization.
+- Needs another lane: Backend receipt reads, signing, privacy permissions, aggregates and persisted feedback; QA image/privacy/share tests (tests/ outside this lane). Rebook page is in the next B7 task.
+
+## frontend/rebook (B7.5)
+
+- Requirement: F-20 / US-14 rebook, FES-001 §17.9. Added founder route `/founder/deals/[dealId]/rebook` and creator invitation route `/creator/invitations/[inviteId]`.
+- Founder sample starts from a prior deal, shows a pre-assigned creator, prior terms and a carried sample learning note, and lets the founder edit deliverable count, date and integer-cent pay before inviting. It states the invitation is private and free.
+- Creator sample sees the fresh terms and can accept or decline; decline copy states no reliability event is logged. The sample screens do not exchange private terms through browser storage. Founder and creator decisions are in-memory demonstrations only; they are not durable deal state or delivery.
+- OQ-46 remains open and is explicitly marked as blocking in the PR: it does not define which offer is cloned or how rebooks interact with offer slots. The backend must resolve this before durable deal creation. The sample UI does not assume a data-model answer.
+- Needs another lane: Backend for completed-deal eligibility, removed/disputed creator guards, term cloning and draft creation, private invitation delivery, audited accept/decline transitions, cancellation reason, and durable note/invitation persistence. QA for transition, authorization and reliability-event tests.
+
+## frontend/creator-kit (B7.6)
+
+- Requirement: F-26 / US-07 Creator Kit, PRD §7.6.1 and US-07 Creator Kit scenario; FES-001 §12.1 workspace tabs and §17.3.
+- Added a reachable sample creator kit from the creator deals dashboard. The kit renders the nine required blocks, each with a copy control, and formats brief and template blocks deterministically from the existing Pocketbook CLI mock offer.
+- No selected founder angle, Proof Vault links, promo code or CTA exists in this fixture, so those blocks say that the values are absent. The sample link is labelled as a placeholder. The page says the kit is sample data and includes the guardrail: “Use your own voice. This is a guardrail, not a script.”
+- Needs another lane: Backend for authenticated deal kit API, deterministic generation from accepted terms, link/code, source-version updates and Kit updated state. Creator workspace tab navigation is not wired to real deal data. QA for copy-action behavior, access control and kit determinism; Designer for UI review.
+
+## frontend/alert-preferences (B7.7)
+
+- Requirements: US-03 alerts signup / F-07; US-15 edge case allowing founders to unsubscribe from results emails while transactional statement and payment emails continue; FES-001 §17.12.
+- Founder `/founder/settings` presents the Day 7/14 results-email toggle separately from always-on deal/account email categories. Creator `/creator/settings/alerts` is linked from `/creator/profile`, uses unchecked-by-default consent and an email field, and explains the double-opt-in requirement.
+- Both screens are frontend samples only. They do not call the alert subscription API, save settings, send confirmation mail or persist email addresses. The UI reports that no service action occurred.
+- Needs another lane: Backend for account preference storage and update API, creator double-opt-in subscription/confirm/unsubscribe wiring, and durable email preference enforcement in the outbox. QA for consent state, no enumeration, double opt-in, unsubscribe, and preserving transactional email after results opt-out.
