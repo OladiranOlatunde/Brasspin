@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, readAuthEnv, readRateLimitEnv, readTrackingEnv } from "@/config/env";
+import { EnvError, readAuthEnv, readRateLimitEnv, readReturnToEnv, readTrackingEnv } from "@/config/env";
 
 const SECRET = "s".repeat(40);
 const VALID = {
@@ -153,5 +153,22 @@ describe("readYoutubeApiKey", () => {
   });
   it("returns the trimmed key", () => {
     expect(readYoutubeApiKey({ YOUTUBE_API_KEY: " abc " })).toBe("abc");
+  });
+});
+
+describe("readReturnToEnv", () => {
+  it("returns the signing secret", () => {
+    expect(readReturnToEnv({ RETURN_TO_SECRET: "r".repeat(32) })).toEqual({ secret: "r".repeat(32) });
+  });
+
+  it.each([undefined, "", "short", "r".repeat(31)])("rejects %j and names the variable only", (value) => {
+    try {
+      readReturnToEnv({ RETURN_TO_SECRET: value });
+      throw new Error("expected an EnvError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvError);
+      expect((error as EnvError).variables).toEqual(["RETURN_TO_SECRET"]);
+      expect((error as EnvError).message).not.toContain("short");
+    }
   });
 });

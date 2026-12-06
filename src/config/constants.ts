@@ -108,3 +108,7 @@ export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
 // live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
 export const LIVE_CHECK_MAX_AGE_DAYS = 7;
 export const LIVE_CHECK_RECHECK_HOURS = 6;
+
+// How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
+// C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
+export const RETURN_TO_TTL_MINUTES = 60;
