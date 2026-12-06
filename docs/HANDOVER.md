@@ -236,3 +236,10 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Creator sample sees the fresh terms and can accept or decline; decline copy states no reliability event is logged. The sample screens do not exchange private terms through browser storage. Founder and creator decisions are in-memory demonstrations only; they are not durable deal state or delivery.
 - OQ-46 remains open and is explicitly marked as blocking in the PR: it does not define which offer is cloned or how rebooks interact with offer slots. The backend must resolve this before durable deal creation. The sample UI does not assume a data-model answer.
 - Needs another lane: Backend for completed-deal eligibility, removed/disputed creator guards, term cloning and draft creation, private invitation delivery, audited accept/decline transitions, cancellation reason, and durable note/invitation persistence. QA for transition, authorization and reliability-event tests.
+
+## frontend/creator-kit (B7.6)
+
+- Requirement: F-26 / US-07 Creator Kit, PRD §7.6.1 and US-07 Creator Kit scenario; FES-001 §12.1 workspace tabs and §17.3.
+- Added a reachable sample creator kit from the creator deals dashboard. The kit renders the nine required blocks, each with a copy control, and formats brief and template blocks deterministically from the existing Pocketbook CLI mock offer.
+- No selected founder angle, Proof Vault links, promo code or CTA exists in this fixture, so those blocks say that the values are absent. The sample link is labelled as a placeholder. The page says the kit is sample data and includes the guardrail: “Use your own voice. This is a guardrail, not a script.”
+- Needs another lane: Backend for authenticated deal kit API, deterministic generation from accepted terms, link/code, source-version updates and Kit updated state. Creator workspace tab navigation is not wired to real deal data. QA for copy-action behavior, access control and kit determinism; Designer for UI review.
