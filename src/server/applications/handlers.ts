@@ -96,15 +96,18 @@ export function createApplicationHandlers(deps: ApplicationHandlerDeps) {
       if (who instanceof Response) return who;
       if (!UUID.test(applicationId)) return errorResponse({ code: "not_found", message: "Application not found.", requestId });
 
-      // Decline takes no body; anything sent is refused so nothing is silently ignored.
-      const body = await readOptionalJson(request);
-      if (!body.ok) return invalid(requestId, [body.detail]);
-      if (typeof body.value !== "object" || body.value === null || Object.keys(body.value).length > 0) {
-        return invalid(requestId, [{ field: "body", rule: "unknown_field", message: "This request takes no body." }]);
-      }
+      // Honoured when sent (OQ-56 route audit): a retry of a lost answer gets the first answer back.
+      return deps.idempotency({ userId: who.userId, request, requestId, required: false }, async () => {
+        // Decline takes no body; anything sent is refused so nothing is silently ignored.
+        const body = await readOptionalJson(request);
+        if (!body.ok) return invalid(requestId, [body.detail]);
+        if (typeof body.value !== "object" || body.value === null || Object.keys(body.value).length > 0) {
+          return invalid(requestId, [{ field: "body", rule: "unknown_field", message: "This request takes no body." }]);
+        }
 
-      const result = await deps.service.declineApplication(who.userId, applicationId, requestId);
-      return result.ok ? json(200, result.value, PRIVATE) : failure(result, requestId);
+        const result = await deps.service.declineApplication(who.userId, applicationId, requestId);
+        return result.ok ? json(200, result.value, PRIVATE) : failure(result, requestId);
+      });
     },
   };
 }

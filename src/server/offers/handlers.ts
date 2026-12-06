@@ -74,14 +74,17 @@ export function createOfferHandlers(deps: OfferHandlerDeps) {
           { field: "content-type", rule: "content_type", message: "Send the request as application/json." },
         ]);
       }
-      const body = await readJson(request);
-      if (!body.ok) return invalid(requestId, [body.detail]);
+      // Honoured when sent (OQ-56 route audit): a retry of a lost answer must not create a second draft.
+      return deps.idempotency({ userId, request, requestId, required: false }, async () => {
+        const body = await readJson(request);
+        if (!body.ok) return invalid(requestId, [body.detail]);
 
-      const parsed = createOfferSchema.safeParse(body.value);
-      if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
+        const parsed = createOfferSchema.safeParse(body.value);
+        if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
 
-      const result = await deps.service.createOffer(userId, parsed.data, requestId);
-      return result.ok ? json(201, result.value) : failure(result, requestId);
+        const result = await deps.service.createOffer(userId, parsed.data, requestId);
+        return result.ok ? json(201, result.value) : failure(result, requestId);
+      });
     },
 
     // GET /api/v1/offers

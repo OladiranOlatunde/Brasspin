@@ -12,6 +12,7 @@ function build(
   overrides: Partial<TickRepository> = {},
   elapsed: () => number = () => 0,
   deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
+  applicationsEnabled?: () => boolean,
 ) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -46,6 +47,7 @@ function build(
     deliverables,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
+    applicationsEnabled,
     budgetMs: 1000,
     batchSize: 50,
   });
@@ -53,6 +55,19 @@ function build(
 }
 
 describe("tick service", () => {
+  it("T1: while APPLICATIONS_ENABLED is off the step runs, closes nothing and reports 0", async () => {
+    const { service, calls } = build({}, () => 0, new FakeDeliverableRepository(), () => false);
+    const report = await service.run();
+    expect(calls).not.toContain("application_auto_close");
+    expect(report.steps.find((step) => step.step === "application_auto_close")).toEqual({ step: "application_auto_close", status: "done", count: 0 });
+  });
+
+  it("T1: with the flag on, applications are auto-closed as before", async () => {
+    const { service, calls } = build({}, () => 0, new FakeDeliverableRepository(), () => true);
+    await service.run();
+    expect(calls).toContain("application_auto_close");
+  });
+
   it("runs the steps in order and reports each count", async () => {
     const { service, calls } = build();
     const report = await service.run();
