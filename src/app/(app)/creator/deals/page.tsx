@@ -62,6 +62,7 @@ export default async function CreatorDealsPage({ searchParams }: CreatorDealsPag
       <PageHeader title={shellCopy["nav.creator.deals"]} action={browse} />
       <div className="flex flex-col gap-6">
         <InlineNotice tone="info">{dashCopy["dash.mock.notice"]}</InlineNotice>
+        <div><Link href="/creator/deals/d3" className={buttonStyles({ variant: "secondary" })}>Open sample Creator Kit</Link></div>
         <OfflineBanner />
         <NextThingCard task={next} todayIso={SAMPLE_TODAY} quiet={{ body: quietBody }} />
         <TaskList tasks={others} hidden={hidden} allHref="/creator/deals" todayIso={SAMPLE_TODAY} />
