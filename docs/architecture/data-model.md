@@ -279,7 +279,7 @@ State machine: **Deal** (§5.3). `terms_snapshot` holds money in cents.
 | `application_id` | uuid | null, UQ, FK `applications(id)` | Null for free rebooks |
 | `rebooked_from_deal_id` | uuid | null, FK `deals(id)` | |
 | `startup_id` | uuid | NN, FK `startups(id)` | |
-| `creator_id` | uuid | NN, FK `creators(id)` | **Proposed (ADR-034, not approved):** nullable while `status = 'invited'`, with a CHECK that requires it in every other status, so an invite can exist before the creator has an account |
+| `creator_id` | uuid | NN, FK `creators(id)` | **Proposed (ADR-038, not approved):** nullable while `status = 'invited'`, with a CHECK that requires it in every other status, so an invite can exist before the creator has an account |
 | `status` | text | NN, default `'awaiting_confirmation'` (R9) | v1.2 CHECK in (`invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`, `measuring`, `awaiting_founder_review`, `statement_issued`, `paid_marked`, `completed`, `completed_unacknowledged`, `disputed`, `cancelled`, `lapsed`). The PRD default was `active`; R9 changes it. Free rebooks set `invited` explicitly |
 | `terms_snapshot` | jsonb | NN | Frozen at acceptance. **Money in cents.** |
 | `terms_hash` | text | NN | Must equal hash of `terms_snapshot` at settlement (INV-13) |
@@ -753,7 +753,7 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 | (application accepted) | `awaiting_confirmation` | Founder accepts | v1.2 (F-47, D-31). Slot taken. `confirm_by` is expected to be 72 h out (C-53). The schema default is now this state (R9) |
 | `awaiting_confirmation` | `active` | Creator confirms | Within 72 h (C-53). `confirmed_at` set. `tracking_links` rows are created here (R17, ADR-018) |
 | `awaiting_confirmation` | `expired_unconfirmed` | Timer | 72 h. Slot reopens. **No reliability event.** No tick step is listed for this (OQ-37) |
-| (invited) | `active` | Creator accepts | Free rebooks only (D-07). **Approved text today.** ADR-034 proposes replacing it: see the proposed rows after this table |
+| (invited) | `active` | Creator accepts | Free rebooks only (D-07). **Approved text today.** ADR-038 proposes replacing it: see the proposed rows after this table |
 | `active` | `measuring` | System | All deliverables terminal |
 | `measuring` | `awaiting_founder_review` | Tick T8 | `settle_after` passed and creator-reported items would change the result |
 | `measuring` | `statement_issued` | Tick T8 | `settle_after` passed and no creator-reported items. `terms_hash` must match (INV-13). Settlement v1 inserted. E-15 to both |
@@ -766,7 +766,7 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 | `active` | `lapsed` | System | All deliverables lapsed or cancelled. Slot may reopen |
 | `measuring` | `lapsed` | Tick T8 | No deliverable approved at `settle_after`. No statement (PRD §10.7.2). This overlaps the previous row (OQ-37) |
 
-**Proposed (ADR-034, invite-first deals; not approved, PRD v1.5 draft pending).** Founder decision of 5 December 2026: a founder can send a creator an invitation instead of waiting for an application. The invite creates a deal in `invited`. If the founder approves, these rows replace the `(invited)` row above and the rows below are added. Reason codes go in `audit_log.after`; no column is added for them.
+**Proposed (ADR-038, invite-first deals; not approved, PRD v1.5 draft pending).** Founder decision of 5 December 2026: a founder can send a creator an invitation instead of waiting for an application. The invite creates a deal in `invited`. If the founder approves, these rows replace the `(invited)` row above and the rows below are added. Reason codes go in `audit_log.after`; no column is added for them.
 
 | From | To | Actor / trigger | Guard and effects |
 |---|---|---|---|
@@ -990,7 +990,7 @@ Not affecting the data model: R20, R21, R23, R24, R28, R31.
 
 **Items that look different but are not.** `users.email_verified_at` (this file) versus the `emailVerified` column the Auth.js adapter expects: the snapshot has the PRD name, so the mapping lives in code (not verified here; OQ-48). `offers.proof_links` and `offers.rights_detail` are in both.
 
-## 14. Proposed changes, not approved (ADR-034, 5 December 2026)
+## 14. Proposed changes, not approved (ADR-038, 5 December 2026)
 
 Nothing in this section is in the PRD or in the schema on main. It follows the founder decision of 5 December 2026 that invite-first deals are a front door. Section 5.3 holds the proposed state rows.
 

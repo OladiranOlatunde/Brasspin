@@ -2,7 +2,7 @@
 
 **Status:** **Draft for founder review. Not approved. The PRD is not edited by this document.** PRD §1.5 requires an ADR, a version and Appendix B update, and founder approval before any PRD text changes.
 **Date:** 5 December 2026. **Author:** Principal Software Architect.
-**Basis:** founder decision of 5 December 2026, item 1 ("Invite-first deals (BYOC) are a front door... Do not replace the rest of the product."). ADR: `docs/adr/ADR-034-invite-first-deals.md` (Proposed).
+**Basis:** founder decision of 5 December 2026, item 1 ("Invite-first deals (BYOC) are a front door... Do not replace the rest of the product."). ADR: `docs/adr/ADR-038-invite-first-deals.md` (Proposed).
 **Line numbers** refer to `docs/Brasspin_PRD.md` on `origin/main` at 49f409c (version 1.4). They will move if other PRD edits land first; re-check before applying.
 
 Scope of this draft: invite-first deals only. The other 5 December decisions have their own ADRs and their own line lists: the feature flags (ADR-036) and the two passes (ADR-035). A v1.5 change log should cite all three ADRs once the founder approves them. The decision that auto-verification of a live post works only for YouTube (founder decision 3) has no ADR assigned yet and is not drafted here.
@@ -11,7 +11,7 @@ Scope of this draft: invite-first deals only. The other 5 December decisions hav
 
 | Change | ADR | PRD location | Change |
 |---|---|---|---|
-| Invite-first deals | ADR-034 | §3.4; US-05; US-14; new US-16; F-47; new F-50; §10.4.2 `deals`; §10.5.3; §10.6.2; §10.11; INV-01, INV-05; Appendix C and B | A founder can invite a creator to an offer. The invite creates a deal in `invited`. The creator accepts through a single-use token, then confirms within 72 hours as in R22. No application step. Applications stay in the product and are hidden by a flag (ADR-036) |
+| Invite-first deals | ADR-038 | §3.4; US-05; US-14; new US-16; F-47; new F-50; §10.4.2 `deals`; §10.5.3; §10.6.2; §10.11; INV-01, INV-05; Appendix C and B | A founder can invite a creator to an offer. The invite creates a deal in `invited`. The creator accepts through a single-use token, then confirms within 72 hours as in R22. No application step. Applications stay in the product and are hidden by a flag (ADR-036) |
 
 ## 2. Edits to existing lines
 
@@ -25,7 +25,7 @@ Scope of this draft: invite-first deals only. The other 5 December decisions hav
 | 6 | 1405 (F-47) | "After the founder accepts, the deal waits in `awaiting_confirmation`; the creator sees the frozen terms ..." | "After the founder accepts an application, or after an invited creator accepts an invitation, the deal waits in `awaiting_confirmation`; ..." (rest unchanged) |
 | 7 | 2426 | `application_id uuid unique references applications(id), -- null for free rebooks` | `... -- null for free rebooks and invite-first deals` |
 | 8 | 2429 | `creator_id uuid not null references creators(id),` | `creator_id uuid references creators(id), -- null only while status = 'invited'`. Add: `check (status = 'invited' or creator_id is not null)` |
-| 9 | 2423 to 2442 (new tables, after the `deals` block) | none | Add `deal_invites` and `invite_suppressions` (columns in ADR-034 §2.9 and `data-model.md` §14) |
+| 9 | 2423 to 2442 (new tables, after the `deals` block) | none | Add `deal_invites` and `invite_suppressions` (columns in ADR-038 §2.9 and `data-model.md` §14) |
 | 10 | 2897 | `(invited) --creator accepts--> active          (free rebooks only)` | Replace with the six lines in section 3 below |
 | 11 | 2980 to 2981 (§10.6.2) | `POST /deals/{id}/rebook` ... `POST /deals/{id}/accept-invite` · `/decline-invite` | Keep, noting "for creators who already have an account (rebooks)". Add the invite endpoints in section 4 below |
 | 12 | 3254 (INV-01) | "`offers.slots_filled` equals count of non-cancelled deals for the offer" | "`offers.slots_filled` equals the count of deals for the offer that hold a slot: every status except `cancelled`, `expired_unconfirmed` and `lapsed`" (aligns with OQ-38) |
@@ -50,7 +50,7 @@ invited --7 days from latest send--> expired_unconfirmed  (slot released; no rel
 (invited, known creator, rebook) --creator accepts--> awaiting_confirmation
 ```
 
-The existing line `awaiting_confirmation --creator confirms within 72 h (C-53)--> active` (line 2895) is unchanged. The existing line `(invited) --creator accepts--> active (free rebooks only)` is removed: a rebook invite now also passes through `awaiting_confirmation`. *Question for the founder, tagged as an open decision:* ADR-034 makes this change for rebooks too, so that one confirmation rule (R22) applies to every deal. If rebooks should keep going straight to `active`, line 2897 stays for the rebook path only.
+The existing line `awaiting_confirmation --creator confirms within 72 h (C-53)--> active` (line 2895) is unchanged. The existing line `(invited) --creator accepts--> active (free rebooks only)` is removed: a rebook invite now also passes through `awaiting_confirmation`. *Question for the founder, tagged as an open decision:* ADR-038 makes this change for rebooks too, so that one confirmation rule (R22) applies to every deal. If rebooks should keep going straight to `active`, line 2897 stays for the rebook path only.
 
 ## 4. New endpoint rows for §10.6.2
 
@@ -87,7 +87,7 @@ The numbers C-57 to C-61 are placeholders. ADR-035 and ADR-036 also propose cons
 
 ## 7. New decision row (after D-49)
 
-| D-50 | Invite-first deals are a front door: a founder can invite a creator to an offer; no application step; the rest of the product is unchanged (ADR-034) | **Locked** once approved. Today: founder decision of 5 Dec 2026, design Proposed |
+| D-50 | Invite-first deals are a front door: a founder can invite a creator to an offer; no application step; the rest of the product is unchanged (ADR-038) | **Locked** once approved. Today: founder decision of 5 Dec 2026, design Proposed |
 
 ## 8. New emails (after E-29)
 

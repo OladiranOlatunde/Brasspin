@@ -1,9 +1,9 @@
-# ADR-034: Invite-first deals (bring your own creator) are a front door
+# ADR-038: Invite-first deals (bring your own creator) are a front door
 
 | | |
 |---|---|
-| **Status** | **Proposed.** Founder decisions of 5 December 2026 (items 1 and 2) set the direction. The design below is an Architect proposal. Nothing here is approved until the founder says so. |
-| **Date** | 5 December 2026 |
+| **Status** | **Accepted** by the founder on 6 December 2026, with the rulings in section 8 and the approval record. Where section 8 differs from the text above it, section 8 governs. The sections above are updated only where noted. |
+| **Date** | 5 December 2026 (renumbered from ADR-034 on 6 December 2026: ADR-034 is the wrapper-links ADR on main) |
 | **Author** | Principal Software Architect |
 | **Founder decision (verbatim)** | "Invite-first deals (BYOC) are a front door. The founder builds an offer, sends a magic link, and the creator accepts it on their phone. No application step. Do not replace the rest of the product." |
 | **Related decision** | "The public board and the application queue are hidden behind feature flags (default OFF). Nothing is deleted." (ADR-036) |
@@ -21,7 +21,7 @@ Claim tags follow `AGENTS.md` §2. Line numbers refer to `docs/Brasspin_PRD.md` 
 
 *Consequence of the above.* An invited creator who has no account cannot have a `creators` row, so a deal for them cannot satisfy `creator_id NOT NULL`.
 
-## 2. Decision (proposal)
+## 2. Decision
 
 ### 2.1 Shape
 
@@ -86,7 +86,7 @@ Existing transitions not listed are unchanged. **Proposed, not approved.**
 | `awaiting_confirmation` | `expired_unconfirmed` | Tick | 72 hours. Slot reopens. No reliability event | Unchanged |
 | `invited` | `cancelled` | Creator (decline, token holder) | No reliability event. Reason `declined` in `audit_log.after`. Slot released | Fills PRD US-14 for token-holders; the decline event also exists in the rebook path |
 | `invited` | `cancelled` | Founder (revoke) | Reason `revoked`. Slot released. Token invalidated | New |
-| `invited` | `expired_unconfirmed` | Tick | `now > expires_at` and not consumed. Slot released. No reliability event | New. Reuses an existing state (open decision OQ-66) |
+| `invited` | `cancelled` (reason `invite_expired`) | Tick | `now > expires_at` and not consumed. Slot released. No reliability event | New transition on an existing state (OQ-66 ruling) |
 | `invited` | `cancelled` | System | Offer closed by the founder or operator. Reason `offer_closed` | New |
 
 The rebook path (known creator, PRD US-14) keeps its authenticated routes. It uses the same `invited` state, but `creator_id` is already set and the creator accepts without the token steps. **Proposal:** a rebook accept also goes to `awaiting_confirmation`, so one confirmation rule (R22) covers every deal. PRD line 2897 sends it straight to `active` today (open decision OQ-69).
@@ -211,17 +211,18 @@ Founder decision; no rationale beyond the words quoted above was supplied. Archi
 | Founder invites with a typo | Creator never receives it; founder sees "sent" with no response; resend to a corrected address is a revoke plus a new invite |
 | The address lock blocks a creator who prefers another email | Founder re-issues to that address |
 | `invited` rows hold slots and block an offer | 7-day expiry and founder revoke |
-| Reusing `expired_unconfirmed` for an unaccepted invite blurs two meanings | OQ-66; reason is in `audit_log` |
+| An expired invite and a cancelled deal share one state | OQ-66 ruling: reason `invite_expired` is in `audit_log` and the invite row says `expired` |
 
-## 8. Open decisions (for the founder)
+## 8. Rulings (founder, 6 December 2026)
 
-| ID | Question | Recommendation |
+| ID | Question | Ruling |
 |---|---|---|
-| OQ-65 | Is the invitee email required (and locked), or may an invite be link-only? May the invite token itself sign the creator in? | Email required and locked; token does not sign in. |
-| OQ-66 | Which state does an unaccepted, expired invite take: `expired_unconfirmed` (reused) or `cancelled`? | `expired_unconfirmed`: no creator was bound, no reliability event, slot reopens. |
-| OQ-67 | May the founder vary pay per invited creator inside one offer? | No in V1. Different pay means a duplicated offer. This interacts with ADR-035: one Campaign Pass covers one offer. |
-| OQ-68 | Values for the invite limits in 4.3 | As proposed, until real use shows otherwise. |
-| OQ-69 | Should a rebook accept also pass through `awaiting_confirmation` instead of going straight to `active` (PRD line 2897)? | Yes, one confirmation rule for every deal. |
+| OQ-65 | Is the invitee email required (and locked)? May the token sign the creator in? | Email required and locked. The token does not sign in. (Architect recommendation, accepted.) |
+| OQ-66 | Which state does an unaccepted, expired invite take? | Not `expired_unconfirmed`. The invite row takes status `expired`. The `invited` deal takes the existing `cancelled` state with reason `invite_expired`, no reliability event, and the slot is released. **The Architect's reading of "expired, not expired_unconfirmed": no new deal state is added. Founder to confirm.** |
+| OQ-67 | May pay vary per invited creator inside one offer? | No in V1. (Recommendation, accepted.) |
+| OQ-68 | Values for the invite limits in 4.3 | Token: 256-bit random, hashed at rest, single use (kept at 256 bits; the shorter 128-bit value in the 5 December summary is not used). Lifetime: **7 days** (`INVITE_TTL_DAYS`, founder-given; the 14 days in the 5 December summary was a mistake and is withdrawn). At most **10 pending invites per offer**. Other limits (`INVITE_MAX_SENDS`, `INVITE_RESEND_COOLDOWN_MINUTES`) as proposed in 4.3. |
+| OQ-69 | Should a rebook accept pass through `awaiting_confirmation`? | Yes, as recommended. |
+| Email | Do invite emails use the existing outbox? | Yes. The Emails lane owns sending. |
 
 Also dependent: OQ-38 (`filled` to `live` when a slot reopens).
 
@@ -229,6 +230,6 @@ Also dependent: OQ-38 (`filled` to `live` when a slot reopens).
 
 | Role | Decision | Date |
 |---|---|---|
-| Founder | Direction decided 5 Dec 2026. Design pending | |
+| Founder | Direction decided 5 Dec 2026. Design accepted with the section 8 rulings | 6 Dec 2026 |
 | Principal Software Architect | Proposed | 5 Dec 2026 |
 | QA / Security | Pending review | |
