@@ -14,3 +14,7 @@ This run did not produce latency numbers. The `k6` executable is not installed, 
 4. Record date, k6 version, region, VU count, duration, p50/p95/p99, failure rate, redirect status and cookie rate. The threshold in the script is a short smoke test, not launch-level capacity evidence.
 
 Needs another lane: Backend/QA must provide the staging database, fixture creation and a stable test origin; ops/CI integration and k6 installation remain open.
+
+## Run status (6 December 2026)
+
+**Not run.** `k6` is not installed in the agent environment (`which k6` printed nothing), and nothing was installed. No latency number exists. Release gate item H-02 (`/try/[code]` p95 ≤ 150 ms) stays **open**. Run it from a machine with k6 against a staging redirect fixture, from a US and an EU location (OQ-64 default), and record the fields in step 4.
