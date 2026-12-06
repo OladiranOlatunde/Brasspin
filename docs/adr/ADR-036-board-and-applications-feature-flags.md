@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed (mechanism).** That the two flags exist, default to OFF, and that nothing is deleted is the founder's decision of 5 December 2026 (item 2). Where they are read, what each hides and how it is tested is an Architect proposal. |
+| **Status** | **Accepted** by the founder on 6 December 2026, with the rulings in section 7. Original: **Proposed (mechanism).** That the two flags exist, default to OFF, and that nothing is deleted is the founder's decision of 5 December 2026 (item 2). Where they are read, what each hides and how it is tested is an Architect proposal. |
 | **Date** | 5 December 2026 |
 | **Author** | Principal Software Architect |
 | **Founder decision (verbatim)** | "The public board and the application queue are hidden behind feature flags (default OFF). Nothing is deleted. The flags are BOARD_ENABLED and APPLICATIONS_ENABLED." |
@@ -151,19 +151,20 @@ Founder decision; no rationale beyond the quoted words was supplied. Architect's
 | Toggling needs a restart | Document it per host (ADR-033); unverified |
 | Misread value switches a feature on | Only the exact string `true` turns on |
 
-## 7. Open decisions (for the founder)
+## 7. Rulings (founder, 6 December 2026)
 
-| ID | Question | Recommendation |
+| ID | Question | Ruling |
 |---|---|---|
-| OQ-75 | What happens to `submitted` applications when `APPLICATIONS_ENABLED` is switched off? | Close them as `auto_closed` with a notice and no reliability event (section 2.6). |
-| OQ-76 | Is "board off, applications on" a supported combination? | Supported but unadvertised; QA tests it once. |
-| OQ-77 | Should the reader live in `src/config/feature-flags.ts` (Frontend) or `src/config/env.ts` (Backend)? | Keep `feature-flags.ts`, per FES ER-10, and let Backend import it. |
+| OQ-75 | What happens to `submitted` applications when `APPLICATIONS_ENABLED` is switched off? | Closed as `auto_closed` with a notice and no reliability event (section 2.6). Recommendation taken as the documented default; logged in `docs/OPEN_QUESTIONS.md`. |
+| OQ-76 | Is "board off, applications on" supported? | Supported but unadvertised; QA tests it once. Same default basis. |
+| OQ-77 | Who owns the reader? | **Backend owns `src/config/**`**, including `src/config/feature-flags.ts`. The file stays at its path. Frontend imports it and does not edit it. `docs/LANES.md` is updated to match. This replaces the recommendation to keep it in Frontend's lane. |
+| T1 guard | The tick skips application auto-close while `APPLICATIONS_ENABLED` is off | Required in the tick PR (#108 or its successor). |
 
 ## 8. Approval record
 
 | Role | Decision | Date |
 |---|---|---|
-| Founder | Flags and defaults decided 5 Dec 2026. Mechanism pending | |
+| Founder | Flags and defaults decided 5 Dec 2026. Mechanism accepted with section 7 rulings | 6 Dec 2026 |
 | Principal Software Architect | Proposed | 5 Dec 2026 |
 | QA / Security | Pending review | |
 
