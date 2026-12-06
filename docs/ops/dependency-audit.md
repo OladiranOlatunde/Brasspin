@@ -73,3 +73,13 @@ Development-only entries outside MIT/ISC/Apache/BSD include `axe-core`, `lightni
 - The package manager used for this observation is newer than the version declared by the repo. Repeat both audits and inventories with pnpm 10.34.9 in CI or a pinned environment.
 - `pnpm audit --prod` returned no vulnerabilities; `pnpm audit` found one moderate development-only advisory. Report both results; do not summarize the whole project as vulnerability-free.
 - Backend owns the esbuild/drizzle-kit update because package and lockfile changes are outside Ops ownership. Re-run `pnpm audit --prod`, `pnpm audit`, `pnpm licenses list --json` and `pnpm licenses list --prod --json` after that update.
+
+## Re-run on the pinned pnpm (6 December 2026)
+
+The 5 December run used a different pnpm than `package.json` pins. Repeated on `pnpm 10.34.9` against `gpt/dependency-audit` after merging `main` (lockfile unchanged: `pnpm install --frozen-lockfile` succeeded).
+
+`pnpm audit --prod` printed: `No known vulnerabilities found`.
+
+`pnpm audit` (all dependencies) printed one finding, unchanged from 5 December: moderate, `esbuild` `<=0.24.2`, patched `>=0.25.0`, path `.>drizzle-kit>@esbuild-kit/esm-loader>@esbuild-kit/core-utils>esbuild` (advisory GHSA-67mh-4wv8-2f99), "1 vulnerabilities found, Severity: 1 moderate".
+
+Reading: the finding is in a development-only chain (the migration tool) and affects a development server, which this project does not run in production. It is not in the production dependency set. Fixing it means updating `drizzle-kit` or overriding the nested `esbuild`, which is a dependency change for Backend and needs your approval (`CLAUDE.md` §4). Nothing was changed here.
