@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted** by the founder on 6 December 2026 (cap). OQ-78 and OQ-79 below are open. |
+| **Status** | **Accepted** by the founder on 6 December 2026 (cap). OQ-80 and OQ-81 below are open. |
 | **Date** | 6 December 2026 |
 | **Author** | Principal Software Architect |
 | **Founder ruling** | Asked whether the Founding Annual Pass is "20 seats or 20 deals", the founder answered: "It is 20 deals." |
@@ -17,11 +17,11 @@ The number appears only in config. Copy injects it. The per-offer cap of 10 acti
 ## 2. Consequences
 
 - Copy must not say "unlimited". It says "up to 20 deals in 12 months".
-- At the cap, $199.00 is $9.95 per deal. A fully used Campaign Pass is $9.80 per deal. See OQ-78 in ADR-035: the annual pass is never cheaper per deal. The pricing page must show this arithmetic honestly, computed from config, and must not use "save" or "best value" wording.
-- ADR-035 rule 3 cannot hold. Its config test is an `it.todo` until OQ-78 is answered.
+- At the cap, $199.00 is $9.95 per deal. A fully used Campaign Pass is $9.80 per deal. See OQ-80 in ADR-035: the annual pass is never cheaper per deal. The pricing page must show this arithmetic honestly, computed from config, and must not use "save" or "best value" wording.
+- ADR-035 rule 3 cannot hold. Its config test is an `it.todo` until OQ-80 is answered.
 - Backend: `deal_limit` on annual passes is set from `FOUNDING_ANNUAL_MAX_DEALS` at purchase and stored on the row, so a later config change does not alter a pass already sold.
 - QA: a test that the 21st deal on an annual pass is refused, and one that the stored limit survives a config change.
 
 ## 3. Open
 
-OQ-78 (value) and OQ-79 (seats), recorded in ADR-035 section 7.
+OQ-80 (value) and OQ-81 (seats), recorded in ADR-035 section 7.
