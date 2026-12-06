@@ -43,20 +43,20 @@ export async function runLiveChecks(deps: LiveCheckDeps, run: LiveCheckRun): Pro
     // A link that is not a recognisable video (a channel page, say) cannot be checked. Record that
     // once so it is not tried every tick.
     if (videoId === null) {
-      await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId: "", live: null, disclosureFound: null, reason: "not_a_video_link", requestId: run.requestId });
+      await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId: "", live: null, disclosureFound: null, reason: "not_a_video_link", requestId: run.requestId, checkedAt: now });
       checked += 1;
       continue;
     }
     const result = await deps.client.inspect(videoId);
     if (result.kind === "error") {
-      await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId, live: null, disclosureFound: null, reason: `api_${result.reason}`, requestId: run.requestId });
+      await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId, live: null, disclosureFound: null, reason: `api_${result.reason}`, requestId: run.requestId, checkedAt: now });
       // A quota or key problem fails every call: stop and try again next tick.
       if (result.reason === "http") return checked + 1;
       checked += 1;
       continue;
     }
     const verdict = evaluateLive(result.kind === "found" ? result.info : null, { disclosureRequired: post.disclosureRequired });
-    await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId, live: verdict.live, disclosureFound: verdict.disclosureFound, reason: verdict.reason, requestId: run.requestId });
+    await deps.repo.record({ postId: post.postId, deliverableId: post.deliverableId, videoId, live: verdict.live, disclosureFound: verdict.disclosureFound, reason: verdict.reason, requestId: run.requestId, checkedAt: now });
     checked += 1;
   }
   return checked;

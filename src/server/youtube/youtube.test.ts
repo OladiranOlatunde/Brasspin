@@ -135,7 +135,7 @@ describe("runLiveChecks", () => {
     const inspect = vi.fn(async () => found("review #ad"));
     expect(await runLiveChecks({ repo, client: { inspect }, now: () => NOW }, run)).toBe(1);
     expect(inspect).toHaveBeenCalledWith(ID);
-    expect(repo.records).toEqual([{ postId: "p1", deliverableId: "d1", videoId: ID, live: true, disclosureFound: true, reason: "public_and_processed", requestId: "req" }]);
+    expect(repo.records).toEqual([{ postId: "p1", deliverableId: "d1", videoId: ID, live: true, disclosureFound: true, reason: "public_and_processed", requestId: "req", checkedAt: NOW }]);
   });
 
   it("records not_found and not_public as not live", async () => {

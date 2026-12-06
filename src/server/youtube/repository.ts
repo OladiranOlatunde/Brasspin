@@ -6,7 +6,7 @@ export type DueQuery = {
   dealStatus: string;
   // Posts logged at or after this.
   postedSince: Date;
-  // A post last checked after this is left alone, unless the check found it live (then never again).
+  // A post last checked after this is left alone; a post found live is never listed again.
   recheckBefore: Date;
   limit: number;
 };
@@ -20,10 +20,11 @@ export type LiveCheckRecord = {
   disclosureFound: boolean | null;
   reason: string;
   requestId: string;
+  checkedAt: Date;
 };
 
 export interface LiveCheckRepository {
   listDue(query: DueQuery): Promise<DuePost[]>;
-  // One statement: an audit row, and the video id kept on the post when it is not yet set.
+  // One statement: live_checked_at and live_status on the post, the video id when not yet set, and an audit row.
   record(record: LiveCheckRecord): Promise<void>;
 }

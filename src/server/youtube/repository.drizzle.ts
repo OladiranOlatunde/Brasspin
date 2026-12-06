@@ -2,8 +2,9 @@ import { sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import type { DuePost, DueQuery, LiveCheckRecord, LiveCheckRepository } from "@/server/youtube/repository";
 
-// The audit row is the record of a check: no column on the post holds it (a column for "checked
-// at" and the verdict would be a data-model change, listed as a gap for the founder).
+// A check is recorded on the post itself (live_checked_at, live_status; migration 0008) and as an
+// audit row. A post found live is never listed again; any other result is listed again once
+// live_checked_at is older than the recheck cutoff.
 export const LIVE_CHECK_ACTION = "deliverable.post_live_checked";
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
@@ -23,12 +24,8 @@ export function createDrizzleLiveCheckRepository(db: Database): LiveCheckReposit
           and d.status in (${statuses})
           and dl.status = ${query.dealStatus}
           and p.posted_at >= ${query.postedSince.toISOString()}::timestamptz
-          and not exists (
-            select 1 from audit_log a
-            where a.entity_type = 'deliverable' and a.entity_id = p.deliverable_id and a.action = ${LIVE_CHECK_ACTION}
-              and a.after->>'post_id' = p.id::text
-              and (a.after->>'live' = 'true' or a.created_at > ${query.recheckBefore.toISOString()}::timestamptz)
-          )
+          and p.live_status is distinct from 'live'
+          and (p.live_checked_at is null or p.live_checked_at <= ${query.recheckBefore.toISOString()}::timestamptz)
         order by p.posted_at
         limit ${query.limit}
       `);
@@ -41,17 +38,22 @@ export function createDrizzleLiveCheckRepository(db: Database): LiveCheckReposit
     },
 
     async record(record: LiveCheckRecord): Promise<void> {
+      const status = record.live === true ? "live" : record.live === false ? "not_live" : "unknown";
       const after = JSON.stringify({
         post_id: record.postId,
         video_id: record.videoId === "" ? null : record.videoId,
         live: record.live,
         disclosure_found: record.disclosureFound,
+        live_status: status,
         reason: record.reason,
       });
       await db.execute(sql`
         with kept as (
-          update deliverable_posts set platform_post_id = ${record.videoId}
-          where id = ${record.postId}::uuid and platform_post_id is null and ${record.videoId} <> ''
+          update deliverable_posts set
+            platform_post_id = coalesce(platform_post_id, nullif(${record.videoId}, '')),
+            live_checked_at = ${record.checkedAt.toISOString()}::timestamptz,
+            live_status = ${status}
+          where id = ${record.postId}::uuid
           returning id
         )
         insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)

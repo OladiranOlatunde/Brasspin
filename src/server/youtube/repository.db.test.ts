@@ -81,7 +81,7 @@ const query = (change: Record<string, unknown> = {}) => ({
   ...change,
 });
 const record = (postId: string, deliverableId: string, live: boolean | null, change: Record<string, unknown> = {}) =>
-  repo().record({ postId, deliverableId, videoId: ID, live, disclosureFound: live === null ? null : true, reason: live ? "public_and_processed" : "not_public", requestId: "t", ...change });
+  repo().record({ postId, deliverableId, videoId: ID, live, disclosureFound: live === null ? null : true, reason: live ? "public_and_processed" : "not_public", requestId: "t", checkedAt: new Date(), ...change });
 const dueIds = async (change: Record<string, unknown> = {}) => (await repo().listDue(query(change))).map((post) => post.postId);
 
 describe("YouTube live check (SQL as bp_app)", () => {
@@ -115,11 +115,33 @@ describe("YouTube live check (SQL as bp_app)", () => {
     const { deliverableId } = await seed({ status: "posted" });
     const postId = await addPost(deliverableId);
     await record(postId, deliverableId, true);
-    const post = await owner.client.query("select platform_post_id from deliverable_posts where id = $1", [postId]);
-    expect(post.rows[0].platform_post_id).toBe(ID);
+    const post = await owner.client.query("select platform_post_id, live_status, live_checked_at from deliverable_posts where id = $1", [postId]);
+    expect(post.rows[0]).toMatchObject({ platform_post_id: ID, live_status: "live" });
+    expect(post.rows[0].live_checked_at).toBeInstanceOf(Date);
     const audit = await owner.client.query("select actor_kind, after from audit_log where entity_id = $1 and action = 'deliverable.post_live_checked'", [deliverableId]);
     expect(audit.rows).toHaveLength(1);
     expect(audit.rows[0]).toMatchObject({ actor_kind: "system", after: { post_id: postId, video_id: ID, live: true, disclosure_found: true, reason: "public_and_processed" } });
+  });
+
+  it("the status column follows the result: live, not_live, unknown; other platforms stay null", async () => {
+    const results: [boolean | null, string][] = [[true, "live"], [false, "not_live"], [null, "unknown"]];
+    for (const [live, expected] of results) {
+      const { deliverableId } = await seed({ status: "posted" });
+      const postId = await addPost(deliverableId);
+      await record(postId, deliverableId, live);
+      const row = await owner.client.query("select live_status from deliverable_posts where id = $1", [postId]);
+      expect(row.rows[0].live_status).toBe(expected);
+    }
+    const tiktok = await seed({ status: "posted" });
+    const other = await addPost(tiktok.deliverableId, { platform: "tiktok", url: "https://www.tiktok.com/@a/video/9" });
+    const untouched = await owner.client.query("select live_status, live_checked_at from deliverable_posts where id = $1", [other]);
+    expect(untouched.rows[0]).toEqual({ live_status: null, live_checked_at: null });
+  });
+
+  it("the database refuses a live_status outside live, not_live, unknown", async () => {
+    const { deliverableId } = await seed({ status: "posted" });
+    const postId = await addPost(deliverableId);
+    await expect(owner.client.query("update deliverable_posts set live_status = 'maybe' where id = $1", [postId])).rejects.toThrow(/live_status_check/);
   });
 
   it("a post found live is never listed again", async () => {
