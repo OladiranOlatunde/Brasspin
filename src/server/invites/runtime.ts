@@ -10,6 +10,7 @@ import { createInviteHandlers, type InviteHandlers } from "@/server/invites/hand
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { createInviteService } from "@/server/invites/service";
 import { hashInviteeEmail, newInviteToken } from "@/server/invites/token";
+import { buildEntitlementService } from "@/server/passes/runtime";
 import { randomSlugSuffix } from "@/server/offers/slug";
 import { consumeLimit } from "@/server/rate-limit/limiter";
 import { createRateLimitStore } from "@/server/rate-limit/repository.drizzle";
@@ -34,6 +35,7 @@ export async function withInviteHandlers(run: (handlers: InviteHandlers) => Prom
         newToken: newInviteToken,
         hashSecret: invite.hashSecret,
         randomSuffix: () => randomSlugSuffix(),
+        passes: buildEntitlementService(db, env.appOrigin),
       }),
       getUserId: async () => (await getSession())?.user?.id ?? null,
       appOrigin: env.appOrigin,

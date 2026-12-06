@@ -1,10 +1,11 @@
 import "server-only";
-import { EnvError, readTickEnv, readYoutubeApiKey } from "@/config/env";
+import { EnvError, readRuntimeEnv, readTickEnv, readYoutubeApiKey } from "@/config/env";
 import { getDatabase } from "@/db/client";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
 import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
+import { buildEntitlementService } from "@/server/passes/runtime";
 import { createYoutubeClient } from "@/server/youtube/client";
 import { createDrizzleLiveCheckRepository } from "@/server/youtube/repository.drizzle";
 import { createTickHandler, type TickHandler } from "@/server/tick/handler";
@@ -33,6 +34,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
             now: () => new Date(),
           },
           invites: createDrizzleInviteRepository(db),
+          passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },
           newRequestId: () => crypto.randomUUID(),
         }),

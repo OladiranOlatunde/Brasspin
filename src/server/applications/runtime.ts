@@ -8,6 +8,7 @@ import { createApplicationService } from "@/server/applications/service";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createIdempotencyStore } from "@/server/idempotency/store.drizzle";
+import { buildEntitlementService } from "@/server/passes/runtime";
 import { randomSlugSuffix } from "@/server/offers/slug";
 
 // Builds the handlers for one request from the real database, session and clock. Nothing
@@ -24,6 +25,7 @@ export async function withApplicationHandlers(
         now: () => new Date(),
         newId: () => crypto.randomUUID(),
         randomSuffix: () => randomSlugSuffix(),
+        passes: buildEntitlementService(getDatabase(env.databaseUrl), env.appOrigin),
       }),
       getUserId: async () => {
         const session = await getSession();

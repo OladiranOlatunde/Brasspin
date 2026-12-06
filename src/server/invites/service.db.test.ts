@@ -193,3 +193,23 @@ describe("pending cap", () => {
     expect(pending.rows[0].n).toBeLessThanOrEqual(INVITE_MAX_PENDING_PER_OFFER);
   });
 });
+
+describe("entitlement (ADR-035)", () => {
+  it("an invite needs an entitlement at the moment it is sent: 402, nothing stored, nothing queued", async () => {
+    await owner.client.query("update deal_invites set status='revoked' where status='pending'");
+    const before = (await owner.client.query("select (select count(*)::int from deal_invites) invites, (select count(*)::int from notifications_outbox) mail")).rows[0];
+    const gated = createInviteService({
+      repo: createDrizzleInviteRepository(app.db),
+      now: () => clock,
+      newId,
+      newToken: newInviteToken,
+      hashSecret: SECRET,
+      randomSuffix: () => "abcd",
+      passes: { checkDeal: async () => ({ ok: false, code: "payment_required", message: "needs a pass", details: { reason: "pass_deals_used" } }) },
+    });
+    const result = await gated.createInvite(USER_A, OFFER, input("nopass@example.com"), "req");
+    expect(!result.ok && result.code).toBe("payment_required");
+    const after = (await owner.client.query("select (select count(*)::int from deal_invites) invites, (select count(*)::int from notifications_outbox) mail")).rows[0];
+    expect(after).toEqual(before);
+  });
+});

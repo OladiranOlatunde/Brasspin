@@ -71,6 +71,13 @@
       "when": 1796527265348,
       "tag": "0009_invite_first",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796527930825,
+      "tag": "0010_passes",
+      "breakpoints": true
     }
   ]
 }

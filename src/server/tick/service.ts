@@ -1,3 +1,4 @@
+import type { PassService } from "@/server/passes/service";
 import type { InviteRepository } from "@/server/invites/repository";
 import {
   APPLICATION_AUTO_CLOSE_DAYS,
@@ -32,7 +33,8 @@ export type StepName =
   | "deliverable_reject_on_silence"
   | "extension_auto_grant"
   | "youtube_live_check"
-  | "invite_expiry";
+  | "invite_expiry"
+  | "pass_reconcile";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -49,6 +51,8 @@ export type TickDeps = {
   liveCheck?: LiveCheckDeps;
   // Invitations (ADR-034). Left out, the step does nothing.
   invites?: Pick<InviteRepository, "expirePending">;
+  // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
+  passes?: Pick<PassService, "reconcile">;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -154,6 +158,14 @@ export function createTickService(deps: TickDeps) {
         run: async () => {
           if (!deps.invites) return 0;
           return (await deps.invites.expirePending({ now, limit, requestId })).length;
+        },
+      },
+      {
+        step: "pass_reconcile",
+        run: async () => {
+          if (!deps.passes) return 0;
+          const done = await deps.passes.reconcile(limit, requestId);
+          return done.failed + done.ended;
         },
       },
       {

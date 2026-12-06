@@ -127,3 +127,25 @@ export const INVITES_PER_FOUNDER_PER_DAY = 20;
 export const INVITES_PER_ADDRESS_PER_DAY = 3;
 // Looking up, declining or stopping by token, per address per minute (a guess-the-token limit).
 export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;
+
+// ADR-035 (approved by the founder): two paid passes, no tiers. These constants are the only place
+// the prices and limits appear; copy and tests read them from here. A change needs the founder.
+// The three dormant constants above (FOUNDING_COHORT_SIZE, LISTING_PRICE_CENTS, LISTING_DAYS) are
+// kept, not deleted, and no longer drive publishing.
+// USD cents.
+export const CAMPAIGN_PASS_PRICE_CENTS = 4900;
+// One launch: one offer, at most this many deals.
+export const CAMPAIGN_PASS_MAX_DEALS = 5;
+// USD cents.
+export const FOUNDING_ANNUAL_PRICE_CENTS = 19_900;
+// The first founders to buy it. Seats are numbered 1 to this value.
+export const FOUNDING_ANNUAL_SEATS = 20;
+export const FOUNDING_ANNUAL_MONTHS = 12;
+// A seat is held this long while a founder pays, then freed (ADR-035 section 2.6, proposal).
+export const PASS_SEAT_HOLD_MINUTES = 30;
+// A Campaign Pass checkout nobody paid for is failed after this many days (the C-33 value applied to passes).
+export const PASS_PENDING_EXPIRY_DAYS = 7;
+// Webhook timestamps older or newer than this are refused (replay protection).
+export const WEBHOOK_TOLERANCE_SECONDS = 300;
+// Checkout creation per founder, so a script cannot open thousands of checkouts.
+export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;

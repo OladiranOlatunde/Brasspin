@@ -322,3 +322,24 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 **Risk.** The raw token is in the outbox payload until Emails sends the message. Emails should blank `payload.token` after a successful send. Needs another lane: Emails (`invite.send` template, blank token after send), Ops (`INVITE_HASH_SECRET` >= 32 chars in `.env.example` and the hosts), Frontend (invite landing page, founder invite panel), QA (token replay and cap tests exist for the service; E2E not written).
 
 **Verified.** lint clean, typecheck clean, full test run with a local Postgres: 122 files, 5209 passed, 5 expected fail, 55 todo.
+
+## backend/passes (G, ADR-035 approved)
+
+**What.** Campaign Pass ($49, one launch, up to 5 deals) and Founding Annual Pass ($199, first 20 founders, unlimited active deals for 12 months), bought through the payment provider's **sandbox** (hand-written HMAC webhook check, no SDK, no new dependency). Publishing now needs an entitlement; a new invite or an accepted application needs one at the moment the deal is created (never retroactively against the creator, so invite *accept* is deliberately not re-checked).
+
+**Files.** `drizzle/0010_passes.sql`, `src/db/schema/passes.ts`, `src/server/passes/*` (pricing, signature, events, checkout-client, repository, service, handlers, runtime, quota), routes `/api/v1/passes`, `/api/v1/passes/{id}`, `/api/v1/passes/seats`, `/api/webhooks/polar`, tick step `pass_reconcile`, constants `CAMPAIGN_PASS_*`, `FOUNDING_ANNUAL_*`, `PASS_*`, env `POLAR_ACCESS_TOKEN`, `POLAR_PRODUCT_CAMPAIGN_ID`, `POLAR_PRODUCT_FOUNDING_ID`, `POLAR_WEBHOOK_SECRET`.
+
+**Decisions I took (flag if wrong).**
+- The offer state machine is unchanged: the founder buys a pass first (`POST /passes`), then publishes (`draft -> live` directly). `pending_payment` is not used for passes. `PublishedOffer.founding_partner_number` is now nullable.
+- A seat is held 30 minutes (`PASS_SEAT_HOLD_MINUTES`, ADR proposal). Ended passes keep their seat number (first 20 founders stay the first 20); refunded and failed passes give it back. Seat safety comes from the unique seat number plus retry, not an advisory lock (a lock inside one statement cannot see rows committed after its snapshot).
+- A payment for a pass whose seat is gone, a wrong amount, or a second order on an active pass is **not granted** and is written to `audit_log` (`pass.refund_due`, `pass.amount_mismatch`, `pass.duplicate_payment`). **The automatic refund the ADR describes is not built**: it moves money through the provider and needs your approval.
+- Refund webhook: pass becomes `refunded` (sticky; an older paid event cannot revive it), seat freed, the bound offer (Campaign) or the founder's live offers with no other active pass (Annual) are paused through the offer machine's `webhook` pause. Existing deals continue.
+- Deal quota restoration: `src/server/passes/quota.ts` restores nothing (documented stub).
+- Legacy founding-listing publish path stays in `OfferService` for builds that inject no `passes` dependency (only old tests). The runtime always injects it. Remove with QA's agreement.
+- The webhook's field names (`order.paid`, `order.refunded`, `subtotal_amount`, `checkout_id`, `metadata.pass_id`) and the Standard Webhooks signature scheme are **unverified** against a live sandbox delivery.
+
+**Not done.** 30 and 7 day renewal notices (need the Emails lane and outbox templates), automatic refunds, return page route (success URL is `/passes/{id}/return`, OQ-24 open), any UI. Founder action: create the two products in the provider sandbox.
+
+**Needs another lane.** Ops: the four env vars above in `.env.example` and the hosts, plus `INVITE_HASH_SECRET`, `RATE_LIMIT_SECRET`. Frontend: paywall rework (402 `details.options`, seat counter, `/passes/{id}/return`). Emails: renewal notices. QA: tests that import the legacy founding path.
+
+**Verified.** lint clean; typecheck clean; full `pnpm test` with local Postgres: 126 files, 5267 passed, 5 expected fail, 55 todo. New: 21-founder seat race (20 win), webhook idempotency, replay, out-of-order refund/paid, late payment after hold, concurrent publish with one Campaign Pass, config invariants, HMAC checked against an independent openssl value.

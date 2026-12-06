@@ -15,6 +15,7 @@ import type { InviteRepository, InviteRow, TokenInvite } from "@/server/invites/
 import { hashInviteeEmail, hashInviteToken, looksLikeInviteToken, maskEmail } from "@/server/invites/token";
 import { UniqueViolation } from "@/server/offers/repository";
 import { slugify } from "@/server/offers/slug";
+import type { PassService } from "@/server/passes/service";
 import { can } from "@/server/policy/can";
 
 // The invite workflow (ADR-034, proposed; founder decisions of 5 Dec 2026). The founder invites an
@@ -39,6 +40,9 @@ export type InviteServiceDeps = {
   // The key for the invitee-address hash (INVITE_HASH_SECRET).
   hashSecret: string;
   randomSuffix: () => string;
+  // Passes (ADR-035): a new invite is a deal about to be created, so the founder needs an entitlement
+  // now. Checked here, never at accept, so a creator is not penalised for a pass that lapsed.
+  passes?: Pick<PassService, "checkDeal">;
 };
 
 export type InviteView = {
@@ -117,6 +121,10 @@ export function createInviteService(deps: InviteServiceDeps) {
     if (!offer) return fail("not_found", "Offer not found.");
     if (offer.status !== "live") {
       return fail("state_conflict", "Only a live offer can invite creators. Publish it first.", undefined, { allowed: [] });
+    }
+    if (deps.passes) {
+      const entitled = await deps.passes.checkDeal({ startupId: offer.startupId, offerId: offer.offerId, slotsTotal: offer.slotsTotal, slotsFilled: offer.slotsFilled });
+      if (!entitled.ok) return entitled;
     }
     if (offer.slotsTotal === null || offer.slotsFilled >= offer.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", undefined, { allowed: [] });
