@@ -153,5 +153,5 @@ Founders pay creators directly, and the pass pays for using the campaign workflo
 - **Founder status, revoked:** “You cancelled this invitation.” No accept.
 - **Email suppression:** No re-invite or reminder after suppression; no address enumeration in sender UI.
 - **Legal:** No approved seller, refund or renewal language is asserted here; placeholders must be replaced before checkout.
-- **Copy substring:** The customer-facing drafts avoid the prohibited substring. QA should note that a naive substring check on “refunded” finds “funded”; confirm whether the test intends a whole-word ban. This PR does not modify or loosen that test.
+- **Copy substring:** The customer-facing drafts avoid the prohibited substring. QA should check for false positives in financial words describing reversed charges; this PR does not modify or loosen that test. A separate PR discussion comment gives the exact regression example.
 - **Review status:** Editorial only; no runtime UI, sign-in, email delivery, scheduling, checkout or usability verification performed.
