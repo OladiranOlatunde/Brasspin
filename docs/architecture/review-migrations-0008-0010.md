@@ -18,12 +18,12 @@ Matches ADR-038 on: token stored hashed and unique; email stored with a keyed ha
 | 4 | No column records why an invite ended (revoked by whom, `offer_closed`). | Low | The ADR puts it in `audit_log`. Confirm the service writes it |
 | 5 | The deal that results from accept starts in `awaiting_confirmation` (R9). | Check | Confirm in the accept service test |
 
-## 0010 `passes` (#125): changes required before merge
+## 0010 `passes` (#125): changes required before merge (one blocker)
 
 | # | Finding | Severity | What to do |
 |---|---|---|---|
 | 1 | **Contradicts ADR-039.** The check `passes_kind_columns_check` requires `deal_limit IS NULL` for `founding_annual`. The ruling is a 20-deal cap, stored on the row at purchase so a later config change does not alter a pass already sold. | **Blocker** | Change the check: annual requires `deal_limit IS NOT NULL` (set from `FOUNDING_ANNUAL_MAX_DEALS` at purchase), no `offer_id`. Since 0010 is unmerged, edit 0010 rather than adding 0011 |
-| 2 | No record of which Polar webhook events were processed. `polar_order_id` unique protects a double payment, but a replayed or out-of-order event (for example `refunded` before `paid`) has nothing to key on. | **Blocker** | Add `pass_events (event_id text primary key, pass_id, type, received_at)` or equivalent, inserted in the same transaction as the state change. A duplicate event id is a no-op |
+| 2 | Webhook replay and out-of-order events. The existing `webhook_events` table on `main` (unique on provider and event id, `src/db/schema/platform.ts`) is used by the pass repository (`repository.drizzle.ts`, insert then mark processed), so a replayed event id is a no-op. I first thought this was missing; it is not. | OK | Confirm there is a test for `order.refunded` arriving before `order.paid` |
 | 3 | `GRANT ... DELETE` on `passes` to `bp_app`. This is a billing record. | Medium | Drop `DELETE` |
 | 4 | `founding_seat_number` is unique but nothing bounds it to `1..FOUNDING_ANNUAL_SEATS`. | Low | The service takes `pg_advisory_xact_lock` and counts (ADR-035 2.6). Add a check `founding_seat_number >= 1` at least. The upper bound stays in config, not SQL |
 | 5 | `passes_one_open_annual_unique` (one pending or active annual pass per startup) and `passes_offer_id_unique` (one Campaign Pass per offer): correct. | OK | |
