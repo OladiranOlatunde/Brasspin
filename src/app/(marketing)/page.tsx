@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { MARKETING_COPY as copy } from "@/components/copy/marketing";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { isFeatureEnabled } from "@/config/feature-flags";
+
+// The creator link depends on BOARD_ENABLED, which is read per request, so this page is not built ahead of time.
+export const dynamic = "force-dynamic";
 
 const FAQ = [
   { q: copy["pw.faq.q1"], a: copy["pw.faq.a1"] },
@@ -51,9 +55,11 @@ export default function HomePage() {
           <Link href="/founder/offers/new" className={buttonStyles({ variant: "primary" })}>
             {copy["land.cta.founder"]}
           </Link>
-          <Link href="/offers" className={buttonStyles({ variant: "secondary" })}>
-            {copy["land.cta.creator"]}
-          </Link>
+          {isFeatureEnabled("board") ? (
+            <Link href="/offers" className={buttonStyles({ variant: "secondary" })}>
+              {copy["land.cta.creator"]}
+            </Link>
+          ) : null}
         </div>
         <p className="mt-4 text-caption text-ink-muted">{copy["land.microcopy"]}</p>
       </section>
