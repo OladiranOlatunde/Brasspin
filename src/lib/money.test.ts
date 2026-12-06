@@ -60,3 +60,13 @@ describe("integer cent helpers", () => {
     expect(() => formatUsdInput(1.5)).toThrow(RangeError);
   });
 });
+
+describe("divideCentsRounded", () => {
+  it("rounds half up to whole cents", async () => {
+    const { divideCentsRounded } = await import("@/lib/money");
+    expect(divideCentsRounded(1000, 3)).toBe(333);
+    expect(divideCentsRounded(1001, 2)).toBe(501);
+    expect(divideCentsRounded(0, 4)).toBe(0);
+    expect(() => divideCentsRounded(100, 0)).toThrow(RangeError);
+  });
+});
