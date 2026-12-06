@@ -122,10 +122,8 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
       if (status !== "live") {
         return fail("state_conflict", "This offer just closed.", { allowed: [] });
       }
-      // R3 (ADR-004): slots and platforms are null only on a draft, and a live offer is never a
-      // draft (offers_published_complete_check). A null here is not an offer anyone can apply to.
       if (offer.slotsTotal === null || offer.platforms === null) {
-        return fail("state_conflict", "This offer is not open for applications.", { allowed: [] });
+        return fail("state_conflict", "This offer is not ready for applications.", { allowed: [] });
       }
       if (offer.slotsFilled >= offer.slotsTotal) {
         return fail("state_conflict", "All spots are filled.", { allowed: [] });
@@ -293,13 +291,13 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // Slots are respected (US-05): nothing changes when the offer is full. The state machine
     // decides whether the offer can take another deal; this is the same check the SQL makes.
     const offerStatus = offer.status as OfferStatus;
-    // R3 (ADR-004): slots_total is null only on a draft, which is not open for new creators.
-    if (offer.slotsTotal !== null && offer.slotsFilled >= offer.slotsTotal) {
-      return fail("state_conflict", "All spots are filled.", { allowed: [] });
+    // R3: a null slots_total is a draft (409). A null deliverable_type or terms is a validation
+    // error (422), reported below, and neither changes anything.
+    if (offer.slotsTotal === null) {
+      return fail("state_conflict", "This offer is not ready for acceptance.", { allowed: [] });
     }
-    if (offerStatus !== "live" || offer.slotsTotal === null) {
-      return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
-    }
+    if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
+    if (offerStatus !== "live") return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });
 
     // The terms about to be frozen must be settleable, because a statement computed from invalid
     // terms is refused (US-10). validateOfferTerms is the one validator, also used at publish.
