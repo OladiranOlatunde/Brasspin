@@ -36,6 +36,7 @@ export default async function OffersPage({ searchParams }: OffersPageProps) {
         </h2>
         {list.length === 0 ? (
           <Card
+            emptyHeadingLevel="h3"
             state={
               hasLiveOffers
                 ? {
