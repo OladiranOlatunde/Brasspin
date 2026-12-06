@@ -171,6 +171,48 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Fixed lint findings: replaced statement float formatting and dollar conversion with integer-cent helpers; routed product name through `BRAND.name`; replaced direct cents addition with `addCents`.
 - Added `addCents`, `parseUsdInput`, and `formatUsdInput` in a standalone money-helper commit (`572f3af`) with unit tests (8 passed). The UI fix and safe-indexing type fix are in the following task commit.
 
+## frontend/dispute-ui (B2)
+
+- Added founder and creator disputed-deal views with the ADR-010/ADR-027 exit copy, resolution reasons, receipt preview and sample state transitions.
+- Sample UI only; persistent dispute endpoints and actual receipt generation remain backend work.
+- No control is added to alter financial terms. Real transition authorization and audit state are not implemented in the frontend sample.
+- Needs another lane: Backend dispute transition APIs, durable receipts, authorization and audit rows; QA tests for all disputed exits.
+
+## PR #94 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `feadd2d`; preserved the main handover log and appended the dispute entry.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,774 passed, 16 expected failures, 55 todo).
+- The original full test run found a hard-coded product name in `src/components/disputes/dispute-resolution.tsx`; it now imports `BRAND.name`. The full suite passed after the fix.
+- pnpm wrapper check commands are being run with HOME and PNPM_HOME under `/tmp`; install currently stops at `ERR_PNPM_IGNORED_BUILDS` for esbuild. GitHub Actions log archive access returns HTTP 403; refreshed check status is pending after push.
+
+## frontend/pwa (B4)
+
+- Added the installable manifest, icons, service worker, offline fallback and update notice. Static assets are cached; API, authentication, try, checkout and token routes bypass the cache.
+- No `next.config.ts` changes. Offline behavior is opt-in for private data and does not queue consequential actions.
+- Needs another lane: QA for install, cache-bypass and offline behavior on supported browsers/devices; architecture/QA for production service-worker and cache review.
+
+## PR #96 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main`; the only merge conflict was the add/add handover file, which now keeps both histories.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,775 passed, 16 expected failures, 55 todo).
+- Fixed the lint issue by using `Link` on the offline page. Fixed the remaining guard failures by moving PWA theme metadata colors out of the app layout into named config values and removing product-name text from service-worker cache namespaces.
+- No service-worker route or `next.config.ts` change was added.
+
+## frontend/creator-profile (B7.1)
+
+- Added the creator quick profile editor at `/creator/profile` with main platform, handle, and up to three content formats; profile edits validate required values.
+- Added noindex public Proof Record route `/c/[handle]` with confirmed-receipt counts, verified signup count, earned level thresholds, and average cost per signup only at three or more receipts.
+- Sample profile data is visibly labelled as illustrative in the preview. It is not a real creator record and is not indexed.
+- No profile read/write or receipt-list API exists on main; save is explicitly a preview and does not claim to persist to the account.
+- Needs another lane: Backend profile CRUD/public opt-in and receipt aggregates; QA coverage (tests/ outside this lane).
+
+## frontend/results-page (B7.2)
+
+- Replaced the founder results first-run screen with a six-level campaign view: Content, Engagement, Traffic, Acquisition, Commercial and Repeatability.
+- Shows source labels and lower-bound marker, rates only when both adjacent steps have at least 50 events, sample leak finding, creator/angle comparison (cost per outcome only at 3+ customers), winner selection with rights reminder, copy-link action and 500-character founder notes.
+- All metrics and creators are explicitly labelled as illustrative sample data; winner and notes are local UI state only.
+- Needs another lane: Backend results aggregates, source freshness/provenance, persistent winner/notes and authorization; QA verifies 50-event rate thresholds and cost privacy; rebook route is in the subsequent B7 task.
+
 ## frontend/payment-handshake (B7.3)
 
 - Added founder and creator payment-handshake routes with sample state selection for statement issued, paid marked, partial amount, completed, completed unacknowledged and disputed.
