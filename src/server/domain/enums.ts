@@ -174,3 +174,9 @@ export type PostPlatform = (typeof POST_PLATFORMS)[number];
 export type PostLiveStatus = (typeof POST_LIVE_STATUSES)[number];
 export type InviteStatus = (typeof INVITE_STATUSES)[number];
 export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];
+
+// ADR-035 (founder-approved): the two paid passes and their lifecycle.
+export const PASS_KINDS = ["campaign", "founding_annual"] as const;
+export type PassKind = (typeof PASS_KINDS)[number];
+export const PASS_STATUSES = ["pending_payment", "active", "ended", "refunded", "failed"] as const;
+export type PassStatus = (typeof PASS_STATUSES)[number];

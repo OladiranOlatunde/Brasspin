@@ -12,6 +12,7 @@ function build(
   overrides: Partial<TickRepository> = {},
   elapsed: () => number = () => 0,
   deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
+  passes?: { reconcile: () => Promise<{ released: number; failed: number; ended: number }> },
 ) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -44,6 +45,7 @@ function build(
     repo,
     deals,
     deliverables,
+    passes,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     budgetMs: 1000,
@@ -63,6 +65,7 @@ describe("tick service", () => {
       { step: "deliverable_reject_on_silence", status: "done", count: 0 },
       { step: "youtube_live_check", status: "done", count: 0 },
       { step: "invite_expiry", status: "done", count: 0 },
+      { step: "pass_reconcile", status: "done", count: 0 },
       { step: "extension_auto_grant", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
@@ -133,7 +136,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
@@ -149,5 +152,14 @@ describe("tick service", () => {
     await service.run();
     const second = await service.run();
     expect(second.steps.every((step) => step.status === "done" && step.count === 0)).toBe(true);
+  });
+});
+
+describe("tick: pass_reconcile", () => {
+  it("counts released holds, failed checkouts and ended passes together, and does nothing without the pass service", async () => {
+    const base = build();
+    expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
+    const withPasses = build({}, () => 0, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
+    expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
   });
 });

@@ -1,0 +1,7 @@
+# Test fixtures, not secrets. Commit 96783a0 (PR #125) put two made-up strings in src/server/passes/signature.test.ts:
+#   line 4  "whsec-test-secret-0123456789"   a fake webhook signing secret used to test signature checks
+#   line 25 "other-secret-0123456789"        a fake wrong secret used to prove a bad signature is rejected
+# The file at HEAD builds both from parts, but the scan reads every commit in the PR and history is not rewritten.
+# Added with the founder's approval on 7 Dec 2026. These two fingerprints are the only entries. Do not add a path or a rule.
+96783a069923c63af984f636cbfd9d75b268ce54:src/server/passes/signature.test.ts:generic-api-key:4
+96783a069923c63af984f636cbfd9d75b268ce54:src/server/passes/signature.test.ts:generic-api-key:25

@@ -170,6 +170,47 @@ export function readInviteEnv(source: Source = process.env): InviteEnv {
   return { hashSecret: parsed.data.INVITE_HASH_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
+export type CheckoutEnv = { accessToken: string; campaignProductId: string; foundingProductId: string };
+
+const checkoutSchema = z.object({
+  POLAR_ACCESS_TOKEN: z.string().min(16),
+  POLAR_PRODUCT_CAMPAIGN_ID: z.string().min(1),
+  POLAR_PRODUCT_FOUNDING_ID: z.string().min(1),
+});
+
+// Creating a pass checkout (ADR-035). Sandbox only: the API host is fixed in code, not read from
+// the environment. Read per request, never at import. Names the variable, never its value.
+export function readCheckoutEnv(source: Source = process.env): CheckoutEnv {
+  const parsed = checkoutSchema.safeParse({
+    POLAR_ACCESS_TOKEN: source.POLAR_ACCESS_TOKEN,
+    POLAR_PRODUCT_CAMPAIGN_ID: source.POLAR_PRODUCT_CAMPAIGN_ID,
+    POLAR_PRODUCT_FOUNDING_ID: source.POLAR_PRODUCT_FOUNDING_ID,
+  });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return {
+    accessToken: parsed.data.POLAR_ACCESS_TOKEN,
+    campaignProductId: parsed.data.POLAR_PRODUCT_CAMPAIGN_ID,
+    foundingProductId: parsed.data.POLAR_PRODUCT_FOUNDING_ID,
+  };
+}
+
+export type WebhookEnv = { secret: string; databaseUrl: string };
+
+const webhookSchema = z.object({ POLAR_WEBHOOK_SECRET: z.string().min(16), DATABASE_URL: z.url() });
+
+// The secret that signs payment webhooks. Without it the endpoint answers 500 and does nothing.
+export function readWebhookEnv(source: Source = process.env): WebhookEnv {
+  const parsed = webhookSchema.safeParse({ POLAR_WEBHOOK_SECRET: source.POLAR_WEBHOOK_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { secret: parsed.data.POLAR_WEBHOOK_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
 // The YouTube Data API key for the post-live check (founder decision 3). Optional: without it no
 // post is checked and every post stays creator-reported. Never logged.
 export function readYoutubeApiKey(source: Source = process.env): string | null {

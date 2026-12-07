@@ -14,6 +14,7 @@ import {
 import { allowedEvents, offerMachine, transitionOffer } from "@/server/domain/states";
 import type { OfferStatus } from "@/server/domain/enums";
 import { can } from "@/server/policy/can";
+import type { PassService } from "@/server/passes/service";
 import { encodeCursor, type Cursor } from "@/server/offers/cursor";
 import { toOwnerOffer, toPublicOffer } from "@/server/offers/presenter";
 import {
@@ -39,6 +40,10 @@ export type OfferServiceDeps = {
   now: () => Date;
   newId: () => string;
   randomSuffix: () => string;
+  // Passes (ADR-035, founder-approved). When given, publishing needs an active pass and the old
+  // founding-listing path below is not used. The runtime always gives it; only tests built before
+  // passes leave it out, and they exercise the dormant founding path.
+  passes?: Pick<PassService, "checkPublish" | "publishUnderPass">;
 };
 
 const SLUG_ATTEMPTS = 5;
@@ -77,7 +82,7 @@ export function allowedActions(status: OfferStatus): string[] {
 
 export type CreatedOffer = { id: string; status: "draft"; slug: string; summary: string };
 export type OfferPage = { items: ReturnType<typeof toPublicOffer>[]; next_cursor: string | null };
-export type PublishedOffer = { status: "live"; founding_partner_number: number };
+export type PublishedOffer = { status: "live"; founding_partner_number: number | null };
 
 export function createOfferService(deps: OfferServiceDeps) {
   const { repo } = deps;
@@ -227,6 +232,37 @@ export function createOfferService(deps: OfferServiceDeps) {
         message: "Install and verify the tracking pixel before you publish an offer with a conversion bonus.",
       };
       return fail("validation_error", detail.message, [detail]);
+    }
+
+    if (deps.passes) {
+      // ADR-035: a Campaign Pass (bound to this offer now) or an active Founding Annual Pass. No
+      // listing clock and no free listing. Nothing is changed when the check fails.
+      const entitled = await deps.passes.checkPublish(row.startup.id, { id: row.offer.id, slotsTotal: row.offer.slotsTotal });
+      if (!entitled.ok) return entitled;
+      const passVerdict = transitionOffer(resource.status, "publish_free", "founder", {
+        termsValid: true,
+        noPaymentNeeded: true,
+        pixelVerifiedIfConversionBonus: true,
+      });
+      if (!passVerdict.ok) {
+        return fail("state_conflict", `An offer that is ${resource.status} cannot be published.`, { allowed: allowedActions(resource.status) });
+      }
+      const done = await deps.passes.publishUnderPass({
+        offerId: row.offer.id,
+        from: passVerdict.from,
+        to: passVerdict.to,
+        campaignPassId: entitled.value.campaignPassId,
+        userId,
+        requestId,
+      });
+      if (!done) {
+        const current: OfferWithStartup | null = await repo.findOfferById(offerId);
+        const status = (current?.offer.status ?? resource.status) as OfferStatus;
+        return fail("state_conflict", "The offer changed while it was being published. Check its status and try again.", {
+          allowed: allowedActions(status),
+        });
+      }
+      return ok({ status: "live", founding_partner_number: row.startup.foundingPartnerNumber });
     }
 
     // Guard "free slot claimed or no payment needed". A startup's first listing is free
