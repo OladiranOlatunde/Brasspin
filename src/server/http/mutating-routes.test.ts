@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 //  origin       Origin check and session; repeating it is harmless by nature (PUT of the same state, or
 //               it returns the existing row).
 //  origin+token Origin check; the secret in the URL is the credential (invite decline and stop).
-//  secret       Bearer secret, exempt from Origin (OQ-60, approved): the cron tick.
+//  secret       Bearer secret, exempt from Origin (OQ-60, approved): the cron tick and the operator comp pass.
 //  signature    Signed delivery from the payment provider; no browser involved.
 //  authjs       Auth.js: its own CSRF token, plus the sign-in rate limit.
 const PROTECTION: Record<string, string> = {
@@ -35,6 +35,7 @@ const PROTECTION: Record<string, string> = {
   "v1/invites/[token]/decline": "origin+token",
   "v1/invites/[token]/stop": "origin+token",
   "v1/offers": "origin+key?",
+  "v1/operator/passes": "secret",
   "v1/offers/[offerRef]/applications": "origin",
   "v1/offers/[offerRef]/invites": "origin+key",
   "v1/offers/[offerRef]/invites/[inviteId]/resend": "origin+key",
