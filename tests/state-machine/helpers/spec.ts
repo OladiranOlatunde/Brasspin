@@ -154,7 +154,7 @@ const deal: MachineSpec = {
     t("awaiting_confirmation", "active", "confirm", ["creator"], "data-model 5.3 (C-53); US-05", ["withinConfirmationWindow"]),
     t("awaiting_confirmation", "expired_unconfirmed", "expire_unconfirmed", "unspecified", "data-model 5.3 (72 h, 'Timer')", ["confirmationWindowElapsed"]),
     t("invited", "active", "accept_invite", ["creator"], "data-model 5.3 (free rebooks only, D-07); US-14"),
-    t("invited", "cancelled", "decline_invite", ["creator"], "US-14 'Creator declines a rebook'; PRD 10.6.2 decline-invite", [], "SM-DEF-01"),
+    t("invited", "cancelled", "decline_invite", ["creator"], "US-14 'Creator declines a rebook'; PRD 10.6.2 decline-invite"),
     t("active", "measuring", "deliverables_finished", ["system"], "data-model 5.3", ["allDeliverablesTerminal"]),
     t("measuring", "awaiting_founder_review", "route_to_review", ["tick"], "data-model 5.3 (T8); PRD 10.7.2", ["settleAfterPassed", "hasApprovedDeliverable", "creatorReportedItemsWouldChangeResult"]),
     t("measuring", "statement_issued", "issue_statement", ["tick"], "data-model 5.3 (T8, INV-13); PRD 10.7.2", ["settleAfterPassed", "hasApprovedDeliverable", "noCreatorReportedItemsThatChangeResult", "termsHashMatches"]),
@@ -256,10 +256,7 @@ const payment: MachineSpec = {
 export const MACHINES: readonly MachineSpec[] = [offer, application, deal, deliverable, payment];
 
 /** Defects found by this spec: the PRD requires it, the shipped machine lacks it. Each is pinned with it.fails. */
-export const DEFECTS: Readonly<Record<string, string>> = {
-  "SM-DEF-01":
-    "deal: the shipped machine has no invited -> cancelled transition (PRD 10.6.2 decline-invite; US-14 'the deal is cancelled with reason declined'). The invite state is a dead end.",
-};
+export const DEFECTS: Readonly<Record<string, string>> = {};
 
 export interface Pair {
   from: string;
