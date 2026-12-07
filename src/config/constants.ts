@@ -93,6 +93,10 @@ export const LISTING_EXTENSION_DAYS = 30;
 export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
+// The YouTube live check may use at most this much of the tick's 55 seconds, measured from the start of the step.
+// Each call has its own 5-second timeout, so one outage could otherwise keep the later steps (invite expiry,
+// terms expiry, offer maintenance) from running. Posts not reached stay due and are checked on the next tick.
+export const YOUTUBE_LIVE_CHECK_MAX_MS = 25_000;
 
 // US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
 // fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
