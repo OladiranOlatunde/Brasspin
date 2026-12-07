@@ -25,7 +25,13 @@ export type ApplicationResource = { offerOwnerUserId: string; applicantUserId: s
 
 export type ApplicationAction = "application:create" | "application:read" | "application:decide";
 
+// A deal as the policy sees it: the creator on it and the founder who owns the offer.
+export type DealResource = { creatorUserId: string; founderUserId: string };
+
+export type DealAction = "deal:read" | "deal:confirm";
+
 export function can(user: PolicyUser | null, action: "offer:create" | StartupAction): boolean;
+export function can(user: PolicyUser | null, action: DealAction, resource: DealResource): boolean;
 export function can(user: PolicyUser | null, action: Exclude<OfferAction, "offer:create">, resource: OfferResource): boolean;
 export function can(user: PolicyUser | null, action: "application:create", resource: ApplyResource): boolean;
 export function can(
@@ -35,10 +41,22 @@ export function can(
 ): boolean;
 export function can(
   user: PolicyUser | null,
-  action: OfferAction | StartupAction | ApplicationAction,
-  resource?: OfferResource | ApplyResource | ApplicationResource,
+  action: OfferAction | StartupAction | ApplicationAction | DealAction,
+  resource?: OfferResource | ApplyResource | ApplicationResource | DealResource,
 ): boolean {
   switch (action) {
+    case "deal:read": {
+      // PRD 10.10: a deal is read by its two parties.
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId || user.id === resource.founderUserId;
+    }
+
+    case "deal:confirm": {
+      // R22 (ADR-023): only the creator confirms. The founder's agreement is the published offer.
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId;
+    }
+
     case "application:create": {
       // Any signed-in user may apply (US-04: the creator profile is created on the first
       // application), except to their own offer: a founder cannot hire themselves. The PRD does

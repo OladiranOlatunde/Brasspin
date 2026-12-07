@@ -6,6 +6,8 @@ import { EnvError, readAuthEnv } from "@/config/env";
 import nextConfig from "../../next.config";
 import { createOfferSchema } from "@/server/domain/offer-input";
 import { createOfferHandlers } from "@/server/offers/handlers";
+import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
+import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createOfferService } from "@/server/offers/service";
 import {
   FakeOfferRepository,
@@ -48,14 +50,22 @@ function harness() {
     service,
     appOrigin: ORIGIN,
     getUserId: async (request) => request.headers.get("x-test-user"),
+    idempotency: createIdempotencyRunner({
+      store: new FakeIdempotencyStore(),
+      now: () => new Date("2026-12-03T10:00:00.000Z"),
+      onHousekeepingError: () => {},
+    }),
   });
   return { repo, handlers };
 }
 
 type Init = { user?: string | null; origin?: string | null; type?: string | null; body?: unknown; headers?: Record<string, string> };
 
+let keyCounter = 0;
+
 function post(path: string, init: Init = {}): Request {
-  const headers: Record<string, string> = { ...init.headers };
+  // Publish requires an Idempotency-Key (OQ-56); a fresh one per request keeps each call independent.
+  const headers: Record<string, string> = { "idempotency-key": `sec-key-${(keyCounter += 1)}`, ...init.headers };
   if (init.user) headers["x-test-user"] = init.user;
   const origin = init.origin === undefined ? ORIGIN : init.origin;
   if (origin !== null) headers.origin = origin;
@@ -383,6 +393,39 @@ describe("offers: product_url and reference_url", () => {
       expect(parse(value).success).toBe(false);
     });
   }
+
+  // Numeric and bracketed address forms are rejected by the validator on main (#58). The wildcard-DNS names below
+  // still resolve to loopback and the validator does not resolve hosts, so they remain expected failures until an
+  // SSRF-safe address policy exists; no user-supplied URL is fetched by the current app (ADR-005).
+  for (const [label, value] of [
+    ["decimal IPv4", "https://2130706433/"],
+    ["octal IPv4", "https://0177.0.0.1/"],
+    ["hex IPv4", "https://0x7f.0.0.1/"],
+    ["IPv6 loopback", "https://[::1]/"],
+    ["IPv4-mapped IPv6 loopback", "https://[::ffff:127.0.0.1]/"],
+    ["trailing-dot loopback", "https://127.0.0.1./"],
+  ] as const) {
+    it(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+  for (const [label, value] of [
+    ["nip.io loopback", "https://127.0.0.1.nip.io/"],
+    ["sslip.io loopback", "https://127.0.0.1.sslip.io/"],
+    ["localtest.me loopback", "https://localtest.me/"],
+  ] as const) {
+    it.fails(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+
+  it("does not permit userinfo even when the hostname is public", () => {
+    expect(parse("https://user:pass@example.com/").success).toBe(false);
+  });
+
+  it.each(["https://bücher.example/", "https://xn--bcher-kva.example/"])("accepts syntactically valid IDN host %s", (value) => {
+    expect(parse(value).success).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------

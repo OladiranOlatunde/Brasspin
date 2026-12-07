@@ -4,6 +4,7 @@ import { createOfferSchema, issuesToDetails } from "@/server/domain/offer-input"
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
 import { invalid, json, readJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import { decodeCursor } from "@/server/offers/cursor";
 import type { OfferService, ServiceFailure } from "@/server/offers/service";
 
@@ -15,6 +16,8 @@ export type OfferHandlerDeps = {
   // The signed-in user's id, or null. Never throws for "not signed in".
   getUserId: (request: Request) => Promise<string | null>;
   appOrigin: string;
+  // Idempotency-Key (OQ-56). Required on publish.
+  idempotency: IdempotencyRunner;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,8 +128,10 @@ export function createOfferHandlers(deps: OfferHandlerDeps) {
       if (userId === null) return notSignedIn(requestId);
       if (!UUID.test(id)) return errorResponse({ code: "not_found", message: "Offer not found.", requestId });
 
-      const result = await deps.service.publishOffer(userId, id, requestId);
-      return result.ok ? json(200, result.value) : failure(result, requestId);
+      return deps.idempotency({ userId, request, requestId, required: true }, async () => {
+        const result = await deps.service.publishOffer(userId, id, requestId);
+        return result.ok ? json(200, result.value) : failure(result, requestId);
+      });
     },
   };
 }
