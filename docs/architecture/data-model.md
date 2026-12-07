@@ -279,7 +279,7 @@ State machine: **Deal** (§5.3). `terms_snapshot` holds money in cents.
 | `application_id` | uuid | null, UQ, FK `applications(id)` | Null for free rebooks |
 | `rebooked_from_deal_id` | uuid | null, FK `deals(id)` | |
 | `startup_id` | uuid | NN, FK `startups(id)` | |
-| `creator_id` | uuid | NN, FK `creators(id)` | |
+| `creator_id` | uuid | NN, FK `creators(id)` | **Proposed (ADR-038, not approved):** nullable while `status = 'invited'`, with a CHECK that requires it in every other status, so an invite can exist before the creator has an account |
 | `status` | text | NN, default `'awaiting_confirmation'` (R9) | v1.2 CHECK in (`invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`, `measuring`, `awaiting_founder_review`, `statement_issued`, `paid_marked`, `completed`, `completed_unacknowledged`, `disputed`, `cancelled`, `lapsed`). The PRD default was `active`; R9 changes it. Free rebooks set `invited` explicitly |
 | `terms_snapshot` | jsonb | NN | Frozen at acceptance. **Money in cents.** |
 | `terms_hash` | text | NN | Must equal hash of `terms_snapshot` at settlement (INV-13) |
@@ -753,7 +753,7 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 | (application accepted) | `awaiting_confirmation` | Founder accepts | v1.2 (F-47, D-31). Slot taken. `confirm_by` is expected to be 72 h out (C-53). The schema default is now this state (R9) |
 | `awaiting_confirmation` | `active` | Creator confirms | Within 72 h (C-53). `confirmed_at` set. `tracking_links` rows are created here (R17, ADR-018) |
 | `awaiting_confirmation` | `expired_unconfirmed` | Timer | 72 h. Slot reopens. **No reliability event.** No tick step is listed for this (OQ-37) |
-| (invited) | `active` | Creator accepts | Free rebooks only (D-07) |
+| (invited) | `active` | Creator accepts | Free rebooks only (D-07). **Approved text today.** ADR-038 proposes replacing it: see the proposed rows after this table |
 | `active` | `measuring` | System | All deliverables terminal |
 | `measuring` | `awaiting_founder_review` | Tick T8 | `settle_after` passed and creator-reported items would change the result |
 | `measuring` | `statement_issued` | Tick T8 | `settle_after` passed and no creator-reported items. `terms_hash` must match (INV-13). Settlement v1 inserted. E-15 to both |
@@ -765,6 +765,19 @@ States (13): `invited`, `awaiting_confirmation`, `expired_unconfirmed`, `active`
 | `active` | `cancelled` | Either party | Only before any post |
 | `active` | `lapsed` | System | All deliverables lapsed or cancelled. Slot may reopen |
 | `measuring` | `lapsed` | Tick T8 | No deliverable approved at `settle_after`. No statement (PRD §10.7.2). This overlaps the previous row (OQ-37) |
+
+**Proposed (ADR-038, invite-first deals; not approved, PRD v1.5 draft pending).** Founder decision of 5 December 2026: a founder can send a creator an invitation instead of waiting for an application. The invite creates a deal in `invited`. If the founder approves, these rows replace the `(invited)` row above and the rows below are added. Reason codes go in `audit_log.after`; no column is added for them.
+
+| From | To | Actor / trigger | Guard and effects |
+|---|---|---|---|
+| (founder sends invite) | `invited` | Founder | Offer `live`, a free slot, and pass allowance (ADR-035). Terms frozen (`terms_snapshot`, `terms_hash`). Slot taken. `creator_id` null. `deal_invites` row created |
+| `invited` | `awaiting_confirmation` | Creator, signed in as the invited address, holding the token | Token valid and not consumed; offer not `paused`, `closed`, `expired`. Binds `creator_id`; creates the `creators` row if needed. Sets `confirm_by` (C-53). Consumes the token. This **changes** the `(invited)` to `active` row above for new invites |
+| `invited` | `cancelled` | Creator declines (token holder, no sign-in) | No reliability event. Slot released |
+| `invited` | `cancelled` | Founder revokes, or the offer is closed | Slot released. Token invalidated |
+| `invited` | `expired_unconfirmed` | Tick | 7 days from the latest send, not consumed. Slot released. No reliability event (state reuse is OQ-66) |
+| `awaiting_confirmation` | `active` | Creator confirms | Unchanged (R22). Tracking links created (R17) |
+
+Offer side (proposal, related to OQ-38): `filled` to `live` by the system when a held slot is released and the offer is not expired or closed. A slot is held by `invited`, `awaiting_confirmation` and every later status that is not `cancelled` or `expired_unconfirmed`.
 
 **R9: exits from `disputed`.** The founder ruled that `disputed` gets explicit exits to resolved states, each writing a signed receipt, using PRD state names (ADR-010). The original ruling named no destination, actor or guard. The founder then accepted the ADR-010 proposal as written (R26, ADR-027):
 
@@ -976,3 +989,15 @@ Not affecting the data model: R20, R21, R23, R24, R28, R31.
 **Encoding.** This file had 43 occurrences of `Â§` (double-encoded `§`). They are corrected in this update; no other text was changed by that fix.
 
 **Items that look different but are not.** `users.email_verified_at` (this file) versus the `emailVerified` column the Auth.js adapter expects: the snapshot has the PRD name, so the mapping lives in code (not verified here; OQ-48). `offers.proof_links` and `offers.rights_detail` are in both.
+
+## 14. Proposed changes, not approved (ADR-038, 5 December 2026)
+
+Nothing in this section is in the PRD or in the schema on main. It follows the founder decision of 5 December 2026 that invite-first deals are a front door. Section 5.3 holds the proposed state rows.
+
+**`deals.creator_id`** becomes nullable with `check (status = 'invited' or creator_id is not null)` (ADR-004 pattern).
+
+**`deal_invites`** (proposed): `id` uuid PK; `deal_id` uuid NN UQ FK `deals(id)`; `token_hash` text NN UQ (SHA-256 of a 32-byte random token); `invitee_email` citext null (personal data, cleared when the deal leaves `invited`); `invitee_email_hash` text NN; `expires_at` timestamptz NN; `send_count` smallint NN default 1; `last_sent_at` timestamptz NN; `consumed_at` timestamptz null; `created_at` timestamptz NN default `now()`. Not append-only.
+
+**`invite_suppressions`** (proposed): `email_hash` text PK; `created_at` timestamptz NN default `now()`.
+
+Constants (proposed, founder approval): `INVITE_TTL_DAYS` 7, `INVITE_MAX_SENDS`, `INVITE_RESEND_COOLDOWN_MINUTES`, `INVITES_PER_FOUNDER_PER_DAY`, `INVITES_PER_ADDRESS_PER_DAY`.
