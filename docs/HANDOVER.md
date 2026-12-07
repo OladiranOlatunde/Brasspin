@@ -327,3 +327,11 @@ Next steps: Backend implements the invite and pass code against the todos in `te
 - A7: PR #86 adds R10/R19 settlement tests, replaces the resolved GAP-07/GAP-11 TODOs, and keeps OQ-63 as `it.fails`.
 - B1: Reviewed Backend PR #85 and added the missing cross-tenant DB test as an expected failure in stacked PR #89 (OQ-49 still open).
 - B3: PR #87 adds URL canonicalization cases for private numeric/IP aliases and DNS aliases, with the unresolved SSRF cases pinned as expected failures.
+
+## A9 — PR #70 development seed
+
+- Compared every seed INSERT column against `src/db/schema/identity.ts` and `src/db/schema/offers.ts`; all listed columns exist. Checked the draft default, required enum values, foreign keys and demo constraints.
+- Seed remains **UNVERIFIED**: the local environment has no PostgreSQL container/client. PR #70's GitHub `db` job passed, but `.github/workflows/ci.yml` runs `pnpm test` only and does not execute `scripts/seed.ts`.
+- Added `docs/ops/seed-validation.md` with the column map, safe run criteria and exact verification still required (row counts, foreign keys, draft status, idempotent second run).
+- Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test` each stopped during wrapper install with `ERR_PNPM_IGNORED_BUILDS` for esbuild. Direct ESLint and TypeScript passed; direct Vitest passed (87 files, 4,069 passed, 16 expected-fail, 55 todo). No build run.
+- Needs another lane: CI/Backend to add the seed execution to the PostgreSQL 16 service job; #63 separately adds `SEED_CONFIRM_DATABASE_URL` to `.env.example` and is still open.
