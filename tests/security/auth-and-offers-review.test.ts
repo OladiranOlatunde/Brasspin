@@ -6,6 +6,8 @@ import { EnvError, readAuthEnv } from "@/config/env";
 import nextConfig from "../../next.config";
 import { createOfferSchema } from "@/server/domain/offer-input";
 import { createOfferHandlers } from "@/server/offers/handlers";
+import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
+import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createOfferService } from "@/server/offers/service";
 import {
   FakeOfferRepository,
@@ -48,14 +50,22 @@ function harness() {
     service,
     appOrigin: ORIGIN,
     getUserId: async (request) => request.headers.get("x-test-user"),
+    idempotency: createIdempotencyRunner({
+      store: new FakeIdempotencyStore(),
+      now: () => new Date("2026-12-03T10:00:00.000Z"),
+      onHousekeepingError: () => {},
+    }),
   });
   return { repo, handlers };
 }
 
 type Init = { user?: string | null; origin?: string | null; type?: string | null; body?: unknown; headers?: Record<string, string> };
 
+let keyCounter = 0;
+
 function post(path: string, init: Init = {}): Request {
-  const headers: Record<string, string> = { ...init.headers };
+  // Publish requires an Idempotency-Key (OQ-56); a fresh one per request keeps each call independent.
+  const headers: Record<string, string> = { "idempotency-key": `sec-key-${(keyCounter += 1)}`, ...init.headers };
   if (init.user) headers["x-test-user"] = init.user;
   const origin = init.origin === undefined ? ORIGIN : init.origin;
   if (origin !== null) headers.origin = origin;

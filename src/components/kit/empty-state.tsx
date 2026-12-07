@@ -7,7 +7,7 @@ type EmptyStateProps = {
   body: string;
   action?: ReactNode;
   icon?: ReactNode;
-  headingLevel?: "h2" | "h3";
+  headingLevel?: "h1" | "h2" | "h3";
   className?: string;
 };
 

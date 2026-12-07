@@ -34,6 +34,8 @@ export const settlements = pgTable(
       .references(() => deals.id),
     version: smallint("version").notNull(),
     termsHash: text("terms_hash").notNull(),
+    // OQ-62: canonical JSON rules version behind terms_hash and inputs_hash.
+    canonVersion: smallint("canon_version").notNull().default(1),
     // Metrics and decision used.
     inputs: jsonb("inputs").$type<Record<string, unknown>>().notNull(),
     // SHA-256 of canonical JSON (INV-09).
@@ -89,6 +91,8 @@ export const receipts = pgTable("receipts", {
   // Canonical receipt data. May contain money in cents.
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   contentHash: text("content_hash").notNull(),
+  // OQ-62: canonical JSON rules version behind content_hash.
+  canonVersion: smallint("canon_version").notNull().default(1),
   // Operator action.
   voidedAt: tstz("voided_at"),
   createdAt: createdAt(),
