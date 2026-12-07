@@ -85,6 +85,15 @@ export const RATE_LIMIT_SIGNIN_WINDOW_MS = 60 * 60 * 1000;
 export const RATE_LIMIT_API_WINDOW_MS = 60 * 1000;
 export const RATE_LIMIT_APPLICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+// C-05: a submitted application nobody decided closes by itself after this many days (tick T1).
+export const APPLICATION_AUTO_CLOSE_DAYS = 7;
+// PRD 10.5.1: an offer that reaches its listing end with no applications is extended once, by 30 days.
+export const LISTING_EXTENSION_DAYS = 30;
+// PRD 10.11: the tick has a 55-second budget. A step that has not started when it is spent waits for the next tick.
+export const TICK_BUDGET_MS = 55_000;
+// How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
+export const TICK_BATCH_SIZE = 200;
+
 // How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
 // C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
 export const RETURN_TO_TTL_MINUTES = 60;

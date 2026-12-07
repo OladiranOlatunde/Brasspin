@@ -125,6 +125,21 @@ export function readRateLimitEnv(source: Source = process.env): RateLimitEnv {
   return { secret: parsed.data.RATE_LIMIT_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
+export type TickEnv = { cronSecret: string; databaseUrl: string };
+
+const tickSchema = z.object({ CRON_SECRET: z.string().min(32), DATABASE_URL: z.url() });
+
+// The bearer secret for POST /api/cron/tick (PRD 10.11) and the database. Read per request, never
+// at import. Names the variable, never its value.
+export function readTickEnv(source: Source = process.env): TickEnv {
+  const parsed = tickSchema.safeParse({ CRON_SECRET: source.CRON_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { cronSecret: parsed.data.CRON_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
 export type ReturnToEnv = { secret: string };
 
 const returnToSchema = z.object({ RETURN_TO_SECRET: z.string().min(32) });

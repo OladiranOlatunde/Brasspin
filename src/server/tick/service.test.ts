@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { APPLICATION_AUTO_CLOSE_DAYS, LISTING_EXTENSION_DAYS } from "@/config/constants";
+import { FakeDealRepository } from "@/server/deals/fake-repository.test-utils";
+import type { TickRepository } from "@/server/tick/repository";
+import { createTickService } from "@/server/tick/service";
+
+const NOW = new Date("2026-12-05T12:00:00.000Z");
+const DAY = 86_400_000;
+
+function build(overrides: Partial<TickRepository> = {}, elapsed: () => number = () => 0) {
+  const calls: string[] = [];
+  const seen: Record<string, unknown> = {};
+  const repo: TickRepository = {
+    async autoCloseApplications(change) {
+      calls.push("application_auto_close");
+      seen.autoClose = change;
+      return ["a1", "a2"];
+    },
+    async expireOffers(change) {
+      calls.push("offer_expiry");
+      seen.expire = change;
+      return ["o1"];
+    },
+    async extendOffers(change) {
+      calls.push("offer_extension");
+      seen.extend = change;
+      return [];
+    },
+    ...overrides,
+  };
+  const deals = new FakeDealRepository();
+  const original = deals.expireUnconfirmed.bind(deals);
+  deals.expireUnconfirmed = async (change) => {
+    calls.push("terms_expiry");
+    seen.terms = change;
+    return original(change);
+  };
+  const service = createTickService({
+    repo,
+    deals,
+    clock: { now: () => NOW, elapsedMs: elapsed },
+    newRequestId: () => "tick-req",
+    budgetMs: 1000,
+    batchSize: 50,
+  });
+  return { service, calls, seen };
+}
+
+describe("tick service", () => {
+  it("runs the four steps in order and reports each count", async () => {
+    const { service, calls } = build();
+    const report = await service.run();
+    expect(calls).toEqual(["application_auto_close", "terms_expiry", "offer_extension", "offer_expiry"]);
+    expect(report.steps).toEqual([
+      { step: "application_auto_close", status: "done", count: 2 },
+      { step: "terms_expiry", status: "done", count: 0 },
+      { step: "offer_extension", status: "done", count: 0 },
+      { step: "offer_expiry", status: "done", count: 1 },
+    ]);
+    expect(report.complete).toBe(true);
+    expect(report.started_at).toBe(NOW.toISOString());
+  });
+
+  it("takes every status name from the state machines", async () => {
+    const { service, seen } = build();
+    await service.run();
+    expect(seen.autoClose).toMatchObject({ from: "submitted", to: "auto_closed", limit: 50, requestId: "tick-req" });
+    expect(seen.terms).toMatchObject({ from: "awaiting_confirmation", to: "expired_unconfirmed" });
+    expect(seen.extend).toMatchObject({ from: "live" });
+    expect(seen.expire).toMatchObject({ from: ["live", "filled"], to: "expired" });
+  });
+
+  it("closes applications older than 7 days (C-05) and extends a listing by 30 days", async () => {
+    const { service, seen } = build();
+    await service.run();
+    expect((seen.autoClose as { cutoff: Date }).cutoff.getTime()).toBe(NOW.getTime() - APPLICATION_AUTO_CLOSE_DAYS * DAY);
+    expect((seen.extend as { extendMs: number }).extendMs).toBe(LISTING_EXTENSION_DAYS * DAY);
+  });
+
+  it("one failing step is reported by name and code only, and the others still run", async () => {
+    const { service, calls } = build({
+      async extendOffers() {
+        throw Object.assign(new Error("password=hunter2 in row (a@b.c)"), { name: "DatabaseError", code: "57014" });
+      },
+    });
+    const report = await service.run();
+    expect(calls).toEqual(["application_auto_close", "terms_expiry", "offer_expiry"]);
+    expect(report.steps.find((step) => step.step === "offer_extension")).toEqual({
+      step: "offer_extension",
+      status: "failed",
+      error: { name: "DatabaseError", code: "57014" },
+    });
+    expect(report.steps.find((step) => step.step === "offer_expiry")?.status).toBe("done");
+    expect(report.complete).toBe(false);
+    expect(JSON.stringify(report)).not.toContain("hunter2");
+  });
+
+  it("skips the steps that have not started when the budget is spent", async () => {
+    let elapsed = 0;
+    const { service, calls } = build(
+      {
+        async autoCloseApplications() {
+          elapsed = 1000;
+          return [];
+        },
+      },
+      () => elapsed,
+    );
+    const report = await service.run();
+    expect(calls).toEqual([]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped"]);
+    expect(report.complete).toBe(false);
+  });
+
+  it("is safe to run twice: a second run over an empty queue changes nothing", async () => {
+    const { service } = build({
+      async autoCloseApplications() {
+        return [];
+      },
+      async expireOffers() {
+        return [];
+      },
+    });
+    await service.run();
+    const second = await service.run();
+    expect(second.steps.every((step) => step.status === "done" && step.count === 0)).toBe(true);
+  });
+});
