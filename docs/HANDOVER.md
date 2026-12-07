@@ -263,3 +263,11 @@ Added `docs/design/pricing-and-invite.md`: founder decisions 1–6, pricing and 
 - Targeted string inspection of the four modified documents: prohibited substring `funded` was absent; prohibited source-code terms were absent; obsolete “unlimited” claim absent. QA review note posted on #119 about false positives caused by a common refund-status word and the rounding discrepancy. No automated repo test ran.
 - Attempted `HOME=/tmp/agent-home pnpm install --frozen-lockfile` in the available container, but it failed with exit 127: `pnpm: command not found`. No authenticated local repository checkout is mounted. No lint/typecheck/unit test was run; use observed GitHub CI only.
 - **Open:** founder/counsel must approve actual refund terms, seller identity and renewal terms; founder must confirm whether the 20 limit refers to seats rather than deals and approve ADR-034/035 mechanics; QA must resolve the arithmetic illustration inconsistency and test the live feature flags, full terms, masked email, evidence labels, emails, privacy and accessibility after implementation.
+
+## 7 December — Designer/Content founder follow-up for PR #119
+
+- Accepted founder ruling: wrapper-links ADR retains 034; invite-first is ADR-038. Updated the design specification and invitation copy references to ADR-038; Backend owns separate changes on #124 and code comments.
+- Corrected the Campaign Pass 3-deal illustration to **$16.33 half-up** and removed the prior upward-ceiling illustration from the active copy documents.
+- Specified **256-bit** random invitation token, **seven days from latest send**, separately from the **15-minute sign-in link**. Documented founder-approved Backend outbox handling: encrypt token-bearing payloads with AES-256-GCM using a key derived from `INVITE_HASH_SECRET`; sender decrypts and blanks payload; purge blanked payloads at expiry. No new secret or dependency.
+- Files: `docs/design/pricing-and-invite.md`, `docs/launch/invite-first-copy-119.md`, `docs/launch/landing-page-copy.md`, this handover. Merged latest main into the branch; no changes to main, no force push, no code execution or email send.
+- QA needs to align tests with the corrected cent rounding, token strength and expiry, encrypted outbox lifecycle. No new automated tests were run locally. Runtime implementation is not claimed.
