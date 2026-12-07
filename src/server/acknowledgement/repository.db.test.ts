@@ -108,6 +108,8 @@ describe("acknowledge (SQL as bp_app)", () => {
     const { dealId } = await seedDeal({ paidAt: new Date(NOW.getTime() - DAY) });
     const result = await service(NOW).acknowledge(CREATOR_USER, dealId, "req-ack");
     expect(result).toEqual({ ok: true, value: { deal_id: dealId, status: "completed" } });
+    const events = await owner.client.query("select 1 from reliability_events where deal_id = $1", [dealId]);
+    expect(events.rowCount).toBe(0);
     expect(await snapshot(dealId)).toEqual({
       status: "completed",
       confirmations: [{ kind: "creator_acknowledged", reason: null, actor: CREATOR_USER }],
@@ -182,6 +184,10 @@ describe("dispute (SQL as bp_app)", () => {
     }
     expect(mail.rows.map((row) => row.payload.recipient).sort()).toEqual(["creator", "founder", "support"]);
     expect(JSON.stringify(mail.rows)).not.toContain("Got 400");
+
+    // US-11: "the dispute count is recorded": one dispute_raised event against the founder.
+    const events = await owner.client.query("select subject_type, subject_id, kind from reliability_events where deal_id = $1", [dealId]);
+    expect(events.rows).toEqual([{ subject_type: "founder", subject_id: USER_A, kind: "dispute_raised" }]);
   });
 
   it("a dispute without a note stores a null note, and the edge of the window refuses it with no rows", async () => {

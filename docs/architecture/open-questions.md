@@ -765,3 +765,4 @@ Defaults taken, for the founder to overrule. Built in `src/server/acknowledgemen
 - **Rate limit.** `DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR` = 20 per signed-in user per action (assumed; the PRD gives no figure).
 - **Roles.** The deal's creator answers. The deal's founder gets 403, anyone else 404, so deal ids cannot be probed.
 - **Tick.** Step `acknowledgement_window` runs last in the plan, in batches of `TICK_BATCH_SIZE`, oldest first, with `FOR UPDATE SKIP LOCKED`. It writes an `auto_unacknowledged` confirmation row, an audit row (actor `system`) and no receipt. No reliability event is written (the PRD names none for silence).
+- **Dispute count.** US-11 says "the dispute count is recorded": a dispute writes one `dispute_raised` reliability event against the founder (`subject_id` = the startup owner's user id, as `no_response_7d` does), in the same statement. Acknowledging and silence write none.

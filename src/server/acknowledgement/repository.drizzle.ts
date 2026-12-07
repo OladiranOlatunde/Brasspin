@@ -74,6 +74,12 @@ export function createDrizzleAcknowledgementRepository(db: Database): Acknowledg
                  ${change.requestId}
           from moved, confirmation
         ),
+        counted as (
+          insert into reliability_events (subject_type, subject_id, kind, deal_id)
+          select 'founder', s.owner_user_id, 'dispute_raised', moved.id
+          from moved join deals d on d.id = moved.id join startups s on s.id = d.startup_id
+          where ${change.kind} = 'creator_disputed'
+        ),
         mail as (
           insert into notifications_outbox (idempotency_key, to_email, template, payload, send_after, status)
           select 'E-18:deal:' || ${change.dealId} || ':' || confirmation.id::text || ':' || r.role,
