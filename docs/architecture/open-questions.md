@@ -749,3 +749,7 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 - **Recommendation:** accept only safe non-negative integers; reject everything else.
 - **Decision owner:** Founder.
 - **Blocks:** Settlement engine guard.
+
+## Founder rulings and logged defaults, 7 December 2026
+
+See `docs/architecture/founder-rulings-2026-12-07-b9.md`. Logged defaults: `reference` 1 to 100 characters, required; ingest body 64 KB, 600 per minute per startup; no receipt on silence; no mark-paid correction; RLS built before launch (OQ-49 resolved as "build"); k6 target p95 ≤ 300 ms for invite lookup and statement read (no PRD figure).
