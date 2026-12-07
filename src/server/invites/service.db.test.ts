@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
-import { INVITE_MAX_PENDING_PER_OFFER, INVITE_TTL_DAYS } from "@/config/constants";
+import { DELIVERABLE_SPACING_DAYS, INVITE_MAX_PENDING_PER_OFFER, INVITE_RESEND_COOLDOWN_MINUTES, INVITE_TTL_DAYS } from "@/config/constants";
 import { makeOfferRow, makeStartup, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { createInviteService } from "@/server/invites/service";
@@ -217,5 +217,86 @@ describe("entitlement (ADR-035)", () => {
     expect(!result.ok && result.code).toBe("payment_required");
     const after = (await owner.client.query("select (select count(*)::int from deal_invites) invites, (select count(*)::int from notifications_outbox) mail")).rows[0];
     expect(after).toEqual(before);
+  });
+});
+
+describe("founder and creator views (founder list of 7 Dec)", () => {
+  const OFFER_2 = "55555555-5555-4555-8555-555555555557";
+
+  beforeAll(async () => {
+    await owner.db.insert(offers).values(makeOfferRow({ id: OFFER_2, slug: "second-abcd", status: "live", slotsTotal: 3 }));
+  });
+
+  it("create and resend carry the private link once; the list never does; delivery state follows the outbox", async () => {
+    const made = await service().createInvite(USER_A, OFFER_2, input("track@example.com"), "req");
+    if (!made.ok) throw new Error(made.message);
+    expect(made.value.private_link_path).toBe(`/invite/${lastToken}`);
+    expect(made.value).toMatchObject({ delivery_state: "pending", accepted_deal_id: null });
+
+    const listed = await service().listInvites(USER_A, OFFER_2);
+    if (!listed.ok) throw new Error(listed.message);
+    const row = listed.value.items.find((item) => item.invite_id === made.value.invite_id);
+    expect(row).toMatchObject({ delivery_state: "pending", accepted_deal_id: null });
+    expect(JSON.stringify(listed.value)).not.toContain("private_link_path");
+    expect(JSON.stringify(listed.value)).not.toContain(lastToken);
+
+    for (const [outbox, state] of [["sent", "sent"], ["failed", "failed"], ["suppressed", "not_sent"]] as const) {
+      await owner.client.query("update notifications_outbox set status = $1 where idempotency_key = $2", [outbox, `invite:${made.value.invite_id}:send:1`]);
+      const again = await service().listInvites(USER_A, OFFER_2);
+      if (!again.ok) throw new Error(again.message);
+      expect(again.value.items.find((item) => item.invite_id === made.value.invite_id)?.delivery_state).toBe(state);
+    }
+
+    clock = new Date(clock.getTime() + (INVITE_RESEND_COOLDOWN_MINUTES + 1) * 60_000);
+    const resent = await service().resendInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+    if (!resent.ok) throw new Error(resent.message);
+    expect(resent.value.private_link_path).toBe(`/invite/${lastToken}`);
+    expect(resent.value).toMatchObject({ send_count: 2, delivery_state: "pending" });
+    await service().revokeInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+  });
+
+  it("refuses a resend to an address that has opted out since the invitation was sent", async () => {
+    const made = await service().createInvite(USER_A, OFFER_2, input("optout@example.com"), "req");
+    if (!made.ok) throw new Error(made.message);
+    await owner.client.query("insert into invite_suppressions (email_hash) select invitee_email_hash from deal_invites where id = $1 on conflict do nothing", [made.value.invite_id]);
+    clock = new Date(clock.getTime() + (INVITE_RESEND_COOLDOWN_MINUTES + 1) * 60_000);
+    const resent = await service().resendInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+    expect(resent.ok).toBe(false);
+    await service().revokeInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+  });
+
+  it("an open invite shows the founder, the planned deliverables with due days, usage rights and payment schedule", async () => {
+    await owner.client.query("update users set name = 'Fay Founder' where id = $1", [USER_A]);
+    const created = await service().createInvite(USER_A, OFFER_2, input("preview@example.com"), "req");
+    if (!created.ok) throw new Error(created.message);
+    const made = { id: created.value.invite_id, token: lastToken };
+    const view = await service().viewInvite(made.token);
+    if (!view.ok || view.value.state !== "open") throw new Error("expected an open view");
+    const total = Number((await owner.client.query("select terms_snapshot->>'deliverablesTotal' as n from deal_invites where id = $1", [made.id])).rows[0].n);
+    expect(view.value.founder_name).toBe("Fay Founder");
+    expect(view.value.deliverables).toHaveLength(total);
+    expect(view.value.deliverables.map((d) => d.due_in_days)).toEqual(Array.from({ length: total }, (_, i) => (i + 1) * DELIVERABLE_SPACING_DAYS));
+    expect(view.value.deliverables[0]).toMatchObject({ seq: 1, title: "Deliverable 1" });
+    expect(view.value).toHaveProperty("usage_rights");
+    expect(view.value.payment_schedule).toBe("on_completion");
+    await service().revokeInvite(USER_A, OFFER_2, made.id, "req");
+  });
+
+  it("an accepted invite points to the deal, for the creator who accepted it and nobody else", async () => {
+    const made = await service().createInvite(USER_A, OFFER_2, input("bea@example.com"), "req");
+    if (!made.ok) throw new Error(made.message);
+    const token = lastToken;
+    const accepted = await service().acceptInvite(USER_B, token, accept, "req");
+    if (!accepted.ok) throw new Error(accepted.message);
+
+    const mine = await service().viewInvite(token, USER_B);
+    expect(mine.ok && mine.value).toMatchObject({ state: "accepted", accepted_deal_id: accepted.value.deal_id });
+    for (const viewer of [USER_C, USER_A, null]) {
+      const other = await service().viewInvite(token, viewer);
+      expect(!other.ok && other.code).toBe("not_found");
+    }
+    const listed = await service().listInvites(USER_A, OFFER_2);
+    if (!listed.ok) throw new Error(listed.message);
+    expect(listed.value.items.find((item) => item.invite_id === made.value.invite_id)).toMatchObject({ status: "accepted", accepted_deal_id: accepted.value.deal_id });
   });
 });

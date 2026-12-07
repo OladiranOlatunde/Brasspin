@@ -393,6 +393,39 @@ describe("offers: product_url and reference_url", () => {
       expect(parse(value).success).toBe(false);
     });
   }
+
+  // Numeric and bracketed address forms are rejected by the validator on main (#58). The wildcard-DNS names below
+  // still resolve to loopback and the validator does not resolve hosts, so they remain expected failures until an
+  // SSRF-safe address policy exists; no user-supplied URL is fetched by the current app (ADR-005).
+  for (const [label, value] of [
+    ["decimal IPv4", "https://2130706433/"],
+    ["octal IPv4", "https://0177.0.0.1/"],
+    ["hex IPv4", "https://0x7f.0.0.1/"],
+    ["IPv6 loopback", "https://[::1]/"],
+    ["IPv4-mapped IPv6 loopback", "https://[::ffff:127.0.0.1]/"],
+    ["trailing-dot loopback", "https://127.0.0.1./"],
+  ] as const) {
+    it(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+  for (const [label, value] of [
+    ["nip.io loopback", "https://127.0.0.1.nip.io/"],
+    ["sslip.io loopback", "https://127.0.0.1.sslip.io/"],
+    ["localtest.me loopback", "https://localtest.me/"],
+  ] as const) {
+    it.fails(`F-04 rejects ${label}`, () => {
+      expect(parse(value).success).toBe(false);
+    });
+  }
+
+  it("does not permit userinfo even when the hostname is public", () => {
+    expect(parse("https://user:pass@example.com/").success).toBe(false);
+  });
+
+  it.each(["https://bücher.example/", "https://xn--bcher-kva.example/"])("accepts syntactically valid IDN host %s", (value) => {
+    expect(parse(value).success).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -517,8 +550,7 @@ describe("platform: security headers (AGENTS 6)", () => {
     });
   }
 
-  // Still open: Permissions-Policy is not set anywhere. This goes red when it is, which is the signal to make it a plain `it`.
-  it.fails("F-03 sets Permissions-Policy", async () => {
+  it("F-03 sets Permissions-Policy", async () => {
     expect(await declared()).toContain("permissions-policy");
   });
 

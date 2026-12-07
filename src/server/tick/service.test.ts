@@ -13,6 +13,7 @@ function build(
   elapsed: () => number = () => 0,
   deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
   applicationsEnabled?: () => boolean,
+  passes?: { reconcile: () => Promise<{ released: number; failed: number; ended: number }> },
 ) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -45,6 +46,7 @@ function build(
     repo,
     deals,
     deliverables,
+    passes,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     applicationsEnabled,
@@ -165,5 +167,14 @@ describe("tick service", () => {
     await service.run();
     const second = await service.run();
     expect(second.steps.every((step) => step.status === "done" && step.count === 0)).toBe(true);
+  });
+});
+
+describe("tick: pass_reconcile", () => {
+  it("counts released holds, failed checkouts and ended passes together, and does nothing without the pass service", async () => {
+    const base = build();
+    expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
+    const withPasses = build({}, () => 0, undefined, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
+    expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
   });
 });

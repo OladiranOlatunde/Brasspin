@@ -1,5 +1,5 @@
 import { PASS_PENDING_EXPIRY_DAYS, PASS_SEAT_HOLD_MINUTES } from "@/config/constants";
-import type { PassKind } from "@/server/domain/enums";
+import type { DealStatus, PassKind } from "@/server/domain/enums";
 import { transitionOffer } from "@/server/domain/states";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import { CheckoutError, type CheckoutClient } from "@/server/passes/checkout-client";
@@ -57,6 +57,11 @@ const viewOf = (row: PassRow): PassView => ({
 });
 
 export type WebhookOutcome = "processed" | "duplicate" | "ignored" | "unmatched" | "rejected";
+
+const COMP_REASON_MAX = 200;
+
+// A deal in one of these states has given its slot back (ADR-035 section 2.4), so it is not counted.
+const SLOT_FREEING_DEAL_STATUSES: readonly DealStatus[] = ["cancelled", "expired_unconfirmed", "lapsed"];
 
 export function createPassService(deps: PassDeps) {
   const { repo } = deps;
@@ -136,6 +141,33 @@ export function createPassService(deps: PassDeps) {
     return ok(viewOf(row));
   }
 
+  // An operator gives a pass for nothing (founder ruling, 7 Dec): active at once, amount 0, one audit row with
+  // actor kind operator and the reason. The same limits as a bought pass: seats, one open annual pass, deal limit.
+  async function grantComp(input: { startupId: string; kind: PassKind; reason: string; requestId: string }): Promise<ServiceResult<PassView>> {
+    const reason = input.reason.trim();
+    if (reason.length < 3 || reason.length > COMP_REASON_MAX) {
+      return fail("validation_error", `Give a reason of 3 to ${COMP_REASON_MAX} characters.`, [{ field: "reason", rule: "length", message: `3 to ${COMP_REASON_MAX} characters.` }]);
+    }
+    const now = deps.now();
+    const annual = input.kind === "founding_annual";
+    const id = deps.newId();
+    const outcome = await repo.grantComp({
+      id,
+      startupId: input.startupId,
+      kind: input.kind,
+      dealLimit: annual ? config.annualMaxDeals : config.campaignMaxDeals,
+      seats: annual ? config.annualSeats : null,
+      now,
+      endsAt: annual ? addMonthsUtc(now, config.annualMonths) : null,
+      reason,
+      requestId: input.requestId,
+    });
+    if (outcome === "seats_taken" || outcome === "seat_race") return fail("state_conflict", "All Founding Annual Pass seats are taken.", { reason: "seats_taken" });
+    if (outcome === "already_open") return fail("state_conflict", "This startup already has a Founding Annual Pass in progress or active.", { reason: "pass_already_open" });
+    const row = await repo.findPass(id);
+    return row ? ok(viewOf(row)) : fail("internal_error", "The pass was granted but could not be read back.");
+  }
+
   // Publishing: an active Founding Annual Pass, or a Campaign Pass not yet used for a launch. A
   // Campaign Pass is bound to the offer in the same statement that publishes it.
   async function checkPublish(startupId: string, offer: { id: string; slotsTotal: number | null }): Promise<ServiceResult<{ campaignPassId: string | null }>> {
@@ -155,7 +187,19 @@ export function createPassService(deps: PassDeps) {
   // Creating a deal (an invite sent, an application accepted): checked now, never retroactively against the creator.
   async function checkDeal(input: { startupId: string; offerId: string; slotsTotal: number | null; slotsFilled: number }): Promise<ServiceResult<true>> {
     const snapshot = await repo.entitlement(input.startupId, input.offerId, deps.now());
-    if (snapshot.annual) return ok(true);
+    if (snapshot.annual) {
+      // ADR-039: at most `deal_limit` deals in the pass's months, read from the row so a later config change does
+      // not alter a pass already sold. A deal that frees its slot is not counted (ADR-035 section 2.4).
+      const limit = snapshot.annual.dealLimit ?? config.annualMaxDeals;
+      const held = await repo.countAnnualDeals({
+        startupId: input.startupId,
+        from: snapshot.annual.startsAt ?? snapshot.annual.createdAt,
+        to: snapshot.annual.endsAt ?? deps.now(),
+        freeingStatuses: SLOT_FREEING_DEAL_STATUSES,
+      });
+      if (held >= limit) return paymentRequired(`This pass's ${limit} deals are used.`, "pass_deals_used");
+      return ok(true);
+    }
     const bound = snapshot.boundCampaign;
     if (bound !== null && bound.offerId === input.offerId) {
       const limit = bound.dealLimit ?? config.campaignMaxDeals;
@@ -187,7 +231,12 @@ export function createPassService(deps: PassDeps) {
     if (event.kind === "refunded") {
       const pause = transitionOffer("live", "pause", "webhook");
       if (!pause.ok) throw new Error("the offer machine has no webhook pause");
-      await repo.refund(pass, { orderId: event.orderId, now, offerFrom: pause.from, offerTo: pause.to, audit });
+      if (pass.polarOrderId !== null && pass.polarOrderId !== event.orderId) {
+        // The refund is for a payment we rejected as a duplicate. The pass the first order paid for stays.
+        await repo.recordProblem(pass, "pass.refund_other_order_ignored", { order_id: event.orderId }, requestId);
+      } else {
+        await repo.refund(pass, { orderId: event.orderId, now, offerFrom: pause.from, offerTo: pause.to, audit });
+      }
     } else if (pass.status === "refunded") {
       // The refund arrived first. A refunded pass is never brought back by an older payment event.
       await repo.recordProblem(pass, "pass.paid_after_refund_ignored", { order_id: event.orderId }, requestId);
@@ -222,12 +271,13 @@ export function createPassService(deps: PassDeps) {
   }
 
   // Tick: stale checkouts fail (their seats free up); a Founding Annual Pass past its end becomes ended.
-  async function reconcile(limit: number, requestId: string): Promise<{ failed: number; ended: number }> {
+  async function reconcile(limit: number, requestId: string): Promise<{ released: number; failed: number; ended: number }> {
     const now = deps.now();
-    await repo.releaseExpiredHolds(now);
+    // Seat holds that ran out (30 minutes), then Campaign checkouts nobody paid, then passes past their 12 months.
+    const released = await repo.releaseExpiredHolds(now);
     const failed = await repo.failStalePending({ now, pendingBefore: new Date(now.getTime() - PASS_PENDING_EXPIRY_DAYS * DAY_MS), limit, requestId });
     const ended = await repo.endExpired({ now, limit, requestId });
-    return { failed: failed.length, ended: ended.length };
+    return { released, failed: failed.length, ended: ended.length };
   }
 
   // Publishes the offer under the pass chosen by checkPublish.
@@ -242,7 +292,7 @@ export function createPassService(deps: PassDeps) {
     });
   }
 
-  return { seats, startCheckout, listPasses, getPass, checkPublish, checkDeal, handleWebhook, reconcile, publishUnderPass };
+  return { seats, startCheckout, listPasses, getPass, grantComp, checkPublish, checkDeal, handleWebhook, reconcile, publishUnderPass };
 }
 
 export type PassService = ReturnType<typeof createPassService>;

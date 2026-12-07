@@ -65,6 +65,9 @@ export const SIGNIN_LIMIT_PER_IP_PER_HOUR = 20;
 // "Public pages 120/min/IP" is the only per-IP figure the PRD gives. It is reused for the whole
 // /api/v1 surface because the PRD names no other number for it (see the PR).
 export const API_LIMIT_PER_IP_PER_MINUTE = 120;
+// "Public pages 120/min/IP" (PRD 11.3), enforced in src/middleware.ts on the pages listed in
+// src/server/rate-limit/public-pages.ts. The same figure as the API limit, counted separately.
+export const PUBLIC_PAGE_LIMIT_PER_IP_PER_MINUTE = 120;
 // "Application 20/day/user" (PRD 11.3). The limiter supports it; wiring it needs the applications API.
 export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
 // The longest window is a day. Older counter rows are dead weight and are deleted.
@@ -141,9 +144,9 @@ export const FOUNDING_ANNUAL_PRICE_CENTS = 19_900;
 // The first founders to buy it. Seats are numbered 1 to this value.
 export const FOUNDING_ANNUAL_SEATS = 20;
 export const FOUNDING_ANNUAL_MONTHS = 12;
-// Deals one Founding Annual Pass allows in its months (ADR-039, founder ruling 6 Dec: "It is 20 deals").
+// Deals one Founding Annual Pass allows in its months (ADR-039, founder rulings: 6 Dec "It is 20 deals", raised to 30 on 7 Dec).
 // Stored on the pass row at purchase, so a later change here does not alter a pass already sold.
-export const FOUNDING_ANNUAL_MAX_DEALS = 20;
+export const FOUNDING_ANNUAL_MAX_DEALS = 30;
 // A seat is held this long while a founder pays, then freed (ADR-035 section 2.6, proposal).
 export const PASS_SEAT_HOLD_MINUTES = 30;
 // A Campaign Pass checkout nobody paid for is failed after this many days (the C-33 value applied to passes).

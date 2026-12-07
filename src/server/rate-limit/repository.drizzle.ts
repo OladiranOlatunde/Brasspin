@@ -1,12 +1,13 @@
 import { lt, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { rateLimitCounters } from "@/db/schema";
+import { rateLimitCounters } from "@/db/schema/platform";
 import type { RateLimitStore } from "@/server/rate-limit/store";
 
 // Postgres implementation of the counter (ADR-016). One statement per increment:
 // insert ... on conflict do update set count = count + 1 returning count. Postgres locks the
 // conflicting row for the update, so the increment is atomic without a transaction.
-export function createRateLimitStore(db: Database): RateLimitStore {
+// Only insert and delete are used, so the Edge middleware can pass a client built without the schema.
+export function createRateLimitStore(db: Pick<Database, "insert" | "delete">): RateLimitStore {
   return {
     async increment(key, windowStart) {
       const rows = await db

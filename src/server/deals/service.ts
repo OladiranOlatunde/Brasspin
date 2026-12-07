@@ -1,4 +1,4 @@
-import { DELIVERABLE_SPACING_DAYS } from "@/config/constants";
+import { plannedDeliverables } from "@/server/domain/deliverable-plan";
 import { termsSchema } from "@/server/domain/terms";
 import { termsHashMatches } from "@/server/domain/terms-hash";
 import { transitionDeal } from "@/server/domain/states";
@@ -105,13 +105,12 @@ export function createDealService(deps: DealServiceDeps) {
 
     let collided = 0;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const rows: NewDeliverable[] = Array.from({ length: parsed.data.deliverablesTotal }, (_, index) => {
-        const seq = index + 1;
+      const rows: NewDeliverable[] = plannedDeliverables(parsed.data.deliverablesTotal).map(({ seq, title, dueInDays }) => {
         return {
           id: deps.newId(),
           seq,
-          title: `Deliverable ${seq}`,
-          dueAt: new Date(now.getTime() + seq * DELIVERABLE_SPACING_DAYS * DAY_MS),
+          title,
+          dueAt: new Date(now.getTime() + dueInDays * DAY_MS),
           linkId: deps.newId(),
           code: makeLinkCode([deal.creatorHandle, deal.offerSlug], deps.randomSuffix()),
           destinationUrl: deal.productUrl as string,
