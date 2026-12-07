@@ -273,3 +273,28 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Founder `/founder/settings` presents the Day 7/14 results-email toggle separately from always-on deal/account email categories. Creator `/creator/settings/alerts` is linked from `/creator/profile`, uses unchecked-by-default consent and an email field, and explains the double-opt-in requirement.
 - Both screens are frontend samples only. They do not call the alert subscription API, save settings, send confirmation mail or persist email addresses. The UI reports that no service action occurred.
 - Needs another lane: Backend for account preference storage and update API, creator double-opt-in subscription/confirm/unsubscribe wiring, and durable email preference enforcement in the outbox. QA for consent state, no enumeration, double opt-in, unsubscribe, and preserving transactional email after results opt-out.
+
+## QA: 5 Dec 2026 founder-decision queue (A to F)
+
+What changed: tests and reports only; no app code. Details and evidence are in each PR.
+
+- **A, idempotency dependency for #91/#92.** Already fixed by Backend's recovery PRs #111 and #115. Their trees are byte-identical (tree `f54fd9d`), so one is redundant and should be closed. I verified the fix on that tree (lint 0, typecheck 0, full suite with Postgres) and did not open a duplicate PR.
+- **B, #84/#86/#87.** #84 already targets `main`. All three are 0 commits behind `main`, so merging `main` is a no-op; CI on each head SHA is green (checks, db, secret-scan).
+- **C, migrations on real Postgres 16.15, on the `backend/canon-version` tree (`main` stops at `0005`).** `0000` to `0007` applied in order with `ON_ERROR_STOP`, 0 errors, 37 public tables, `idempotency_keys` and `canon_version` present. DB suites: 6 files, 81 passed, 1 expected fail.
+- **Flake found and fixed (#120).** `tuple concurrently updated` on `ALTER ROLE bp_app`: the harness took its "cluster-wide" lock inside each test's own database, and advisory locks are per database. Failed 2 of 7 full runs before; 15 of 15 pass after.
+- **E (#121).** Flag tests (both states, route manifest), YouTube-only provenance, invite and pass acceptance matrix (todos only: no invite or pass code exists).
+- **F (this PR).** `tests/a11y/reports/pricing-invite-design-review.md` and `tests/a11y/pricing-invite-contrast.test.ts`.
+
+Defects found (all pinned as expected failures, none fixed by QA): board, apply, nav "Browse" and marketing "Browse offers" ignore the flags; `EvidencePanel` prints "Verified by YouTube" for any platform in state `api_verified`; dark-theme `field-edge` on `brand-tint` is 2.89:1; the copy gate's substring match rejects "refunded"; the paywall in #95 contradicts founder decision 4.
+
+Not done, and why:
+
+- k6: no `k6` binary in this environment, so nothing was measured (release gate H-02 stays open).
+- Conversion forgery, signature and replay tests (S-02, S-03): there is no event-ingest route on `main`, so there is nothing to test.
+- Rendered accessibility review of the three new screens: they do not exist yet.
+- `pnpm build`, Playwright, axe, Lighthouse: not run.
+- The "earlier prompt" queue list was not available to this session; D was worked from the names in the release gate (`docs/architecture/release-gate.md`, PR #118).
+
+Decisions needed from the founder: which of #111 and #115 to close; whether "Verified by YouTube" may label view counts or only liveness; the Designer/ADR conflicts S1 to S5 in the design review.
+
+Next steps: Backend implements the invite and pass code against the todos in `tests/entitlements/`; Frontend adds page and nav flag guards and the `EvidencePanel` platform check, then QA flips the `it.fails` pins; Frontend reworks #95; QA reviews the built screens against the spec.
