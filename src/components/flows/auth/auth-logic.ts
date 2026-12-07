@@ -18,8 +18,10 @@ export function titleKey(intent: SignInIntent): AuthCopyKey {
 
 // Where the link lands when no valid returnTo came with the request. The role question and the
 // quick profile (FES-001 14.4, 14.5) are not built yet, so these go straight to existing screens.
-export function defaultDestination(intent: SignInIntent): string {
-  return intent === "post" ? "/founder/offers/new" : "/offers";
+// With the board off, /offers is a 404, so a creator lands on their deals instead.
+export function defaultDestination(intent: SignInIntent, boardOpen: boolean): string {
+  if (intent === "post") return "/founder/offers/new";
+  return boardOpen ? "/offers" : "/creator/deals";
 }
 
 export function normaliseEmail(value: string): string {

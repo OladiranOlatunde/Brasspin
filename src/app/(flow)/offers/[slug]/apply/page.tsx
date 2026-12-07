@@ -53,6 +53,7 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
     redirect(`/sign-in?${query}`);
   }
 
+  const boardOpen = isFeatureEnabled("board");
   const existing = mockExistingApplication(offer.slug);
   const similar = listBoard(MOCK_OFFERS, NO_FILTERS)
     .map((other) => other.offer)
@@ -70,9 +71,9 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
       {existing ? (
         <ApplyExisting startupName={offer.startupName} existing={existing} />
       ) : offer.status === "live" ? (
-        <ApplyFlow offer={offer} similar={similar} />
+        <ApplyFlow offer={offer} similar={similar} boardOpen={boardOpen} />
       ) : (
-        <ApplyClosed reason={offer.status === "full" ? "full" : "ended"} similar={similar} />
+        <ApplyClosed reason={offer.status === "full" ? "full" : "ended"} similar={similar} boardOpen={boardOpen} />
       )}
     </div>
   );

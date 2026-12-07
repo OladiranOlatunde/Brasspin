@@ -371,3 +371,11 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Dark selected cards (`ChoiceCards`, report sheet): 2px `ring-brand` added; brand on surface/paper/sunken is at least 3:1 (tested). The old border-only cue was brand vs field-edge, 2.14:1.
 - Not done: other `/offers` links (wrapper view, filter bar and chip, sign-in-unavailable, apply-sent, apply-closed, creator empty states, not-found, manifest shortcut, "Browse offers" in copy files) are still not gated. Tasks 5-7 wait on Designer #119 (still open). Task 8 (founder deal screens show verdict and date), 9 and 10 not started.
 - Ran: `pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm vitest run` 121 files / 5161 passed (DB tests need DATABASE_URL, not run here).
+
+## frontend/flags-evidence follow-up: remaining dead-end board links
+
+- Stacked on #130 (base `frontend/flags-evidence`). With `BOARD_ENABLED` off, these no longer link to `/offers`: the public 404 page, the sign-in unavailable screen, the link page "unknown" notice, the apply "sent" and "closed" screens, and the installed-app "Browse offers" shortcut. Sign-in with no `returnTo` lands a creator on `/creator/deals` instead of `/offers`.
+- The flag is read on the server through `isFeatureEnabled`; client components receive a `boardOpen` prop. No new copy: the links are omitted, not reworded. With the board off, the apply "closed" screen shows the existing "no open offers" line.
+- Verified locally: `pnpm typecheck`, `pnpm lint`, `pnpm vitest run` (122 files, 5169 passed, 4 expected fail, 55 todo). Not run: Playwright, axe in a browser, DB tests, `pnpm build`.
+- Not done: pricing page, founder invite flow and creator accept screen (wait for Designer #119 fixes); founder deal live-check verdict screen; state coverage and axe/keyboard tests for those; `docs/components.md` entries (no new components in this slice).
+- Note: #95 is the listing paywall PR, not an issue, so the dark-ring change cannot "close" it. Founder to confirm the intended number.
