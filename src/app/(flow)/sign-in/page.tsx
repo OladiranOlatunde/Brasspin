@@ -5,7 +5,7 @@ import { safeReturnTo } from "@/components/flows/auth/return-to";
 import { SignInFlow } from "@/components/flows/auth/sign-in-flow";
 import { SignInUnavailable } from "@/components/flows/auth/sign-in-unavailable";
 import { findMockOffer } from "@/components/offers/mock-offers";
-import { signInAvailability } from "@/config/feature-flags";
+import { isFeatureEnabled, signInAvailability } from "@/config/feature-flags";
 
 type SignInPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -23,7 +23,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   if (signInAvailability() !== "available") {
     return (
       <div className="mx-auto w-full max-w-form py-6">
-        <SignInUnavailable />
+        <SignInUnavailable boardOpen={isFeatureEnabled("board")} />
       </div>
     );
   }
@@ -39,6 +39,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         summary={offer ? { startupName: offer.startupName, payCents: offer.payCents } : null}
         returnTo={safeReturnTo(first(params.returnTo))}
         linkProblem={errorKeyFromParam(params.error)}
+        boardOpen={isFeatureEnabled("board")}
       />
     </div>
   );

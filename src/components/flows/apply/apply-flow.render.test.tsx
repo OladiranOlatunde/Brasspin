@@ -29,7 +29,7 @@ function answer(result: SubmitResult) {
 }
 
 function mount(firstApplication = true) {
-  return render(<ApplyFlow offer={OFFER} similar={SIMILAR} context={{ firstApplication }} />);
+  return render(<ApplyFlow offer={OFFER} similar={SIMILAR} context={{ firstApplication }} boardOpen />);
 }
 
 function fillValidForm(firstApplication = true) {

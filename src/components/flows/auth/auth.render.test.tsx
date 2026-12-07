@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("sign-in page behind AUTH_ENABLED", () => {
   it("shows a calm unavailable screen when the flag is off, with one way forward", async () => {
-    stubEnv({ AUTH_ENABLED: "false" });
+    stubEnv({ AUTH_ENABLED: "false", BOARD_ENABLED: "true" });
     const html = await page();
     expect(count(html, "<h1")).toBe(1);
     expect(html).toContain("Sign-in isn&#x27;t open yet");
