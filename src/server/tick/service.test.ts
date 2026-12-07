@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { APPLICATION_AUTO_CLOSE_DAYS, LISTING_EXTENSION_DAYS } from "@/config/constants";
+import { APPLICATION_AUTO_CLOSE_DAYS, LISTING_EXTENSION_DAYS, TICK_BUDGET_MS, YOUTUBE_LIVE_CHECK_MAX_MS } from "@/config/constants";
 import { FakeDealRepository } from "@/server/deals/fake-repository.test-utils";
 import { FakeDeliverableRepository } from "@/server/deliverables/fake-repository.test-utils";
 import type { TickRepository } from "@/server/tick/repository";
 import { createTickService } from "@/server/tick/service";
+import type { LiveCheckDeps } from "@/server/youtube/live-check";
+import type { DuePost, LiveCheckRecord } from "@/server/youtube/repository";
 
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 const DAY = 86_400_000;
@@ -14,6 +16,8 @@ function build(
   deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
   applicationsEnabled?: () => boolean,
   passes?: { reconcile: () => Promise<{ released: number; failed: number; ended: number }> },
+  liveCheck?: LiveCheckDeps,
+  budgetMs = 1000,
 ) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -50,7 +54,8 @@ function build(
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     applicationsEnabled,
-    budgetMs: 1000,
+    liveCheck,
+    budgetMs,
     batchSize: 50,
   });
   return { service, calls, seen };
@@ -176,5 +181,71 @@ describe("tick: pass_reconcile", () => {
     expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
     const withPasses = build({}, () => 0, undefined, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
     expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
+  });
+});
+
+describe("tick: youtube_live_check keeps to its share of the budget (B-1)", () => {
+  const CALL_MS = 5000; // every call times out, the worst case the API client allows
+  const VIDEO = "dQw4w9WgXcQ";
+
+  // 200 due posts. A post is due until a record exists for it, as in the real query.
+  function setup() {
+    const posts: DuePost[] = Array.from({ length: 200 }, (_, i) => ({ postId: `p${i}`, deliverableId: `d${i}`, url: `https://youtu.be/${VIDEO}`, disclosureRequired: false }));
+    const records: LiveCheckRecord[] = [];
+    const clock = { elapsed: 0 };
+    const calls: number[] = [];
+    const liveCheck: LiveCheckDeps = {
+      repo: {
+        async listDue({ limit }) {
+          const done = new Set(records.map((record) => record.postId));
+          return posts.filter((post) => !done.has(post.postId)).slice(0, limit);
+        },
+        async record(record) {
+          records.push(record);
+        },
+      },
+      client: {
+        async inspect() {
+          clock.elapsed += CALL_MS;
+          calls.push(clock.elapsed);
+          return { kind: "error", reason: "network" };
+        },
+      },
+      now: () => NOW,
+    };
+    return { liveCheck, records, clock, calls };
+  }
+
+  it("stops when its share is spent, so the steps after it still run", async () => {
+    const { liveCheck, records, clock, calls } = setup();
+    const { service } = build({}, () => clock.elapsed, undefined, undefined, undefined, liveCheck, TICK_BUDGET_MS);
+    const report = await service.run();
+    const live = report.steps.find((step) => step.step === "youtube_live_check");
+    expect(calls).toHaveLength(YOUTUBE_LIVE_CHECK_MAX_MS / CALL_MS);
+    expect(live).toEqual({ step: "youtube_live_check", status: "done", count: YOUTUBE_LIVE_CHECK_MAX_MS / CALL_MS });
+    expect(records).toHaveLength(YOUTUBE_LIVE_CHECK_MAX_MS / CALL_MS);
+    // the step took 25 s of the 55 s, so invite expiry, terms expiry and offer maintenance were not skipped
+    expect(report.steps.filter((step) => step.status === "skipped")).toEqual([]);
+    expect(report.complete).toBe(true);
+  });
+
+  it("carries the rest to the next tick: nothing is lost and nothing is checked twice", async () => {
+    const { liveCheck, records, clock } = setup();
+    const per = YOUTUBE_LIVE_CHECK_MAX_MS / CALL_MS;
+    for (let tick = 0; tick < 3; tick += 1) {
+      clock.elapsed = 0; // a new tick starts a new clock
+      const { service } = build({}, () => clock.elapsed, undefined, undefined, undefined, liveCheck, TICK_BUDGET_MS);
+      await service.run();
+    }
+    expect(records.map((record) => record.postId)).toEqual(Array.from({ length: per * 3 }, (_, i) => `p${i}`));
+  });
+
+  it("stops at the whole tick budget even when it started late", async () => {
+    const { liveCheck, clock, calls } = setup();
+    clock.elapsed = TICK_BUDGET_MS - CALL_MS; // one call fits, the next would pass the budget
+    const { service } = build({}, () => clock.elapsed, undefined, undefined, undefined, liveCheck, TICK_BUDGET_MS);
+    const report = await service.run();
+    expect(calls).toHaveLength(1);
+    expect(report.steps.find((step) => step.step === "youtube_live_check")).toMatchObject({ status: "done", count: 1 });
   });
 });
