@@ -15,7 +15,7 @@ Claim tags follow `AGENTS.md` §2. **Every price, limit and term below was read 
 
 *Requirement.* PRD §10.2 lists Vercel, a managed Postgres (Neon or equivalent), Cloudflare R2 and Resend. PRD §10.2.1 forbids a commercial product on a tier whose terms bar commercial use, and the tick (`POST /api/cron/tick`) must run every 5 minutes (§10.1, §10.11). PRD §11.1: `/try/{code}` redirect p95 ≤ 150 ms, never blocked by click logging.
 
-*Founder decisions.* ADR-036 and ADR-034 make the first launch invite-only; ADR-035 sets the revenue per founder. A Campaign Pass nets about $45.31 on a non-US card (ADR-035, unverified). One Campaign Pass a month covers a $13 plan with room to spare; it would barely cover a $40 plan.
+*Founder decisions.* ADR-036 and ADR-038 make the first launch invite-only; ADR-035 sets the revenue per founder. A Campaign Pass nets about $45.31 on a non-US card (ADR-035, unverified). One Campaign Pass a month covers a $13 plan with room to spare; it would barely cover a $40 plan.
 
 *Existing implementation (verified on main).* One Next.js app, Postgres through Drizzle, one tick endpoint, `/try/[code]` as a route handler. `after()` is used for click logging. No deployment exists and no p95 has been measured.
 
