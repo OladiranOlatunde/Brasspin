@@ -123,6 +123,16 @@ PRD §15.4: onboard founders by hand (the one allowed manual effort), watch the 
 3. **Soft-launch scope.** Which Appendix I items must be ticked before the first 10 founders are invited on 15 December, as opposed to before the public announcement. The PRD words Appendix I as "before the public announcement" and does not split them. Paid checkout approval is a launch blocker for paid checkout (D-29); the free founding listing can ship without it (R28). Decide where to draw the line.
 4. **Counsel (O-9, O-21).**
 
+## Disputes handled by email (founder ruling, 7 December 2026)
+
+Support and dispute help go through **hello@Brasspin.co**. Brasspin does not hold or move the money and does not decide who owes what; the creator and the founder settle it (PRD §10.5.3). Our job is to make sure both people can see the record.
+
+- [ ] **Ops:** hello@Brasspin.co receives mail, is read every business day, and replies leave from the same address. Send one test message in and one out, and note the date and the result here. *(Not run on 7 December: no mail access from the agent environment.)*
+- [ ] **Ops:** SPF and DKIM for the sending domain pass (check with the mail provider's tool or a message header). *(NOT RUN on 7 December: the agent environment could not query DNS.)*
+- [ ] **Support, per dispute email:** (1) find the deal by the reference in the email; (2) check the dispute reason (`not_received`, `wrong_amount`, `other`) and note on the deal; (3) check both parties were notified (outbox); (4) reply to both with the facts on the record and the statement; (5) do **not** promise a payment, order one, or mark anything resolved for either party; (6) if a party asks us to do so, say the platform cannot, and point them to their own resolve button.
+- [ ] **Support:** reply within the time the founder publishes (`docs/legal-drafts/dispute-handling.md` says 2 business days; the founder must confirm they can keep it).
+- [ ] **Support:** a dispute that sits for more than 14 days is noted for the founder, with both people's last message, but the platform still does not decide it.
+
 ## Sources
 
 | Section | Source |
