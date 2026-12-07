@@ -4,6 +4,7 @@ import { RATE_LIMIT_RETENTION_HOURS } from "@/config/constants";
 import { EnvError, readInviteEnv, readRateLimitEnv, readRuntimeEnv } from "@/config/env";
 import { getDatabase } from "@/db/client";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
+import { createBodySeal } from "@/server/idempotency/body-seal";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createIdempotencyStore } from "@/server/idempotency/store.drizzle";
 import { createInviteHandlers, type InviteHandlers } from "@/server/invites/handlers";
@@ -39,6 +40,7 @@ export async function withInviteHandlers(run: (handlers: InviteHandlers) => Prom
       }),
       getUserId: async () => (await getSession())?.user?.id ?? null,
       appOrigin: env.appOrigin,
+      sealResponse: createBodySeal(invite.hashSecret),
       idempotency: createIdempotencyRunner({
         store: createIdempotencyStore(db),
         now,
