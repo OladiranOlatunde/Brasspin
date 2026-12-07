@@ -1,6 +1,6 @@
 # Merge order and pre-merge checklist
 
-**As of:** 6 December 2026. `main` at `60fb648`. Only the founder merges. Agents never merge or approve.
+**As of:** 7 December 2026. `main` at `c1cdfb7` (#111 merged: idempotency and `canon_version` are on `main`). Only the founder merges. Agents never merge or approve.
 
 ## The rule that has failed three times
 
@@ -34,31 +34,30 @@ For a stack, merge the bottom PR into `main` first. GitHub then retargets the ne
 | #64, #65, #66, #67, #68, #69, #70 | Ops. Merge after CI is green and the Ops follow-ups in `docs/HANDOVER.md` are done |
 | #83 | Apply rate limit |
 | #107 | Permissions-Policy and public page limit |
-| #116 | Feature flags |
 | #119 | Pricing and invite design spec (after the Designer's S1 to S5 fixes) |
 | #122 | Design review report |
 
 ### Step 2: idempotency and `canon_version` (migrations 0006, 0007)
 
-Merge **#115** (Backend's recovery PR). **Close #111**: it has the same tree. Do not merge both.
+**Done:** #111 merged. **Close #115**: it has the same tree and nothing new. `backend/canon-version` is now the same content as `main`, so change #106's base to `main`.
 
 ### Step 3: the Backend stack, strictly in this order
 
-#106 (base `backend/canon-version`, retarget to `main` after #115 merges) → #108 → #109 → #110 → #117 → #124 → #125 → #126.
+#106 (base `backend/canon-version`; change the base to `main` first) → #108 → #109 → #110 → #117 → #124 → #125 → #126 → #130 → #131.
 
 Each PR's base is the previous PR's branch. After each merge, change the next PR's base to `main`, wait for CI, then merge. Migration numbers inside the stack must be linear starting at 0008: Architect reviews each before it merges (below).
 
-### Step 4: after #116 and #126
+### Step 4: after #126
 
 #121 (QA flag and pass tests) has base `backend/flags-guard`. Retarget to `main` after #126 merges.
 
 ### Step 5: Frontend
 
-#98 (wire API) after #116. The pricing, invite and accept screens are not built yet. **Close #95** (the $39 listing paywall, contradicted by the 5 Dec decision).
+#98 (wire API) after #126. The pricing, invite and accept screens are not built yet. **Close #95** (the $39 listing paywall, contradicted by the 5 Dec decision).
 
 ### Close, do not merge
 
-#111 (duplicate of #115), #95 (wrong product), #82 (superseded), #48 and #25 (stale; the founder to confirm).
+#115 (duplicate of #111, which merged), #95 (wrong product), #82 (superseded), #48 and #25 (stale; the founder to confirm).
 
 ## Migration review gate (Architect, before merge)
 

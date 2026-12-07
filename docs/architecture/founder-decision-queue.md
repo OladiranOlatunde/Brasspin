@@ -22,9 +22,9 @@
 
 | OQ | Decision | Where |
 |---|---|---|
-| OQ-56 | Idempotency-Key required on publish, statement POSTs and accept; scope user + route + key; same key with a different body gives 422; in-flight gives 409; 24 h TTL | #115 |
-| OQ-60 | Reject a cookie-authenticated mutation that has neither `Origin` nor `Sec-Fetch-Site`; exempt only signature or secret endpoints | #115 |
-| OQ-62 | Freeze canonical JSON, publish test vectors, store `canon_version` | #115 |
+| OQ-56 | Idempotency-Key required on publish, statement POSTs and accept; scope user + route + key; same key with a different body gives 422; in-flight gives 409; 24 h TTL | #111 (merged) |
+| OQ-60 | Reject a cookie-authenticated mutation that has neither `Origin` nor `Sec-Fetch-Site`; exempt only signature or secret endpoints | #111 (merged) |
+| OQ-62 | Freeze canonical JSON, publish test vectors, store `canon_version` | #111 (merged) |
 | OQ-65 | Invitee email required and locked; the token does not sign in | ADR-038 |
 | OQ-66 | See A (reading to confirm) | ADR-038 |
 | OQ-67 | No pay variation per invited creator in V1 | ADR-038 |
