@@ -8,6 +8,8 @@ const EXPECTED: Expected[] = [
   { event: "confirm", from: ["awaiting_confirmation"], to: "active", actors: ["creator"], guards: ["withinConfirmationWindow"] },
   { event: "expire_unconfirmed", from: ["awaiting_confirmation"], to: "expired_unconfirmed", actors: null, guards: ["confirmationWindowElapsed"] },
   { event: "accept_invite", from: ["invited"], to: "active", actors: ["creator"], guards: [] },
+  // US-14 "Creator declines a rebook"; the PRD draws no arrow for it (QA SM-DEF-01).
+  { event: "decline_invite", from: ["invited"], to: "cancelled", actors: ["creator"], guards: [] },
   { event: "deliverables_finished", from: ["active"], to: "measuring", actors: ["system"], guards: ["allDeliverablesTerminal"] },
   { event: "route_to_review", from: ["measuring"], to: "awaiting_founder_review", actors: ["tick"], guards: ["settleAfterPassed", "hasApprovedDeliverable", "creatorReportedItemsWouldChangeResult"] },
   { event: "issue_statement", from: ["measuring"], to: "statement_issued", actors: ["tick"], guards: ["settleAfterPassed", "hasApprovedDeliverable", "noCreatorReportedItemsThatChangeResult", "termsHashMatches"] },

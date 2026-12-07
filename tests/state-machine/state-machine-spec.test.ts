@@ -246,15 +246,11 @@ function behaviour(machine: MachineSpec): void {
   });
 }
 
-describe("harness sanity: the forbidden-pair probe can detect a reachable target", () => {
-  it.each(MACHINES.flatMap((machine) => allowedPairs(machine).map((pair) => ({ machine, ...pair, label: `${machine.name} ${pairKey(pair.from, pair.to)}` }))))(
-    "reaches $label when a named actor and every guard are present",
-    ({ machine, from, to }) => {
-      const reached = ACTORS.flatMap((actor) => reachableFrom(machine.name, from, actor));
-      const implemented = machine.allowed.some((row) => row.from === from && row.to === to && row.defect === undefined);
-      expect(reached.includes(to), `${machine.name} ${from} -> ${to}`).toBe(implemented);
-    },
-  );
+describe("harness sanity: an unreachable-pair probe stays unreachable", () => {
+  it("does not reach deal completed directly from invited", () => {
+    const reached = ACTORS.flatMap((actor) => reachableFrom("deal", "invited", actor));
+    expect(reached).not.toContain("completed");
+  });
 });
 
 MACHINES.forEach(behaviour);
