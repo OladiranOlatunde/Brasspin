@@ -43,6 +43,11 @@ export const SESSION_REFRESH_HOURS = 24;
 // C-53: how long a creator has to confirm the frozen terms before the slot reopens.
 export const TERMS_CONFIRM_HOURS = 72;
 
+// NOT IN THE PRD (gap OQ-14, default proposed for the founder): the PRD stores no per-deliverable
+// due dates, so on confirmation deliverable number N is due N x this many days after the creator
+// confirms. Deadline extensions (F-45) move it later; a stored schedule would replace it.
+export const DELIVERABLE_SPACING_DAYS = 7;
+
 // Not in the PRD: bounds how many links a single application can carry. US-04 says "one or more links to my work".
 export const MAX_WORK_LINKS = 5;
 // "Top audience countries (up to 3)" on an application (PRD US-04); mirrors the CHECK on creators.
@@ -60,6 +65,9 @@ export const SIGNIN_LIMIT_PER_IP_PER_HOUR = 20;
 // "Public pages 120/min/IP" is the only per-IP figure the PRD gives. It is reused for the whole
 // /api/v1 surface because the PRD names no other number for it (see the PR).
 export const API_LIMIT_PER_IP_PER_MINUTE = 120;
+// "Public pages 120/min/IP" (PRD 11.3), enforced in src/middleware.ts on the pages listed in
+// src/server/rate-limit/public-pages.ts. The same figure as the API limit, counted separately.
+export const PUBLIC_PAGE_LIMIT_PER_IP_PER_MINUTE = 120;
 // "Application 20/day/user" (PRD 11.3). The limiter supports it; wiring it needs the applications API.
 export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
 // The longest window is a day. Older counter rows are dead weight and are deleted.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed.** The founder has not decided. Nothing here is a ruling. |
+| **Status** | **Accepted: Option A** by the founder on 7 December 2026 (OQ-78), subject to the gates below. Prices were read on 5 December and are not confirmed at checkout; confirm them when buying. |
 | **Date** | 5 December 2026. Rewrites the 4 December version (which recommended Vercel Pro and used search summaries only). |
 | **Author** | Principal Software Architect |
 | **Founder constraint (5 December 2026)** | A no-cost or low-cost hosting plan. **Vercel Pro is rejected.** |
@@ -143,7 +143,7 @@ Monthly fixed cost at zero traffic, from the pages in section 3. Excludes tax, b
 
 **OQ-64. Meaning and region of the `/try` 150 ms target.** PRD §11.1 and US-07 say p95 ≤ 150 ms but not whether this is server time or measured from the visitor, nor which region serves it. *Recommendation:* define it as time to first byte of the 302 at the chosen region, measured from a US and an EU location, and choose the region where most visitors are expected. *Decision owner:* Founder. *Blocks:* the k6 gate in section 6. (The entry and the ADR index row are added in a follow-up PR with the other open questions from 5 December, to avoid conflicting edits.)
 
-**OQ-78. Hosting choice.** Which option the founder approves. *Recommendation:* Option A, subject to the gates. *Decision owner:* Founder.
+**OQ-78. Hosting choice.** *Ruled 7 December 2026:* Option A (Render paid web service plus Render Postgres, Vercel Pro rejected). Gates before relying on it: (1) test the web service memory under load, budget about $25 a month for more than 512 MB; (2) confirm point-in-time recovery on the database plan bought, start on the 1 GB tier, and add a weekly logical backup to R2; (3) run k6 against staging (H-02); (4) choose the region near most visitors (OQ-64 default). Neon Free is for preview branches only.
 
 ## 10. What is unverified
 
