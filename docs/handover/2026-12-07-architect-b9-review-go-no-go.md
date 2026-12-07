@@ -21,3 +21,21 @@ Founder: the three B9 questions. Whether launch offers are flat-fee if event ing
 
 ## Next steps
 Refresh the go/no-go file after each merge wave. Review #134 and the invite and pass schemas when Backend updates 0010.
+
+## Addendum, 7 December (later): refresh against `main` cd4cea5 and review of #139 and #142
+
+**Changed:** `docs/STATUS.md` rewritten; 13 rows of `go-no-go-2026-12-14.md` re-evidenced (P-05, P-06, D-06, G-04, G-06, G-08, H-06, N-01, N-02, N-03, N-05, S-01, S-16). Count now 26 MET, 52 OPEN, 1 N/A.
+**Ran:** `pnpm lint` (no errors), `pnpm typecheck` (no errors), `pnpm vitest run` (148 files passed, 1 skipped; 5842 tests passed, 7 expected fail, 116 todo). Not run: DB tests, Playwright, `pnpm build`.
+
+**Review of #139 (B-0, pg driver), read-only:**
+- The design is sound: lazy pool cached per URL, URL never logged, pool settings are named constants, `db.batch` becomes `db.transaction` at four sites, `pg` becomes a runtime dependency and the Neon driver is removed (`package.json` diff: one swap).
+- ADR-041 is *proposed* and moves `src/middleware.ts` to `runtime: "nodejs"`. Next is `^15.5.29`, where Node middleware is stable. **Risk I could not check:** I did not run `pnpm build`, and the CI result for #139 had not reported when I read it. Merge only after `checks` and `db` are green; that job is what proves the middleware compiles.
+- Unverified claim in the ADR: that the 121st request gets a 429 (test `src/middleware.db.test.ts` exists; I did not run it).
+- The founder needs to approve ADR-041 (it amends ADR-037).
+
+**Review of #142 (B-1), read-only:**
+- ADR-042 lists the tenant tables; the six I spot-checked exist in `src/db/schema`. Its recommendation (waive RLS for the soft launch, with a founder-written date, then migrate) matches mine.
+- **`secret-scan` fails on #142.** The likely cause is the test fixtures `seal-test-secret-0123456789abcdef`, `another-secret-0123456789abcdef!`, `runner-seal-secret-0123456789abc`, `old-secret-…` and `new-secret-…` (the same pattern as the two earlier hits). I did not run gitleaks, so this is a guess. Fix for Backend: use low-entropy fixtures such as `"s".repeat(40)`. Do **not** add `.gitleaksignore` entries without the founder's explicit approval.
+- #142 is not on `main`, so S-01 stays OPEN.
+
+**Not done:** closing #123 (waits for #136 to merge, and the founder's approval of the text changes). Reviewing the B-9 schemas: none exist yet. #126 and #134 are merged; `main` CI is green on `cd4cea5`.
