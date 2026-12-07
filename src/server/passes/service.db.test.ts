@@ -115,6 +115,12 @@ describe("Campaign Pass: buy, pay, publish, five deals", () => {
     expect((await owner.client.query("select count(*)::int n from audit_log where entity_id=$1 and action='pass.duplicate_payment'", [passId])).rows[0].n).toBe(1);
   });
 
+  it("a refund of a rejected duplicate payment leaves the pass the first order paid for", async () => {
+    expect(await serviceFor().handleWebhook("evt-dup-refund", orderRefunded(passId, "ord-2"), "req")).toBe("processed");
+    expect((await statusOf(passId)).status).toBe("active");
+    expect((await owner.client.query("select count(*)::int n from audit_log where entity_id=$1 and action='pass.refund_other_order_ignored'", [passId])).rows[0].n).toBe(1);
+  });
+
   it("an offer with more spots than the pass allows is refused at publish; 5 or fewer binds the pass", async () => {
     const service = serviceFor();
     const tooMany = await service.checkPublish(makeStartup().id, { id: uuidN(6, "d"), slotsTotal: 6 });
@@ -175,6 +181,9 @@ describe("Campaign Pass: buy, pay, publish, five deals", () => {
     expect(await service.handleWebhook("evt-late", orderPaid(passId, "ord-1", 4900), "req")).toBe("processed");
     expect((await statusOf(passId)).status).toBe("refunded");
     expect((await owner.client.query("select action from audit_log where entity_id=$1", [passId])).rows.map((r) => r.action)).toContain("pass.paid_after_refund_ignored");
+    // the pause is written against the offer too, not only against the pass
+    const paused = (await owner.client.query("select after from audit_log where entity_id=$1 and action='offer.transition'", [uuidN(1, "d")])).rows;
+    expect(paused.some((r) => r.after.reason === "pass_refunded" && r.after.pass_id === passId)).toBe(true);
   });
 
   it("a refund that arrives BEFORE the payment leaves the pass refunded", async () => {
@@ -264,6 +273,9 @@ describe("Founding Annual Pass: seats", () => {
     clock = new Date(clock.getTime() + 366 * 86_400_000);
     expect(await serviceFor().reconcile(100, "tick")).toMatchObject({ ended: 1 });
     expect((await statusOf(mine.id)).status).toBe("ended");
+    // a refund frees the seat, and the startup gives up its number so the next buyer can have it
+    expect(await serviceFor().handleWebhook("evt-annual-refund", orderRefunded(mine.id, "ord-annual"), "req")).toBe("processed");
+    expect((await owner.client.query("select founding_partner_number n from startups where id=$1", [mine.startup_id])).rows[0].n).toBeNull();
     const blocked = await serviceFor().checkDeal({ startupId: mine.startup_id, offerId: uuidN(5, "d"), slotsTotal: 10, slotsFilled: 0 });
     expect(!blocked.ok && blocked.code).toBe("payment_required");
     expect((await owner.client.query("select action from audit_log where entity_id=$1", [mine.id])).rows.map((r) => r.action)).toEqual(expect.arrayContaining(["pass.grant", "pass.expire"]));

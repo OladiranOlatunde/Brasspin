@@ -264,6 +264,10 @@ export function createInviteService(deps: InviteServiceDeps) {
         retry_after_seconds: Math.ceil((readyAt.getTime() - now.getTime()) / 1000),
       });
     }
+    // The address may have opted out through another founder's invitation since this one was sent.
+    if (invite.inviteeEmail && (await repo.isSuppressed(emailHash(invite.inviteeEmail.trim().toLowerCase())))) {
+      return fail("state_conflict", "This address can't receive invitations. Revoke this one.", undefined, { allowed: ["revoke"] });
+    }
     const token = deps.newToken();
     const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * DAY_MS);
     const moved = await repo.resendInvite({

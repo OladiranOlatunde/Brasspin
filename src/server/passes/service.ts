@@ -231,7 +231,12 @@ export function createPassService(deps: PassDeps) {
     if (event.kind === "refunded") {
       const pause = transitionOffer("live", "pause", "webhook");
       if (!pause.ok) throw new Error("the offer machine has no webhook pause");
-      await repo.refund(pass, { orderId: event.orderId, now, offerFrom: pause.from, offerTo: pause.to, audit });
+      if (pass.polarOrderId !== null && pass.polarOrderId !== event.orderId) {
+        // The refund is for a payment we rejected as a duplicate. The pass the first order paid for stays.
+        await repo.recordProblem(pass, "pass.refund_other_order_ignored", { order_id: event.orderId }, requestId);
+      } else {
+        await repo.refund(pass, { orderId: event.orderId, now, offerFrom: pause.from, offerTo: pause.to, audit });
+      }
     } else if (pass.status === "refunded") {
       // The refund arrived first. A refunded pass is never brought back by an older payment event.
       await repo.recordProblem(pass, "pass.paid_after_refund_ignored", { order_id: event.orderId }, requestId);
