@@ -3,6 +3,7 @@ import {
   bigserial,
   boolean,
   check,
+  index,
   integer,
   jsonb,
   primaryKey,
@@ -168,5 +169,39 @@ export const rateLimitCounters = pgTable(
   (t) => [
     primaryKey({ columns: [t.key, t.windowStart] }),
     check("rate_limit_counters_count_check", sql`${t.count} >= 0`),
+  ],
+);
+
+// OQ-56 (approved), ADR-016 section 2.3: one row per (user, route, Idempotency-Key). Not
+// append-only: a claim is released on failure and expired rows are purged, so the application role
+// needs UPDATE and DELETE here. `request_hash` is the SHA-256 of the canonical request body; the
+// same key with a different body is refused. A completed row holds the 2xx response to replay.
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The concrete request path, so one key on two offers is two scopes.
+    route: text("route").notNull(),
+    key: text("key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    status: text("status").notNull().default("in_progress"),
+    responseStatus: smallint("response_status"),
+    responseBody: text("response_body"),
+    responseContentType: text("response_content_type"),
+    createdAt: createdAt(),
+    expiresAt: tstz("expires_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.route, t.key] }),
+    check("idempotency_keys_status_check", sql`${t.status} in ('in_progress', 'completed')`),
+    check("idempotency_keys_key_length_check", sql`char_length(${t.key}) between 1 and 255`),
+    // A completed row has a response to replay; an in-progress row has none.
+    check(
+      "idempotency_keys_response_check",
+      sql`(${t.status} = 'completed') = (${t.responseStatus} is not null and ${t.responseBody} is not null)`,
+    ),
+    index("idempotency_keys_expires_idx").on(t.expiresAt),
   ],
 );
