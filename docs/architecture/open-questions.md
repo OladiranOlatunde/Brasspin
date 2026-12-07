@@ -753,3 +753,15 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 ## Founder rulings and logged defaults, 7 December 2026
 
 See `docs/architecture/founder-rulings-2026-12-07-b9.md`. Logged defaults: `reference` 1 to 100 characters, required; ingest body 64 KB, 600 per minute per startup; no receipt on silence; no mark-paid correction; RLS built before launch (OQ-49 resolved as "build"); k6 target p95 ≤ 300 ms for invite lookup and statement read (no PRD figure).
+
+## Acknowledge and dispute defaults (backend-1 slice 7, 7 December 2026)
+
+Defaults taken, for the founder to overrule. Built in `src/server/acknowledgement/`.
+
+- **Window clock.** The 7 days (`ACKNOWLEDGEMENT_WINDOW_DAYS`) run from the newest `founder_marked_paid` row of the deal (`payment_confirmations.created_at`). `deals` has no `paid_marked_at` column and none was added. A creator can answer while the deal was marked paid strictly less than 7 days ago; at exactly 7 days the window has elapsed and the tick takes it. The two conditions are exact complements in SQL, so a deal is never both.
+- **Late answers.** After 7 days an acknowledge or dispute answers `409 state_conflict`, including in the gap before the tick runs. The ruling-1 proposal (late acknowledge with a receipt) needs PRD change control and is not built.
+- **Where the dispute note lives.** `payment_confirmations` has a `reason` column but no note column. `reason` holds the enum value (`not_received`, `wrong_amount`, `other`); the note (at most 300 characters, trimmed, control characters including line breaks removed, counted in code points) is stored in the `deal.dispute` audit row (`after.note`). It is not copied into any email. A `note` column would be cleaner; that is a migration and needs the founder's go-ahead.
+- **Notices.** A dispute queues three `E-18` outbox rows (creator, founder, `SUPPORT_EMAIL` = hello@Brasspin.co, ruling 11) in the same statement as the state change. Payload keys: `deal_id`, `settlement_id`, `confirmation_id`, `recipient`. Idempotency key `E-18:deal:<deal>:<confirmation>:<role>`. Acknowledging queues no email; silence (`completed_unacknowledged`) queues no email. The pre-deadline nudge from ruling 1 and the sender for `E-18` are not part of this slice.
+- **Rate limit.** `DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR` = 20 per signed-in user per action (assumed; the PRD gives no figure).
+- **Roles.** The deal's creator answers. The deal's founder gets 403, anyone else 404, so deal ids cannot be probed.
+- **Tick.** Step `acknowledgement_window` runs last in the plan, in batches of `TICK_BATCH_SIZE`, oldest first, with `FOR UPDATE SKIP LOCKED`. It writes an `auto_unacknowledged` confirmation row, an audit row (actor `system`) and no receipt. No reliability event is written (the PRD names none for silence).

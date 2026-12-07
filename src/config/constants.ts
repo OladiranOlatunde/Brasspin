@@ -1,3 +1,5 @@
+import { BRAND } from "@/config/brand";
+
 // Mirrors PRD 10.3 (C-xx). Only constants a merged feature needs are here; add the rest
 // as features need them. A value changes only with founder approval (FES-001 ER-09).
 
@@ -155,3 +157,15 @@ export const PASS_PENDING_EXPIRY_DAYS = 7;
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 // Checkout creation per founder, so a script cannot open thousands of checkouts.
 export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;
+
+// Acknowledgement and dispute (PRD 10.5.3, 10.5.5; tick T11). After the founder marks a deal paid
+// the creator has 7 days to acknowledge or dispute; after that the tick moves it to
+// completed_unacknowledged with no receipt (founder ruling 1, 7 Dec 2026).
+export const ACKNOWLEDGEMENT_WINDOW_DAYS = 7;
+// "note <= 300" (backend-1 slice 7). Counted in characters after trimming and stripping controls.
+export const DISPUTE_NOTE_MAX_CHARS = 300;
+// Dispute notices go here as well as to both parties (founder ruling 11, 7 Dec 2026). The support
+// address is `hello@` plus the product name and `.co` (ruling 9); the name comes from BRAND.
+export const SUPPORT_EMAIL = `hello@${BRAND.name}.co`;
+// Assumed: the PRD gives no figure. Per creator, per action, per hour.
+export const DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR = 20;

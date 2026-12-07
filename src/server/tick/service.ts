@@ -34,7 +34,8 @@ export type StepName =
   | "extension_auto_grant"
   | "youtube_live_check"
   | "invite_expiry"
-  | "pass_reconcile";
+  | "pass_reconcile"
+  | "acknowledgement_window";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -53,6 +54,9 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // T11 (PRD 10.5.3): paid_marked for 7 days becomes completed_unacknowledged, with no receipt.
+  // Left out, the step does nothing.
+  acknowledgementWindow?: (now: Date, requestId: string, limit: number) => Promise<string[]>;
   // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
   // on a founder, so T1 (auto-close of unanswered applications) does nothing and closes none that
   // were left behind. Left out, the step runs as before.
@@ -225,6 +229,13 @@ export function createTickService(deps: TickDeps) {
           }
           const ids = await deps.repo.expireOffers({ from: verdicts.map((verdict) => verdict.from), to, now, limit, requestId });
           return ids.length;
+        },
+      },
+      {
+        step: "acknowledgement_window",
+        run: async () => {
+          if (!deps.acknowledgementWindow) return 0;
+          return (await deps.acknowledgementWindow(now, requestId, limit)).length;
         },
       },
     ];
