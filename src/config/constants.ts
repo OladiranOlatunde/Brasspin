@@ -115,3 +115,18 @@ export const LIVE_CHECK_RECHECK_HOURS = 6;
 // How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
 // C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
 export const RETURN_TO_TTL_MINUTES = 60;
+
+// Invite-first deals (founder decisions, 5 Dec 2026; ADR-038 proposed). A 256-bit single-use token,
+// stored hashed; valid 7 days from the latest send; at most 10 pending invites per offer. An
+// invite that is not accepted never creates a deal: it becomes `expired`.
+export const INVITE_TOKEN_BYTES = 32;
+export const INVITE_TTL_DAYS = 7;
+export const INVITE_MAX_PENDING_PER_OFFER = 10;
+// The values below follow ADR-038 section 4.3 (proposal values, open decision OQ-68); the founder
+// did not set them.
+export const INVITE_MAX_SENDS = 3;
+export const INVITE_RESEND_COOLDOWN_MINUTES = 60;
+export const INVITES_PER_FOUNDER_PER_DAY = 20;
+export const INVITES_PER_ADDRESS_PER_DAY = 3;
+// Looking up, declining or stopping by token, per address per minute (a guess-the-token limit).
+export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;

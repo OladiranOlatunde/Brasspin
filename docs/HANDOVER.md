@@ -279,6 +279,27 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
 - Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
 
+## backend/invite-first (F, ADR-038 proposed)
+
+**What.** Invite-first deals (founder decision 1, 5 Dec): a founder invites an address to a live offer, the creator opens the link, signs in as that address and accepts. Only the accept makes a deal, in `awaiting_confirmation` (R22: the creator still confirms the frozen terms). An unaccepted invite never creates a deal and becomes `expired` on the tick.
+
+**Locked rules built.** 128-bit single-use token (16 random bytes, base64url, 22 chars) stored as SHA-256 only; expiry 14 days; at most 10 pending invites per offer (SQL gate in the insert, plus a rank-based clean-up so concurrent creates cannot exceed it); invite emails go through `notifications_outbox` (template `invite.send`, key `invite:<id>:send:<n>`); audit rows for create, resend, revoke, decline, stop, accept and expire.
+
+**Files.** `drizzle/0009_invite_first.sql`, `src/db/schema/invites.ts`, `src/server/invites/*` (token, repository, service, handlers, runtime), `src/server/domain/invite-input.ts`, `src/app/api/v1/offers/[offerRef]/invites/**`, `src/app/api/v1/invites/[token]/**`, tick step `invite_expiry`, constants `INVITE_*`, env `INVITE_HASH_SECRET`, `docs/LANES.md` (Backend owns `src/config/**`).
+
+**Defaults I chose (not founder-set, OQ-68):** max 3 sends per invite, 60 minute resend cooldown, 20 invites per founder per day, 3 invites per address per day, 30 token lookups per IP per minute. Constants in `src/config/constants.ts`.
+
+**Not done / skipped.** Nullable `deals.creator_id` was not added: acceptance creates the deal, so no deal ever exists without a creator. Entitlement checks on invite and accept arrive with the passes PR. No UI (Frontend).
+
+**Risk.** The raw token is in the outbox payload until Emails sends the message. Emails should blank `payload.token` after a successful send. Needs another lane: Emails (`invite.send` template, blank token after send), Ops (`INVITE_HASH_SECRET` >= 32 chars in `.env.example` and the hosts), Frontend (invite landing page, founder invite panel), QA (token replay and cap tests exist for the service; E2E not written).
+
+**Verified.** lint clean, typecheck clean, full test run with a local Postgres: 122 files, 5209 passed, 5 expected fail, 55 todo.
+
+## backend/invite-first: founder rulings of 7 Dec
+
+- Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
+- The raw token is never in the outbox. The payload carries `token_sealed` (AES-256-GCM, key from HKDF-SHA256 over `INVITE_HASH_SECRET`; `sealInviteToken` / `openSealedInviteToken` in `src/server/invites/token.ts`). The email lane opens it, sends, then calls `blankOutboxPayload(idempotencyKey)`. Revoke and expiry blank the payloads of that invite's sends in the same statement.
+- Needs another lane: Email (open + blank after send); QA (token and expiry numbers, outbox pin).
 ## frontend/receipts (B7.4)
 
 - Added creator/founder private receipt routes and public `/r/[id]` route. The public route hides the receipt unless the sample publication state is selected and is always noindex.
@@ -352,6 +373,15 @@ Next steps: Backend implements the invite and pass code against the todos in `te
 - Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test` each stopped during wrapper install with `ERR_PNPM_IGNORED_BUILDS` for esbuild. Direct ESLint and TypeScript passed; direct Vitest passed (87 files, 4,069 passed, 16 expected-fail, 55 todo). No build run.
 - Needs another lane: CI/Backend to add the seed execution to the PostgreSQL 16 service job; #63 separately adds `SEED_CONFIRM_DATABASE_URL` to `.env.example` and is still open.
 
+## backend/invite-first: invite fields and the `/invite/[token]` contract (founder list of 7 Dec, item 7)
+
+The page `/invite/[token]` is Frontend's; it reads these. Every response is `private, no-store`; token routes also send `referrer-policy: no-referrer`. The token is never logged, never put in analytics, and never stored (only its SHA-256).
+
+- `GET /api/v1/invites/{token}` (no session needed; per-address rate limit). **Open invite** → 200 `{ state: "open", startup_name, founder_name | null, offer_title | null, founder_note | null, deliverables: [{seq, title, due_in_days}], usage_rights | null, payment_schedule, terms_hash, terms, expires_at, invited_address (masked) | null, open }`. `terms` is the frozen money terms. `deliverables` is the plan the deal will start with (`plannedDeliverables`, the same function the deal service uses): due dates start when the creator confirms the terms, so they are days after that, not calendar dates. `usage_rights` and `payment_schedule` are the offer's values now (the frozen terms hold money terms only). **Accepted, and the caller is the signed-in creator who accepted** → 200 `{ state: "accepted", startup_name, offer_title, accepted_deal_id }`. Anything else (unknown, expired, revoked, declined, accepted by someone else, or accepted with no session) → the same 404 "not open".
+- `POST /api/v1/offers/{offerRef}/invites` and `.../invites/{inviteId}/resend` (founder, Origin + required Idempotency-Key) → founder view plus `private_link_path: "/invite/<token>"`, once. The list never has it and the token cannot be recovered later (resend makes a new one and the old one stops working). Showing or copying the link is the design's call (#119 says no copied link unless the contract allows: this is the contract if you want it; leaving it out of the UI is also fine).
+- Founder view (create, list, resend, revoke): `{ invite_id, status, invitee_email, expires_at, send_count, max_sends, created_at, delivery_state, accepted_deal_id }`. `delivery_state` is `pending` (queued), `sent` (handed to the sender, not "delivered" or "read"), `failed`, `not_sent` (suppressed) or `unknown` (no record).
+- **Assumptions, tell me if wrong:** "private link" is read as the founder's invite link above, not a product or tracking link; "payment days" is not stored per offer anywhere in the backend (the 7-day default is a Frontend constant), so the API gives `payment_schedule` instead and no number of days. If you need days, that is a decision about the data model.
+- Shared helper: `src/server/domain/deliverable-plan.ts`; the deal service now builds its deliverables from it (same titles and spacing as before).
 ## 5 Dec 2026: B9 US-06 deliverables (Claude Code, Backend Engineer)
 
 Seven endpoints under `/api/v1/deliverables/{id}/`: `draft`, `draft/approve`, `draft/changes`, `posts`, `approve`, `fix`, `resubmit`. Creator: draft, posts, resubmit. Founder: draft/approve, draft/changes, approve, fix. Each move goes through the deliverable machine and only while the deal is `active`; one SQL statement writes the status, the post and the audit row. The tick now also runs T5 (a posted deliverable with no founder action 3 days after its newest post becomes `approved`) and T6 (a requested fix not resubmitted in 3 days becomes `rejected`).

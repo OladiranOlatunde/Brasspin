@@ -62,6 +62,7 @@ describe("tick service", () => {
       { step: "deliverable_approve_on_silence", status: "done", count: 0 },
       { step: "deliverable_reject_on_silence", status: "done", count: 0 },
       { step: "youtube_live_check", status: "done", count: 0 },
+      { step: "invite_expiry", status: "done", count: 0 },
       { step: "extension_auto_grant", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
@@ -132,7 +133,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
