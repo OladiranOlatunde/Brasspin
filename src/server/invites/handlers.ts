@@ -151,7 +151,8 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
       const requestId = newRequestId();
       const limited = await limitTokenLookups(request, requestId);
       if (limited) return limited;
-      const result = await deps.service.viewInvite(token);
+      // A signed-in creator who already accepted gets a pointer to the deal; nobody else learns anything more.
+      const result = await deps.service.viewInvite(token, await deps.getUserId(request));
       return result.ok ? json(200, result.value, TOKEN_HEADERS) : failure(result, requestId);
     },
 

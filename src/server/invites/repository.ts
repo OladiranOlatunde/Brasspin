@@ -31,6 +31,8 @@ export type InviteRow = {
   lastSentAt: Date;
   acceptedDealId: string | null;
   createdAt: Date;
+  // The outbox row of the latest send: "queued", "sent", "failed" or "suppressed". Null when there is none (blanked or purged).
+  deliveryStatus: string | null;
 };
 
 // An invite as the token holder meets it: with the offer it is for, and who accepted it.
@@ -46,6 +48,10 @@ export type TokenInvite = InviteRow & {
   canonVersion: number;
   // The user behind the creator profile on the deal this invite became, if any.
   acceptedByUserId: string | null;
+  // What the creator sees about the founder and the work, as the offer reads now.
+  founderName: string | null;
+  usageRights: Record<string, unknown> | null;
+  paymentSchedule: string;
 };
 
 export type Outbox = {
