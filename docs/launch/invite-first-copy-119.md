@@ -1,11 +1,12 @@
 # Invite-first messaging: invitation sequence, FAQ and non-delivery explainer
 
-**Status:** editorial proposal for PR #119, 6 December 2026. Not live, not an approved policy, and no email has been sent. Founder decisions of 5 December override the older board-first $39/free-listing drafts. Invite ADR-034 (#112) and pass ADR-035 (#113) are proposals, not merged decisions. Render `{{brand}}` from `BRAND.name`; fetch prices, availability and frozen deal terms from server config and state. No product/provider names or legal identities may be invented.
+**Status:** editorial proposal for PR #119, 6 December 2026. Not live, not an approved policy, and no email has been sent. Founder decisions of 5 December override the older board-first $39/free-listing drafts. Invite ADR-038 (#112) and pass ADR-035 (#113) are proposals, not merged decisions. Render `{{brand}}` from `BRAND.name`; fetch prices, availability and frozen deal terms from server config and state. No product/provider names or legal identities may be invented.
 
 ## Publishing controls
 
-- One clear primary invitation link in each email, plain-text alternative, no raw token in analytics, logs or external referrers. Verified sender information and a working help channel are required before sending.
-- The recipient's full email address is never shown to an unauthenticated token holder. In sign-in and wrong-account states display a server-provided masked hint such as `j***@example.com`, per proposed ADR-034.
+- One clear primary invitation link in each email, plain-text alternative, no raw token in analytics, logs or external referrers. The invitation uses a **256-bit** random token and expires **seven days after its latest send**, distinct from the 15-minute sign-in link. Verified sender information and a working help channel are required before sending.
+- The recipient's full email address is never shown to an unauthenticated token holder. In sign-in and wrong-account states display a server-provided masked hint such as `j***@example.com`, per proposed ADR-038.
+- **Founder-approved outbox rule:** never persist a raw invite token in the outbox. Backend encrypts any token-bearing payload with AES-256-GCM, deriving the key from `INVITE_HASH_SECRET` (no new secret or dependency). The sender decrypts, sends, then blanks the payload; the service purges blanked payloads at expiry. QA must verify the actual persistence and lifecycle; this document does not implement them.
 - Reminder and final-email timing require founder approval. No automatic sequence is authorized by this draft. Every resend creates a new token and invalidates the old one under the proposed ADR; check current invite state, suppression, rate limits and expiry before sending. A creator choosing “I don't know this person” or “Stop emails” must not receive more reminders when suppression is implemented.
 - Conditions, bonus windows, rights and cancellation rules are visible on the invite page before Accept. Opening the link or signing in does not constitute acceptance.
 - Dynamic subjects must reject newline/control characters and use a safe fixed fallback if too long. Escape HTML. In the actual message replace all curly-brace fields; never send a placeholder or the editorial instructions.
@@ -30,7 +31,7 @@ See the full terms, including any bonus conditions and usage rights, before you 
 **Review invitation:** {current_invite_url}
 
 This invitation is meant for {masked_invited_email}.
-{expiry_sentence_only_if_verified_by_server}
+This invitation expires on {server_expiry_date}, seven days after the latest send.
 
 If you don't know this person, ignore the invitation or use **I don't know this person** to stop further invitations where the feature is available.
 
@@ -53,7 +54,7 @@ You can read everything before accepting. It's fine to say no.
 
 **Review invitation:** {current_invite_url}
 
-{expiry_sentence_only_if_verified_by_server}
+This invitation expires on {server_expiry_date}, seven days after the latest send.
 
 This message is only sent if the invitation is still open and the address is eligible for a reminder. You can use **Stop emails** where supported.
 
@@ -74,14 +75,14 @@ If this isn't right for you, you can decline or leave it unanswered. No applicat
 
 **Review invitation:** {current_invite_url}
 
-{expiry_sentence_only_if_verified_by_server}
+This invitation expires on {server_expiry_date}, seven days after the latest send.
 
 There will be no more reminders about this invitation. Use **Stop emails** where supported.
 
 {approved_sender_identity}
 {approved_contact_channel}
 
-**QA:** A resend under proposed ADR-034 invalidates the earlier invitation link, so emails 2 and 3 must not reuse an obsolete token. The expired-link page stays safe. Test missing name, long subject, revoked/accepted/expired state, suppression, wrong account, delivery failure, plain text, escaping and no token leakage. Do not claim a 3-email automation exists or set dates not approved by the founder.
+**QA:** Token fixtures use 256 bits and seven-day invitation expiry; the auth link remains a separate 15-minute credential. A resend under proposed ADR-038 invalidates the earlier invitation link, so emails 2 and 3 must not reuse an obsolete token. The expired-link page stays safe. Test missing name, long subject, revoked/accepted/expired state, suppression, wrong account, delivery failure, plain text, escaping and no token leakage. Do not claim a 3-email automation exists or set dates not approved by the founder.
 
 ## Founder FAQ — proposed public copy
 
@@ -101,7 +102,7 @@ One launch with up to five deals for $49.00. If all five are used, that's $9.80 
 A proposed $199.00 pass for 12 months, offered to 20 founder seats, with up to 10 active deals per offer. **Pending founder confirmation: seats vs deals.** Do not confuse seat count with the number of deals.
 
 **How much is the Campaign Pass per deal if I use three?**
-About $16.34 when the illustration is rounded upward. The exact average is $16.333…; normal half-up to cents is $16.33. You pay $49.00 for the pass, not a per-deal charge.
+$16.33 per deal rounded half-up from $49.00 divided by three. You pay $49.00 for the pass, not a separate per-deal charge.
 
 **Who pays the creator?**
 Founders pay creators directly, according to the frozen terms. Marking payment sent does not mean the creator has confirmed receiving it.

@@ -43,7 +43,7 @@ No fabricated reviews, customer logos, live numbers or receipt examples. Any moc
 
 **Heading:** Two passes, with creator fees separate
 
-**Campaign Pass:** $49.00 for one launch with up to five deals. If all five are used, the pass cost is $9.80 per deal. For three, an upward estimate is about $16.34; conventional half-up to cents is $16.33, so do not mislabel that estimate.
+**Campaign Pass:** $49.00 for one launch with up to five deals. If all five are used, the pass cost is $9.80 per deal. At three deals, the cost is $16.33 per deal rounded half-up.
 
 **Founding Annual Pass:** $199.00 for 12 months, with up to 10 active deals per offer. **20 founder seats — pending founder confirmation: seats vs deals.** That seat limit concerns purchasers, not a total deal limit.
 
