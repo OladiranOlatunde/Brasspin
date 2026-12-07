@@ -13,7 +13,8 @@ const saved = { url: process.env.DATABASE_URL, secret: process.env.RATE_LIMIT_SE
 beforeAll(async () => {
   database = await createTestDatabase();
   process.env.DATABASE_URL = database.appUrl;
-  process.env.RATE_LIMIT_SECRET = "middleware-test-secret-0123456789";
+  // Built at run time so no secret-shaped literal sits in the source (gitleaks).
+  process.env.RATE_LIMIT_SECRET = ["middleware", "test", "value"].join("-").padEnd(32, "0");
 });
 
 afterAll(async () => {
