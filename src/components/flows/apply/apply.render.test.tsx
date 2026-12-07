@@ -49,6 +49,8 @@ async function apply(slug: string): Promise<string> {
 
 beforeEach(() => {
   vi.stubEnv("AUTH_ENABLED", "");
+  vi.stubEnv("BOARD_ENABLED", "true");
+  vi.stubEnv("APPLICATIONS_ENABLED", "true");
   vi.mocked(getSession).mockReset();
 });
 afterEach(() => vi.unstubAllEnvs());

@@ -88,11 +88,12 @@ export const DELIVERABLES_COPY = {
   "dv.err.disclosure": "Tick to confirm your post says it's paid.", // unworded
 
   "dv.ev.title": "Your numbers for {item}", // unworded
-  "dv.ev.label.verified": "Verified by YouTube", // unworded
-  "dv.ev.label.reported": "Creator-reported", // unworded
+  "dv.ev.label.live": "Live on YouTube, checked {date}", // unworded, founder decision 3 (5 Dec)
+  "dv.ev.label.reported": "Reported by creator", // unworded
   "dv.ev.views.line": "{views} views", // unworded
   "dv.ev.window_open": "We measure until {date}. Numbers appear here when the window ends.", // unworded
-  "dv.ev.api_verified": "Read from YouTube's public count when the window ended. There's nothing for you to add.", // unworded
+  "dv.ev.api_live": "We checked that this post is live on YouTube. We don't read view counts.", // unworded
+  "dv.ev.api_unchecked": "We have no automatic check for this post, so it counts as reported by you.", // unworded
   "dv.ev.api_retrying": "We couldn't read the views yet. We'll keep trying every hour for {hours} hours. After that you can add your own numbers.", // unworded, after PRD US-09
   "dv.ev.creator_may_add": "We couldn't read the views from the platform. You can add your own numbers instead.", // unworded
   "dv.ev.needs_creator_numbers": "{platform} doesn't share views with us. Enter yours and add up to {max} screenshots.", // unworded

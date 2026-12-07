@@ -37,6 +37,22 @@ export type NewPass = {
   audit: Audit;
 };
 
+export type CompGrant = {
+  id: string;
+  startupId: string;
+  kind: PassKind;
+  dealLimit: number;
+  // Founding Annual: how many seats exist. Null for a Campaign Pass.
+  seats: number | null;
+  now: Date;
+  // Founding Annual: the end of cover. Null for a Campaign Pass.
+  endsAt: Date | null;
+  reason: string;
+  requestId: string;
+};
+
+export type CompOutcome = "granted" | "seats_taken" | "already_open" | "seat_race";
+
 export type NewPassOutcome = "created" | "seats_taken" | "already_open" | "seat_race";
 
 export type PaymentFacts = {
@@ -90,6 +106,8 @@ export interface PassRepository {
   // Frees seats held by checkouts nobody paid within the hold. Idempotent.
   releaseExpiredHolds(now: Date): Promise<number>;
   createPass(input: NewPass): Promise<NewPassOutcome>;
+  // An operator gives a pass for nothing: active at once, amount 0, with one audit row (actor kind operator).
+  grantComp(input: CompGrant): Promise<CompOutcome>;
   attachCheckout(passId: string, checkoutId: string): Promise<boolean>;
   // A checkout that could not be created: the pass fails and its seat is free again.
   failUnpaid(passId: string, now: Date, audit: Audit): Promise<boolean>;
@@ -105,6 +123,9 @@ export interface PassRepository {
 
   // Entitlement.
   entitlement(startupId: string, offerId: string | null, now: Date): Promise<EntitlementSnapshot>;
+  // Deals held under an annual pass (ADR-039): deals of the startup created inside the pass window whose status
+  // is not one of `freeingStatuses`, plus the invites it has sent that wait for an answer (each will become a deal).
+  countAnnualDeals(input: { startupId: string; from: Date; to: Date; freeingStatuses: readonly string[] }): Promise<number>;
   // Binds the pass (Campaign) and publishes the offer in one statement. Null: nothing changed.
   publishUnderPass(input: PublishBinding): Promise<boolean>;
 

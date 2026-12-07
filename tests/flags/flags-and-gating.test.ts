@@ -3,12 +3,12 @@ import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { FLAGGED_PATHS, isFeatureEnabled, isPathEnabled, readFeatureFlags } from "@/config/feature-flags";
 import { featureGate } from "@/server/http/feature-gate";
+import { navItemsFor } from "@/components/shell/nav-config";
 
 // QA, independent of Backend's own tests (src/config/feature-flags.test.ts, src/server/http/feature-gate.test.ts).
 // Source: founder decision 2 (5 Dec 2026) and ADR-036 (proposed) sections 2.1 to 2.5. The path lists below are
 // written out by hand from the ADR tables, NOT read from FLAGGED_PATHS, so a wrong list cannot pass by agreeing
-// with itself. Where a surface is not yet guarded the test is an expected failure (it.fails) that names the defect;
-// when the fix lands the test starts failing as "unexpectedly passing" and must be turned into a plain `it`.
+// with itself. The page, nav and marketing guards were expected failures until #130; they are plain tests now.
 
 type Combo = { board: boolean; applications: boolean };
 const COMBOS: Combo[] = [
@@ -230,29 +230,39 @@ describe("route manifest: every flagged API route calls its gate first", () => {
   });
 });
 
-describe("DEFECT PINS: surfaces the founder decision hides but the code still shows", () => {
+describe("surfaces the founder decision hides are guarded (were defect pins before #130)", () => {
   const flaggedPages = pages.map((file) => ({ file, url: urlOf(file), feature: featureOf(urlOf(file)) })).filter((p) => p.feature);
 
   it("the scan finds the board and apply pages", () => {
     expect(flaggedPages.map((p) => p.url).sort()).toEqual(["/offers", "/offers/x", "/offers/x/apply"]);
   });
 
-  // ADR-036 2.2: a page calls a guard that runs notFound() before any data load. Assigned to Frontend (2.7) and not done:
-  // with both flags at their default OFF the board and the apply page still render.
-  it.fails("DEFECT: every flagged page runs a flag guard before it loads data (board and apply pages are still public with both flags OFF)", () => {
-    for (const { file, url } of flaggedPages) {
+  // ADR-036 2.2: the page's default export checks ITS flag and calls notFound() before it awaits anything,
+  // so nothing is loaded for a hidden page. The flag must be the right one: board pages by "board", apply by "applications".
+  it("every flagged page checks its own flag, and calls notFound, before its first await", () => {
+    for (const { file, url, feature } of flaggedPages) {
       const source = readFileSync(file, "utf8");
-      expect(/isFeatureEnabled|isPathEnabled|featureGate|readFeatureFlags|pageGate/.test(source), `${url} has no flag guard`).toBe(true);
+      const body = source.slice(source.indexOf("export default"));
+      const guard = body.search(new RegExp(`if \\(!isFeatureEnabled\\("${feature}"\\)\\) notFound\\(\\)`));
+      expect(guard, `${url} has no "${feature}" guard in its default export`).toBeGreaterThan(-1);
+      const firstAwait = body.indexOf("await ");
+      if (firstAwait !== -1) expect(guard, `${url} awaits before its guard`).toBeLessThan(firstAwait);
     }
   });
 
-  it.fails('DEFECT: the creator tab "Browse" is not rendered while BOARD_ENABLED is off (ADR-036 2.3)', () => {
-    const nav = readFileSync(join(ROOT, "src/components/shell/nav-config.ts"), "utf8");
-    expect(/isFeatureEnabled|isPathEnabled|filterEnabledPaths|readFeatureFlags/.test(nav)).toBe(true);
+  it('the creator tab "Browse" is gone while BOARD_ENABLED is off, and back when it is on; founders are unaffected (ADR-036 2.3)', () => {
+    const off = { boardEnabled: false, applicationsEnabled: false };
+    const on = { boardEnabled: true, applicationsEnabled: false };
+    const hrefs = (role: "creator" | "founder", flags: typeof off) => navItemsFor(role, flags).map((item) => item.href);
+    expect(hrefs("creator", off)).not.toContain("/offers");
+    expect(hrefs("creator", on)).toContain("/offers");
+    expect(hrefs("founder", off)).toEqual(hrefs("founder", on));
+    // The shell reads the live flags, not a constant.
+    expect(readFileSync(join(ROOT, "src/components/shell/app-shell.tsx"), "utf8")).toMatch(/navItemsFor\(role, readFeatureFlags\(\)\)/);
   });
 
-  it.fails('DEFECT: the marketing "Browse offers" button is not rendered while BOARD_ENABLED is off (ADR-036 2.3)', () => {
+  it('the marketing "Browse offers" button is shown only when the board flag is on (ADR-036 2.3)', () => {
     const page = readFileSync(join(ROOT, "src/app/(marketing)/page.tsx"), "utf8");
-    expect(/isFeatureEnabled|isPathEnabled|filterEnabledPaths|readFeatureFlags/.test(page)).toBe(true);
+    expect(page).toMatch(/isFeatureEnabled\("board"\) \? \(/);
   });
 });

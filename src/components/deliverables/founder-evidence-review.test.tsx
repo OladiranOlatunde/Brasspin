@@ -13,7 +13,7 @@ describe("founder creator-reported number review", () => {
     expect(html).toContain("Review creator-reported numbers");
     expect(html).toContain("Decide by Fri 4 Dec 2026");
     expect(html).toContain("4,200 views");
-    expect(html).toContain("Creator-reported");
+    expect(html).toContain("Reported by creator");
     expect(html).toContain("Accept numbers");
     expect(html).toContain("Exclude numbers");
     expect(html).toContain("Record decision");

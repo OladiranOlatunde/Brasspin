@@ -215,7 +215,7 @@ describe("EvidenceForm", () => {
     await waitFor(() => expect(evidenceSend).toHaveBeenCalledTimes(1));
     expect(evidenceSend).toHaveBeenCalledWith(13, { views: 12430, fileCount: 0 }, 1);
     expect(await screen.findByText("Numbers sent")).toBeTruthy();
-    expect(screen.getByText("Creator-reported")).toBeTruthy();
+    expect(screen.getByText("Reported by creator")).toBeTruthy();
     expect(screen.getByText(/Pocketbook has 3 days to accept or exclude them/)).toBeTruthy();
   });
 

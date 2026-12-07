@@ -222,7 +222,8 @@ Founder decision; no rationale beyond the words quoted above was supplied. Archi
 | OQ-67 | May pay vary per invited creator inside one offer? | No in V1. (Recommendation, accepted.) |
 | OQ-68 | Values for the invite limits in 4.3 | Token: 256-bit random, hashed at rest, single use (kept at 256 bits; the shorter 128-bit value in the 5 December summary is not used). Lifetime: **7 days** (`INVITE_TTL_DAYS`, founder-given; the 14 days in the 5 December summary was a mistake and is withdrawn). At most **10 pending invites per offer**. Other limits (`INVITE_MAX_SENDS`, `INVITE_RESEND_COOLDOWN_MINUTES`) as proposed in 4.3. |
 | OQ-69 | Should a rebook accept pass through `awaiting_confirmation`? | Yes, as recommended. |
-| Email | Do invite emails use the existing outbox? | Yes. The Emails lane owns sending. |
+| OQ-66 amendment (7 Dec 2026) | Confirmed, and simplified by the build | Backend creates the deal **at accept**, not at invite (migration 0009, `deal_invites` holds the frozen terms). So an unaccepted invite has no deal. An expired invite has status `expired` and nothing else changes; there is no `cancelled` deal with reason `invite_expired`. Sections 2.2 and 2.5 are amended to match: no deal row and no `deals.creator_id` change until accept. **No slot is held while an invite is pending.** The slot is taken atomically at accept, and the 10-pending cap bounds the competition. The accept page must say plainly when the offer has filled in the meantime |
+| Email | Do invite emails use the existing outbox? | Yes. The Emails lane owns sending. The outbox payload carries the token **sealed** (AES-256-GCM, key derived from `INVITE_HASH_SECRET`), never raw; the sender opens it, sends, and blanks the payload; revoke and expiry blank it too (7 Dec ruling). |
 
 Also dependent: OQ-38 (`filled` to `live` when a slot reopens).
 

@@ -6,6 +6,8 @@ import { uniqueViolationOf } from "@/server/offers/repository.drizzle";
 import type {
   ActivateOutcome,
   Audit,
+  CompGrant,
+  CompOutcome,
   EntitlementSnapshot,
   NewPass,
   NewPassOutcome,
@@ -127,6 +129,44 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
       }
     },
 
+    async grantComp(input: CompGrant): Promise<CompOutcome> {
+      const annual = input.kind === "founding_annual";
+      try {
+        const result = await db.execute(sql`
+          with seat as (
+            select n from generate_series(1, ${input.seats ?? 0}::int) as n
+            where ${annual}::boolean and not exists (select 1 from passes where founding_seat_number = n)
+            order by n limit 1
+          ), made as (
+            insert into passes (id, startup_id, kind, status, amount_cents, currency, deal_limit, founding_seat_number, starts_at, ends_at, paid_at, created_at)
+            select ${input.id}::uuid, ${input.startupId}::uuid, ${input.kind}, 'active', 0, 'USD', ${input.dealLimit}::smallint,
+                   (select n from seat), case when ${annual}::boolean then ${iso(input.now)}::timestamptz end, ${isoOrNull(input.endsAt)}::timestamptz,
+                   ${iso(input.now)}::timestamptz, ${iso(input.now)}::timestamptz
+            where not ${annual}::boolean or exists (select 1 from seat)
+            returning id, founding_seat_number
+          ), founder as (
+            update startups set founding_partner_number = made.founding_seat_number
+            from made
+            where startups.id = ${input.startupId}::uuid and made.founding_seat_number is not null and startups.founding_partner_number is null
+            returning startups.id
+          ), logged as (
+            insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
+            select null, 'operator', 'pass.comp_grant', 'pass', made.id, null,
+                   jsonb_build_object('status', 'active', 'kind', ${input.kind}::text, 'amount_cents', 0, 'seat', made.founding_seat_number, 'reason', ${input.reason}::text),
+                   ${input.requestId}
+            from made
+          )
+          select id from made
+        `);
+        if (rowsOf(result).length > 0) return "granted";
+        return annual ? "seats_taken" : "granted";
+      } catch (error) {
+        const violation = uniqueViolationOf(error);
+        if (!violation) throw error;
+        return violation.constraint.includes("one_open_annual") ? "already_open" : "seat_race";
+      }
+    },
+
     async attachCheckout(passId, checkoutId) {
       const result = await db.execute(sql`
         update passes set polar_checkout_id = ${checkoutId}
@@ -236,12 +276,24 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
 
     async refund(pass, facts: RefundFacts) {
       const result = await db.execute(sql`
-        with changed as (
+        with old_seat as (
+          select founding_seat_number as n from passes where id = ${pass.id}::uuid
+        ), changed as (
           update passes
           set status = 'refunded', refunded_at = ${iso(facts.now)}::timestamptz, founding_seat_number = null,
               polar_order_id = coalesce(polar_order_id, ${facts.orderId})
+          -- Only the order that paid for the pass can take it back; a refunded duplicate payment cannot.
           where id = ${pass.id}::uuid and status <> 'refunded'
+            and (polar_order_id is null or polar_order_id = ${facts.orderId})
           returning id, kind, startup_id, offer_id
+        ), badge as (
+          -- The freed seat can be sold again; the startup must not keep its number.
+          update startups set founding_partner_number = null
+          from changed
+          where startups.id = changed.startup_id
+            and startups.founding_partner_number is not null
+            and startups.founding_partner_number = (select n from old_seat)
+          returning startups.id
         ), paused as (
           update offers set status = ${facts.offerTo}
           from changed
@@ -255,6 +307,12 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
           select null, 'system', 'pass.refunded', 'pass', changed.id, ${JSON.stringify({ status: pass.status })}::jsonb,
                  jsonb_build_object('status', 'refunded', 'offers_paused', (select count(*)::int from paused)), ${facts.audit.requestId}
           from changed
+        ), offers_logged as (
+          insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
+          select null, 'system', 'offer.transition', 'offer', paused.id,
+                 jsonb_build_object('status', ${facts.offerFrom}::text),
+                 jsonb_build_object('status', ${facts.offerTo}::text, 'reason', 'pass_refunded', 'pass_id', ${pass.id}::text), ${facts.audit.requestId}
+          from paused
         )
         select id from changed
       `);
@@ -281,6 +339,19 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
         unboundCampaign: found.find((row) => row.kind === "campaign" && row.offerId === null) ?? null,
         boundCampaign: found.find((row) => row.kind === "campaign" && row.offerId !== null) ?? null,
       };
+    },
+
+    async countAnnualDeals({ startupId, from, to, freeingStatuses }): Promise<number> {
+      const result = await db.execute(sql`
+        select
+          (select count(*) from deals
+            where startup_id = ${startupId}::uuid and created_at >= ${iso(from)}::timestamptz and created_at <= ${iso(to)}::timestamptz
+              and status <> all(${sql.raw(`array[${freeingStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(",")}]::text[]`)}))
+          +
+          (select count(*) from deal_invites
+            where startup_id = ${startupId}::uuid and status = 'pending' and created_at >= ${iso(from)}::timestamptz) as n
+      `);
+      return Number(rowsOf(result)[0]?.n ?? 0);
     },
 
     // One statement: bind the Campaign Pass (if any) and publish the draft. The offer is only published
