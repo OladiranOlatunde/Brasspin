@@ -28,11 +28,15 @@ export const EVIDENCE_STATES = [
 ] as const;
 export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 
-export type LoggedPost = { url: string; platform: PostPlatform; postedOn: string }; // postedOn: YYYY-MM-DD
+// What the YouTube post check last saw (founder decision 3, 5 Dec). Only YouTube posts are ever checked, and the check
+// says whether the post is live, never how many views it has. Every other platform is creator-reported.
+export type LiveCheck = { status: "live" | "not_live" | "unknown"; checkedOn: string }; // checkedOn: YYYY-MM-DD
+
+export type LoggedPost = { url: string; platform: PostPlatform; postedOn: string; liveCheck?: LiveCheck }; // postedOn: YYYY-MM-DD
 
 export type DeliverableEvidence = {
   state: EvidenceState;
-  views?: number; // verified or creator-reported, per `state`
+  views?: number; // creator-reported only; no view count is ever read from a platform
   fileCount?: number; // screenshots sent
   windowEndsOn?: string; // YYYY-MM-DD
   submittedOn?: string; // YYYY-MM-DD; starts the founder's 3-day decision window

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { TERMS_CONFIRM_HOURS } from "@/config/constants";
+import { APPLICATION_LIMIT_PER_USER_PER_DAY, TERMS_CONFIRM_HOURS } from "@/config/constants";
+import { createApplyLimit } from "@/server/applications/apply-limit";
 import { createApplicationHandlers } from "@/server/applications/handlers";
 import { FakeApplicationRepository } from "@/server/applications/fake-repository.test-utils";
 import { createApplicationService } from "@/server/applications/service";
+import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
+import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { hashTerms } from "@/server/domain/terms-hash";
 import type { Terms } from "@/server/domain/terms";
 import { makeOfferRow, makeStartup, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
 import type { OfferRow } from "@/server/offers/repository";
+import type { RateLimitStore } from "@/server/rate-limit/store";
 
 const ORIGIN = "https://app.example.com";
 const NOW = new Date("2026-12-03T12:00:00.000Z");
@@ -19,8 +23,22 @@ const APP_B = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 const APP_C = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
 const CREATOR_C = "cccccccc-0000-4000-8000-cccccccccccc";
 
+function memoryStore(): RateLimitStore {
+  const counts = new Map<string, number>();
+  return {
+    async increment(key, windowStart) {
+      const id = `${key}|${windowStart.toISOString()}`;
+      const count = (counts.get(id) ?? 0) + 1;
+      counts.set(id, count);
+      return { count, created: count === 1 };
+    },
+    async purgeBefore() {},
+  };
+}
+
 function setup(initialUser: string | null = USER_B, offerChange: Partial<OfferRow> = {}) {
   const repo = new FakeApplicationRepository();
+  const idempotencyStore = new FakeIdempotencyStore();
   const startup = makeStartup();
   repo.addOffer(makeOfferRow({ id: OFFER_ID, status: "live", slotsTotal: 2, ...offerChange }), startup);
   let counter = 0;
@@ -37,8 +55,11 @@ function setup(initialUser: string | null = USER_B, offerChange: Partial<OfferRo
       return state.user;
     },
     appOrigin: ORIGIN,
+    applyLimit: createApplyLimit({ store: memoryStore(), secret: "s".repeat(32), now: () => NOW }),
+
+    idempotency: createIdempotencyRunner({ store: idempotencyStore, now: () => NOW, onHousekeepingError: () => {} }),
   });
-  return { repo, handlers, state };
+  return { repo, handlers, state, idempotencyStore };
 }
 
 function setStatus(repo: FakeApplicationRepository, id: string, status: string): void {
@@ -47,10 +68,12 @@ function setStatus(repo: FakeApplicationRepository, id: string, status: string):
   repo.applications.set(id, { ...current, status });
 }
 
+// Every POST carries a fresh Idempotency-Key unless a test says otherwise (OQ-56: required on accept).
+let keyCounter = 0;
 const post = (path: string, body?: unknown, headers: Record<string, string> = {}) =>
   new Request(`${ORIGIN}${path}`, {
     method: "POST",
-    headers: { origin: ORIGIN, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+    headers: { origin: ORIGIN, "idempotency-key": `key-${++keyCounter}`, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
 
@@ -169,6 +192,27 @@ describe("POST /api/v1/offers/{id}/applications", () => {
     if (row) repo.offers.set(OFFER_ID, { ...row, offer: { ...row.offer, status: "filled", slotsFilled: 2 } });
     const again = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
     expect(again.status).toBe(200);
+  });
+
+  it("allows 20 applications a day per user and answers 429 with Retry-After on the 21st, writing nothing (PRD 11.3)", async () => {
+    const { handlers, repo } = setup(USER_B, { slotsTotal: 50 });
+    for (let i = 0; i < APPLICATION_LIMIT_PER_USER_PER_DAY; i += 1) {
+      const ok = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+      expect([200, 201]).toContain(ok.status);
+    }
+    const before = repo.applications.size;
+    const refused = await handlers.apply(post(applyPath, applyBody()), OFFER_ID);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(repo.applications.size).toBe(before);
+  });
+
+  it("does not spend the allowance on a request that fails validation", async () => {
+    const { handlers } = setup(USER_B, { slotsTotal: 50 });
+    for (let i = 0; i < APPLICATION_LIMIT_PER_USER_PER_DAY + 2; i += 1) {
+      expect((await handlers.apply(post(applyPath, applyBody({ platform: "nope" })), OFFER_ID)).status).toBe(422);
+    }
+    expect((await handlers.apply(post(applyPath, applyBody()), OFFER_ID)).status).toBe(201);
   });
 
   it("answers 409, not a crash, for a live-status offer whose slots_total or platforms is null (R3)", async () => {
@@ -448,6 +492,66 @@ describe("POST /api/v1/offers/{id}/applications", () => {
   });
 });
 
+describe("POST /api/v1/applications/{id}/accept: Idempotency-Key (OQ-56)", () => {
+  const acceptRequest = (key: string | null, body?: unknown) => {
+    const request = post(acceptPath(APP_B), body);
+    if (key === null) request.headers.delete("idempotency-key");
+    else request.headers.set("idempotency-key", key);
+    return request;
+  };
+
+  it("answers 422 naming Idempotency-Key when it is missing, and accepts nothing", async () => {
+    const { handlers, repo } = withApplication();
+    const response = await handlers.accept(acceptRequest(null), APP_B);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      error: { code: "validation_error", details: [{ field: "Idempotency-Key", rule: "required" }] },
+    });
+    expect(repo.deals.size).toBe(0);
+    expect(repo.applications.get(APP_B)?.status).toBe("submitted");
+  });
+
+  it("a repeat with the same key replays the first 201 (same deal id), and creates no second deal", async () => {
+    const { handlers, repo } = withApplication();
+    const first = await handlers.accept(acceptRequest("acc-1"), APP_B);
+    const second = await handlers.accept(acceptRequest("acc-1"), APP_B);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.headers.get("idempotent-replayed")).toBe("true");
+    expect(await second.json()).toEqual(await first.json());
+    expect(repo.deals.size).toBe(1);
+  });
+
+  it("the same key with a different body (promo code) is 422 and changes nothing more", async () => {
+    const { handlers, repo } = withApplication();
+    await handlers.accept(acceptRequest("acc-1", { promo_code: null }), APP_B);
+    const changed = await handlers.accept(acceptRequest("acc-1", { promo_code: "OTHER" }), APP_B);
+    expect(changed.status).toBe(422);
+    expect(await changed.json()).toMatchObject({ error: { details: [{ field: "Idempotency-Key", rule: "key_reused" }] } });
+    expect(repo.deals.size).toBe(1);
+  });
+
+  it("a different key after accepting is a new request: the existing deal comes back as 200", async () => {
+    const { handlers } = withApplication();
+    await handlers.accept(acceptRequest("acc-1"), APP_B);
+    const again = await handlers.accept(acceptRequest("acc-2"), APP_B);
+    expect(again.status).toBe(200);
+    expect(again.headers.get("idempotent-replayed")).toBeNull();
+  });
+
+  it("decline and apply do not require the header", async () => {
+    const decline = withApplication();
+    const declineRequest = post(declinePath(APP_B));
+    declineRequest.headers.delete("idempotency-key");
+    expect((await decline.handlers.decline(declineRequest, APP_B)).status).toBe(200);
+
+    const apply = setup(USER_B);
+    const applyRequest = post(applyPath, applyBody());
+    applyRequest.headers.delete("idempotency-key");
+    expect((await apply.handlers.apply(applyRequest, OFFER_ID)).status).toBe(201);
+  });
+});
+
 describe("POST /api/v1/applications/{id}/accept", () => {
   it("creates a deal with frozen terms and answers 201 (US-05)", async () => {
     const { handlers, repo } = withApplication();
@@ -479,6 +583,7 @@ describe("POST /api/v1/applications/{id}/accept", () => {
     const deal = repo.deals.get(body.deal_id);
     expect(deal?.termsSnapshot).toEqual(terms);
     expect(hashTerms(deal?.termsSnapshot as Terms)).toBe(deal?.termsHash);
+    expect(deal?.canonVersion).toBe(1);
     expect(body.terms_hash).toBe(hashTerms(terms));
   });
 

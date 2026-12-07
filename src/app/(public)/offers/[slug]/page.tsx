@@ -7,14 +7,19 @@ import { OfferCard } from "@/components/offers/offer-card";
 import { OfferDetail } from "@/components/offers/offer-detail";
 import { listBoard, NO_FILTERS } from "@/components/offers/offer-filters";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { isFeatureEnabled } from "@/config/feature-flags";
 
 type OfferPageProps = {
   params: Promise<{ slug: string }>;
 };
 
+// BOARD_ENABLED is read per request.
+export const dynamic = "force-dynamic";
+
 const SIMILAR_LIMIT = 3;
 
 export async function generateMetadata({ params }: OfferPageProps): Promise<Metadata> {
+  if (!isFeatureEnabled("board")) return {};
   const { slug } = await params;
   const item = findMockOffer(slug);
   if (!item) return {};
@@ -28,6 +33,7 @@ export async function generateMetadata({ params }: OfferPageProps): Promise<Meta
 
 // S-04. Reads a sample offer until the /api/v1 read endpoints exist.
 export default async function OfferPage({ params }: OfferPageProps) {
+  if (!isFeatureEnabled("board")) notFound();
   const { slug } = await params;
   const item = findMockOffer(slug);
   if (!item) notFound();

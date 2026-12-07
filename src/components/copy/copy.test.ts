@@ -11,40 +11,9 @@ import { OFFER_BUILDER_COPY } from "./offer-builder";
 import { OFFERS_COPY } from "./offers";
 import { SHELL_COPY } from "./shell";
 import { WRAPPER_COPY } from "./wrapper";
+import { findBannedWords } from "./banned-words.test-utils";
 
 // FES-001 section 19.4, DR-12 and DR-17. CI will grep src/content; this covers the interim copy files.
-const BANNED = [
-  "tamper-proof",
-  "unfakeable",
-  "bank-verified",
-  "guaranteed",
-  "paid instantly",
-  // Built from parts so the K3 source scan (tests/invariants) does not flag this ban list.
-  ["es", "crow"].join(""),
-  "we pay creators",
-  "secure your funds",
-  "insured",
-  "funded",
-  "verified budget",
-  "forever",
-  "always free",
-  "lifetime",
-  "best",
-  "#1",
-  "leaderboard",
-  "top creators",
-  "recommended by",
-  "seamless",
-  "powerful",
-  "revolutionary",
-  "disruptive",
-  "supercharge",
-  "unlock",
-  "leverage",
-  "synergy",
-  "game-changer",
-  "10x",
-];
 
 const entries = [
   ...Object.entries(DASHBOARD_COPY),
@@ -66,10 +35,9 @@ describe("interim copy files", () => {
   });
 
   it.each(entries)("%s: no banned word, no exclamation mark, no hard-coded product name", (_id, text) => {
-    const lower = text.toLowerCase();
-    for (const word of BANNED) expect(lower).not.toContain(word);
+    expect(findBannedWords(text)).toEqual([]);
     expect(text).not.toContain("!");
-    expect(lower).not.toContain(BRAND.name.toLowerCase());
+    expect(text.toLowerCase()).not.toContain(BRAND.name.toLowerCase());
   });
 
   it("uses unique keys across both files", () => {

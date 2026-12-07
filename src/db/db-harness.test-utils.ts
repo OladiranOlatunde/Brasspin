@@ -16,7 +16,9 @@ import * as schema from "@/db/schema";
 
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle");
 const APP_ROLE_PASSWORD = "bp_app_test_only";
-// Serialises role creation and ALTER ROLE: roles are cluster-wide, databases are not.
+// Serialises role creation and ALTER ROLE: roles are cluster-wide, databases are not. Advisory
+// locks are scoped to ONE database, so this lock is taken on the shared admin database, never on
+// a per-file test database (a lock taken there is invisible to every other test file).
 const ROLE_LOCK = 5_150_001;
 
 export function adminUrl(): string {
@@ -103,21 +105,28 @@ export async function createTestDatabase(options: { migrate: boolean } = { migra
 
   const applyMigrations = async (from: number, to: number): Promise<void> => {
     const owner = await connect(ownerUrl);
+    const lock = new Client({ connectionString: adminUrl() });
     try {
-      // Role creation in 0004 is cluster-wide: hold a lock so parallel test files cannot race.
-      await owner.client.query("select pg_advisory_lock($1)", [ROLE_LOCK]);
+      // Role creation in 0004 is cluster-wide: hold the lock on the shared admin database so
+      // parallel test files cannot race ("tuple concurrently updated" on ALTER ROLE).
+      await lock.connect();
+      await lock.query("select pg_advisory_lock($1)", [ROLE_LOCK]);
       try {
         for (const migration of migrations.slice(from, to)) {
           for (const statement of migration.statements) await owner.client.query(statement);
         }
-        const hasRole = await owner.client.query("select 1 from pg_roles where rolname = 'bp_app'");
-        if (hasRole.rowCount) {
+        // ALTER ROLE rewrites the role's row in pg_authid. It runs only the first time, while the role cannot log
+        // in yet: the password never changes, and repeating it for every test database only widened the window for
+        // "tuple concurrently updated" (seen in the Postgres log, always on this statement, in one test file per run).
+        const role = await owner.client.query("select rolcanlogin from pg_roles where rolname = 'bp_app'");
+        if (role.rowCount && !role.rows[0].rolcanlogin) {
           await owner.client.query(`alter role bp_app login password '${APP_ROLE_PASSWORD}'`);
         }
       } finally {
-        await owner.client.query("select pg_advisory_unlock($1)", [ROLE_LOCK]);
+        await lock.query("select pg_advisory_unlock($1)", [ROLE_LOCK]);
       }
     } finally {
+      await lock.end();
       await owner.close();
     }
   };

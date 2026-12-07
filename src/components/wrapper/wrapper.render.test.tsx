@@ -169,7 +169,8 @@ describe("states", () => {
     expect(html).toContain("The partnership with Northwind Notes has ended.");
   });
 
-  it("unknown: a calm message with a way to the board, and nothing is attributed", () => {
+  it("unknown: a calm message with a way to the board (while it is open), and nothing is attributed", () => {
+    vi.stubEnv("BOARD_ENABLED", "true");
     const html = render(<WrapperView data={MOCK_WRAPPERS.unknown} />);
     expect(html).toContain("We couldn&#x27;t find that page");
     expect(html).toContain('href="/offers"');

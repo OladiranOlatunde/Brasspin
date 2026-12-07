@@ -5,6 +5,7 @@ import { DELIVERABLES_COPY as copy } from "@/components/copy/deliverables";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { formatDay } from "@/components/offers/format-day";
 import { EvidenceLabel } from "./evidence-label";
+import { FounderPostList } from "./founder-post-list";
 import type { Deliverable } from "./deliverable-types";
 
 type Decision = "accept" | "exclude";
@@ -28,6 +29,7 @@ export function FounderEvidenceReview({ deliverable, today }: { deliverable: Del
     <section aria-labelledby="dv-review-title" className="flex max-w-form flex-col gap-5 rounded-lg border border-line bg-surface p-5">
       <h1 id="dv-review-title" className="text-title-1 font-semibold text-ink">{copy["dv.review.title"]}</h1>
       <p className="text-body text-ink-soft">{fillCopy(copy["dv.review.deadline"], { date: formatDay(deadlineIso!) })}</p>
+      <FounderPostList posts={deliverable.posts} />
       <p className="num text-num-xl text-ink">{evidence.views?.toLocaleString("en-US")} {copy["dv.review.views.unit"]}</p>
       <EvidenceLabel kind="reported" />
       <p className="text-caption text-ink-muted">{fillCopy(copy["dv.review.files.count"], { count: evidence.fileCount ?? 0 })}</p>

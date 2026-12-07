@@ -30,6 +30,12 @@ const DASHBOARDS = [
 ];
 const SCENARIOS = ["busy", "waiting", "quiet", "first"];
 
+// Review-aid states (src/app/preview): the pricing, creator invite and founder invite screens. They exist only outside
+// production, like the link-page previews.
+const PRICING_STATES = ["pilot", "ready", "annual-sold-out", "owned", "loading", "unknown", "error", "denied"];
+const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "sign-in-sent", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "loading"];
+const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"];
+
 export const SAMPLE_PAGES: SamplePage[] = [
   { name: "marketing home", path: "/" },
   { name: "board", path: "/offers" },
@@ -43,5 +49,11 @@ export const SAMPLE_PAGES: SamplePage[] = [
   { name: "apply, ended", path: `/offers/${OFFER.ended}/apply` },
   { name: "offer builder", path: "/founder/offers/new" },
   { name: "sign-in, unavailable", path: "/sign-in" },
+  { name: "pricing", path: "/pricing" },
+  ...PRICING_STATES.map((state) => ({ name: `pricing preview, ${state}`, path: `/preview/pricing/${state}` })),
+  ...ACCEPT_STATES.map((state) => ({ name: `invite preview, ${state}`, path: `/preview/invite/${state}` })),
+  ...FOUNDER_INVITE_STATES.map((state) => ({ name: `founder invite preview, ${state}`, path: `/preview/founder-invite/${state}` })),
+  { name: "founder deliverable, live YouTube post", path: "/founder/deals/sample/deliverables/11" },
+  { name: "founder review of reported numbers", path: "/founder/deals/sample/deliverables/15/review" },
   ...DASHBOARDS.flatMap((path) => SCENARIOS.map((sample) => ({ name: `${path}, ${sample}`, path: `${path}?sample=${sample}` }))),
 ];

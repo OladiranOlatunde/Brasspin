@@ -572,3 +572,140 @@ Decisions needed from the founder: which of #111 and #115 to close; whether "Ver
 
 Next steps: Backend implements the invite and pass code against the todos in `tests/entitlements/`; Frontend adds page and nav flag guards and the `EvidencePanel` platform check, then QA flips the `it.fails` pins; Frontend reworks #95; QA reviews the built screens against the spec.
 
+## backend/invite-first (F, ADR-038 proposed)
+
+**What.** Invite-first deals (founder decision 1, 5 Dec): a founder invites an address to a live offer, the creator opens the link, signs in as that address and accepts. Only the accept makes a deal, in `awaiting_confirmation` (R22: the creator still confirms the frozen terms). An unaccepted invite never creates a deal and becomes `expired` on the tick.
+
+**Locked rules built.** 128-bit single-use token (16 random bytes, base64url, 22 chars) stored as SHA-256 only; expiry 14 days; at most 10 pending invites per offer (SQL gate in the insert, plus a rank-based clean-up so concurrent creates cannot exceed it); invite emails go through `notifications_outbox` (template `invite.send`, key `invite:<id>:send:<n>`); audit rows for create, resend, revoke, decline, stop, accept and expire.
+
+**Files.** `drizzle/0009_invite_first.sql`, `src/db/schema/invites.ts`, `src/server/invites/*` (token, repository, service, handlers, runtime), `src/server/domain/invite-input.ts`, `src/app/api/v1/offers/[offerRef]/invites/**`, `src/app/api/v1/invites/[token]/**`, tick step `invite_expiry`, constants `INVITE_*`, env `INVITE_HASH_SECRET`, `docs/LANES.md` (Backend owns `src/config/**`).
+
+**Defaults I chose (not founder-set, OQ-68):** max 3 sends per invite, 60 minute resend cooldown, 20 invites per founder per day, 3 invites per address per day, 30 token lookups per IP per minute. Constants in `src/config/constants.ts`.
+
+**Not done / skipped.** Nullable `deals.creator_id` was not added: acceptance creates the deal, so no deal ever exists without a creator. Entitlement checks on invite and accept arrive with the passes PR. No UI (Frontend).
+
+**Risk.** The raw token is in the outbox payload until Emails sends the message. Emails should blank `payload.token` after a successful send. Needs another lane: Emails (`invite.send` template, blank token after send), Ops (`INVITE_HASH_SECRET` >= 32 chars in `.env.example` and the hosts), Frontend (invite landing page, founder invite panel), QA (token replay and cap tests exist for the service; E2E not written).
+
+**Verified.** lint clean, typecheck clean, full test run with a local Postgres: 122 files, 5209 passed, 5 expected fail, 55 todo.
+
+## backend/passes (G, ADR-035 approved)
+
+**What.** Campaign Pass ($49, one launch, up to 5 deals) and Founding Annual Pass ($199, first 20 founders, unlimited active deals for 12 months), bought through the payment provider's **sandbox** (hand-written HMAC webhook check, no SDK, no new dependency). Publishing now needs an entitlement; a new invite or an accepted application needs one at the moment the deal is created (never retroactively against the creator, so invite *accept* is deliberately not re-checked).
+
+**Files.** `drizzle/0010_passes.sql`, `src/db/schema/passes.ts`, `src/server/passes/*` (pricing, signature, events, checkout-client, repository, service, handlers, runtime, quota), routes `/api/v1/passes`, `/api/v1/passes/{id}`, `/api/v1/passes/seats`, `/api/webhooks/polar`, tick step `pass_reconcile`, constants `CAMPAIGN_PASS_*`, `FOUNDING_ANNUAL_*`, `PASS_*`, env `POLAR_ACCESS_TOKEN`, `POLAR_PRODUCT_CAMPAIGN_ID`, `POLAR_PRODUCT_FOUNDING_ID`, `POLAR_WEBHOOK_SECRET`.
+
+**Decisions I took (flag if wrong).**
+- The offer state machine is unchanged: the founder buys a pass first (`POST /passes`), then publishes (`draft -> live` directly). `pending_payment` is not used for passes. `PublishedOffer.founding_partner_number` is now nullable.
+- A seat is held 30 minutes (`PASS_SEAT_HOLD_MINUTES`, ADR proposal). Ended passes keep their seat number (first 20 founders stay the first 20); refunded and failed passes give it back. Seat safety comes from the unique seat number plus retry, not an advisory lock (a lock inside one statement cannot see rows committed after its snapshot).
+- A payment for a pass whose seat is gone, a wrong amount, or a second order on an active pass is **not granted** and is written to `audit_log` (`pass.refund_due`, `pass.amount_mismatch`, `pass.duplicate_payment`). **The automatic refund the ADR describes is not built**: it moves money through the provider and needs your approval.
+- Refund webhook: pass becomes `refunded` (sticky; an older paid event cannot revive it), seat freed, the bound offer (Campaign) or the founder's live offers with no other active pass (Annual) are paused through the offer machine's `webhook` pause. Existing deals continue.
+- Deal quota restoration: `src/server/passes/quota.ts` restores nothing (documented stub).
+- Legacy founding-listing publish path stays in `OfferService` for builds that inject no `passes` dependency (only old tests). The runtime always injects it. Remove with QA's agreement.
+- The webhook's field names (`order.paid`, `order.refunded`, `subtotal_amount`, `checkout_id`, `metadata.pass_id`) and the Standard Webhooks signature scheme are **unverified** against a live sandbox delivery.
+
+**Not done.** 30 and 7 day renewal notices (need the Emails lane and outbox templates), automatic refunds, return page route (success URL is `/passes/{id}/return`, OQ-24 open), any UI. Founder action: create the two products in the provider sandbox.
+
+**Needs another lane.** Ops: the four env vars above in `.env.example` and the hosts, plus `INVITE_HASH_SECRET`, `RATE_LIMIT_SECRET`. Frontend: paywall rework (402 `details.options`, seat counter, `/passes/{id}/return`). Emails: renewal notices. QA: tests that import the legacy founding path.
+
+**Verified.** lint clean; typecheck clean; full `pnpm test` with local Postgres: 126 files, 5267 passed, 5 expected fail, 55 todo. New: 21-founder seat race (20 win), webhook idempotency, replay, out-of-order refund/paid, late payment after hold, concurrent publish with one Campaign Pass, config invariants, HMAC checked against an independent openssl value.
+
+## backend/flags-guard (T1 guard, /api/flags, route audit, B9 list)
+
+- Merged the feature-flag code of the closed #116 (`BOARD_ENABLED`, `APPLICATIONS_ENABLED`, default off, only exact `true`) into a new branch; resolved conflicts by keeping both sides. Board list and application routes answer 404 while their flag is off (unchanged from #116). **T1 guard:** tick step `application_auto_close` returns 0 and closes nothing while `APPLICATIONS_ENABLED` is off.
+- `GET /api/flags` (no session, no-store): `{board, applications}` booleans computed from the server environment.
+- Route audit (OQ-56, OQ-60): every mutating route file is now listed with its protection in `src/server/http/mutating-routes.test.ts`, which fails when a new mutating route is unclassified. Gaps found and fixed: `POST /api/v1/offers` and `POST /api/v1/applications/{id}/decline` ignored `Idempotency-Key`; they now honour it when sent (not required: OQ-56 requires it only on publish and payment-adjacent POSTs). No route lacked an Origin check. Cron tick (secret, OQ-60) and the payment webhook (signature) are exempt by design; Auth.js uses its own CSRF token.
+- Audit log entries (task 8): invite create/resend/revoke/decline/stop/accept/expire and pass create/grant/refunded/expire/hold_expired/checkout_expired, plus problem rows (`refund_due`, `amount_mismatch`, `duplicate_payment`), are written in the same statement as the change.
+- `docs/B9_MONEY_DECISIONS.md`: the decisions I need before building statements, payment handshake, disputes, receipts and event ingest. Stopped on those items only.
+
+## frontend/flags-evidence (flag gating, evidence labels, dark selected ring)
+
+- Base: `backend/flags-guard` (#126), because the flag helper and live-check data are not on `main` yet.
+- Flags: `/offers`, `/offers/[slug]` and `/offers/[slug]/apply` call `notFound()` while their flag is off; "Browse" (creator nav) and "Browse offers" (marketing) are dropped when `BOARD_ENABLED` is off; `/sitemap.xml` lists only enabled paths. Pages that read flags are `force-dynamic`.
+- Evidence: "Live on YouTube, checked {date}" only for a YouTube post with a live verdict; every other post says "Reported by creator"; the live state shows no view count. "Verified by YouTube" is gone from the copy. The label is its own markup, not `StatusBadge`, because the chip rule caps labels at three words.
+- Dark selected cards (`ChoiceCards`, report sheet): 2px `ring-brand` added; brand on surface/paper/sunken is at least 3:1 (tested). The old border-only cue was brand vs field-edge, 2.14:1.
+- Not done: other `/offers` links (wrapper view, filter bar and chip, sign-in-unavailable, apply-sent, apply-closed, creator empty states, not-found, manifest shortcut, "Browse offers" in copy files) are still not gated. Tasks 5-7 wait on Designer #119 (still open). Task 8 (founder deal screens show verdict and date), 9 and 10 not started.
+- Ran: `pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm vitest run` 121 files / 5161 passed (DB tests need DATABASE_URL, not run here).
+
+## backend/invite-first: founder rulings of 7 Dec
+
+- Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
+- The raw token is never in the outbox. The payload carries `token_sealed` (AES-256-GCM, key from HKDF-SHA256 over `INVITE_HASH_SECRET`; `sealInviteToken` / `openSealedInviteToken` in `src/server/invites/token.ts`). The email lane opens it, sends, then calls `blankOutboxPayload(idempotencyKey)`. Revoke and expiry blank the payloads of that invite's sends in the same statement.
+- Needs another lane: Email (open + blank after send); QA (token and expiry numbers, outbox pin).
+
+## backend/passes: founder rulings of 6-7 Dec (ADR-039)
+
+- Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 30` (founder ruling 7 Dec; ADR-039 still says 20, the Architect needs to update it). `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it was not merged). `checkDeal` now refuses the 31st deal with 402 `pass_deals_used` and the options: the count is the startup's deals created inside the pass window, minus `cancelled`, `expired_unconfirmed` and `lapsed`, plus its pending invites (`countAnnualDeals`). The limit is read from the pass row, so a config change does not alter a pass already sold; DB tests cover both directions. A race between two simultaneous invites can overshoot by the number of racers (no row lock on the count); say if you want a lock.
+- `signature.test.ts`: the secret and the HMAC vector are joined from parts at run time; no gitleaks allowlist entry. Not verified with gitleaks itself (not installed here).
+- Merged `backend/invite-first` into this branch (HANDOVER and schema test conflicts resolved by keeping both sides).
+
+## frontend/flags-evidence follow-up: remaining dead-end board links
+
+- Stacked on #130 (base `frontend/flags-evidence`). With `BOARD_ENABLED` off, these no longer link to `/offers`: the public 404 page, the sign-in unavailable screen, the link page "unknown" notice, the apply "sent" and "closed" screens, and the installed-app "Browse offers" shortcut. Sign-in with no `returnTo` lands a creator on `/creator/deals` instead of `/offers`.
+- The flag is read on the server through `isFeatureEnabled`; client components receive a `boardOpen` prop. No new copy: the links are omitted, not reworded. With the board off, the apply "closed" screen shows the existing "no open offers" line.
+- Verified locally: `pnpm typecheck`, `pnpm lint`, `pnpm vitest run` (122 files, 5169 passed, 4 expected fail, 55 todo). Not run: Playwright, axe in a browser, DB tests, `pnpm build`.
+- Not done: pricing page, founder invite flow and creator accept screen (wait for Designer #119 fixes); founder deal live-check verdict screen; state coverage and axe/keyboard tests for those; `docs/components.md` entries (no new components in this slice).
+- Note: #95 is the listing paywall PR, not an issue, so the dark-ring change cannot "close" it. Founder to confirm the intended number.
+
+## frontend: founder verdict screens, /pricing, invite screens (tasks 5-10)
+
+- **Task 8.** Founder deliverable page `/founder/deals/[dealId]/deliverables/[n]` and the review page now list each post with a verdict. YouTube post with a check: "Live on YouTube, checked {date}" (verified tint, icon), "Not live on YouTube, checked {date}" (alert tint, icon), or "We couldn't check this post on YouTube." (neutral); no check yet: "YouTube check pending". Every other platform, even with a verdict attached: "Reported by creator" plus the creator-reported sentence. No view count is claimed. Rule is `postVerdict()` in `post-verdict.ts`. The review page had two h1s; the page header was removed so there is one.
+- **Task 5.** `/pricing` is live and closed: prices, seat total, months and deal limits come from `src/config/constants.ts` through `passOptions()`; no seat count is shown (none was read from the server). It shows the pilot notice and no buy button, because no approved seller line or refund terms exist (D-29). The open states (ready, annual sold out) exist and are tested but are reachable only with a checkout policy, which no page supplies yet. No timers, no preselected pass, no "unlimited" (the annual pass says "up to 10 active deals per offer").
+- **Tasks 6, 7.** Founder send-invite and creator accept screens exist as components plus non-production preview routes on a typed sample. There is **no real `/invite/[token]` or founder invite route**: nothing real may be shown from sample data on a private link, and the Backend contract has gaps (below). Decline and cancel use an inline confirm with focus handling, not a modal.
+- **Task 9.** Tests: pricing 40, accept 42, founder invite 27, plus pure-logic tests (jsdom, structural audit from `e2e/helpers/audit-document.ts`, keyboard/focus checks with Testing Library). Added all new screens to `e2e/helpers/sample-pages.ts`. **axe was not run**: `@axe-core/playwright` is not a dependency (only Backend edits `package.json`).
+- **Needs another lane.** Backend: (1) `TokenView` lacks founder name, deliverables, due dates, usage rights, payment days and deliverable type; the accept screen needs them from the frozen snapshot. (2) `InviteView` returns no private link, delivery state or accepted deal id; the screen shows "Copy link", "Sent" and "View deal" only when supplied. (3) Real routes `/invite/[token]` and the founder invite route need a client for `GET/POST /api/v1/invites/*` and `/api/v1/offers/{id}/invites*`. (4) `POST /api/v1/passes` is documented in `PricingView` types but not called. Backend/package.json: add `@axe-core/playwright`. QA: wire the new sample pages into CI and flip any pins.
+- **Verified here.** `pnpm typecheck`, `pnpm lint`, `pnpm vitest run` (see PR for counts). A one-off Chromium run against `pnpm dev` of the repo's structural audit and 44 px target check over 32 pages at 390 and 1280 px: no findings (the script was checked to fail on a deliberately bad button). Not run: axe, VoiceOver, NVDA, Lighthouse, the full Playwright suite (its pinned browser is not installed here).
+
+## backend/invite-first: founder rulings of 7 Dec
+
+- Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
+- The raw token is never in the outbox. The payload carries `token_sealed` (AES-256-GCM, key from HKDF-SHA256 over `INVITE_HASH_SECRET`; `sealInviteToken` / `openSealedInviteToken` in `src/server/invites/token.ts`). The email lane opens it, sends, then calls `blankOutboxPayload(idempotencyKey)`. Revoke and expiry blank the payloads of that invite's sends in the same statement.
+- Needs another lane: Email (open + blank after send); QA (token and expiry numbers, outbox pin).
+
+## backend/passes: founder rulings of 6-7 Dec (ADR-039)
+
+- Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 20` in `src/config/constants.ts`; `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it is not merged; check constraint now requires `deal_limit` for both kinds). Not done: refusing the 21st deal on an annual pass (`checkDeal` still lets an active annual pass through); that needs a count of deals per pass and a test, and OQ-80/OQ-81 are still open.
+- `signature.test.ts`: the secret and the HMAC vector are joined from parts at run time; no gitleaks allowlist entry. Not verified with gitleaks itself (not installed here).
+- Merged `backend/invite-first` into this branch (HANDOVER and schema test conflicts resolved by keeping both sides).
+
+## QA round follow-ups (PR #84)
+
+- A1: Removed SM-DEF-01's `it.fails` pin and defect annotation on the `backend/dedupe-canonical` stack; replaced the harness sanity probe with an unrelated unreachable transition. PR #84 is stacked on #73. `git diff --check` passed. Vitest, lint, typecheck and full test suite were not run because dependencies are unavailable in this environment (`pnpm` cannot create `/home/agent/.local/share/pnpm`).
+- A2: Task 1 (`qa/vitest-jsx`) was resolved by merged PR #50 (Vitest projects); closed.
+- A3/A5: Updated the PR #60 security review to map F-01 through F-07 to replacement PRs #61, #62, #81, #58, #78 and #59. The replacements are open; original-pin runs were not performed in this pass, so none is newly marked independently verified. PR #25's old no-file security review is no longer needed as a standalone review; the founder owns closing it.
+- A4: Updated PR #74 with the exact request `@axe-core/playwright@^4.10.2`, rationale, and explicit not-run status for browser specs. The structural audit and Playwright specs already exist on that branch.
+- A7: PR #86 adds R10/R19 settlement tests, replaces the resolved GAP-07/GAP-11 TODOs, and keeps OQ-63 as `it.fails`.
+- B1: Reviewed Backend PR #85 and added the missing cross-tenant DB test as an expected failure in stacked PR #89 (OQ-49 still open).
+- B3: PR #87 adds URL canonicalization cases for private numeric/IP aliases and DNS aliases, with the unresolved SSRF cases pinned as expected failures.
+
+## backend/flags-guard: founder list of 7 Dec (items 5, 8, 9)
+
+- **Comp pass (item 5):** `POST /api/v1/operator/passes` with `Authorization: Bearer $OPERATOR_SECRET` and `{"startup_id","kind":"campaign"|"founding_annual","reason"}` creates an active pass at amount 0 (deal limit from config; Founding Annual takes a seat and the founding number and ends in 12 months). One audit row: actor kind `operator`, action `pass.comp_grant`, with the reason. 401 for a missing or wrong secret (same body), 422 for a bad body or a reason outside 3 to 200 characters, 409 `seats_taken` or `pass_already_open`. New variable `OPERATOR_SECRET` (at least 32 characters, not the cron secret; in `.env.example`; Ops sets it per environment). Not idempotent: a second Campaign comp pass is a second pass. A request needs no session, so it is classified `secret` in the route audit. Logic: `grantComp` in the pass service and repository (tested against Postgres on `backend/passes`).
+- **Pass tick step (item 9):** already ran in the tick as `pass_reconcile` (release lapsed seat holds, fail unpaid Campaign checkouts after 30 days, end passes at 12 months). It now also counts the released holds, and has a test for the hold release and the step's count.
+- **Rate-limit test failure (item 8):** the test itself is sound. The Postgres log shows `ERROR: tuple concurrently updated` on `alter role bp_app login password ...`, the test harness's role setup, at the same minute as each failing run (12:29 and 12:31 UTC on 7 Dec, plus earlier ones). The harness repeated that statement for every test database. It now runs it only while the role cannot log in. Not reproduced under 540 concurrent database creations in one process group with the old code, so the exact interleaving that slipped past the harness's advisory lock is not proven; the change removes the repeated write, which is what the error needs. Watch the next CI runs.
+
+## backend/invite-first: invite fields and the `/invite/[token]` contract (founder list of 7 Dec, item 7)
+
+The page `/invite/[token]` is Frontend's; it reads these. Every response is `private, no-store`; token routes also send `referrer-policy: no-referrer`. The token is never logged, never put in analytics, and never stored (only its SHA-256).
+
+- `GET /api/v1/invites/{token}` (no session needed; per-address rate limit). **Open invite** → 200 `{ state: "open", startup_name, founder_name | null, offer_title | null, founder_note | null, deliverables: [{seq, title, due_in_days}], usage_rights | null, payment_schedule, terms_hash, terms, expires_at, invited_address (masked) | null, open }`. `terms` is the frozen money terms. `deliverables` is the plan the deal will start with (`plannedDeliverables`, the same function the deal service uses): due dates start when the creator confirms the terms, so they are days after that, not calendar dates. `usage_rights` and `payment_schedule` are the offer's values now (the frozen terms hold money terms only). **Accepted, and the caller is the signed-in creator who accepted** → 200 `{ state: "accepted", startup_name, offer_title, accepted_deal_id }`. Anything else (unknown, expired, revoked, declined, accepted by someone else, or accepted with no session) → the same 404 "not open".
+- `POST /api/v1/offers/{offerRef}/invites` and `.../invites/{inviteId}/resend` (founder, Origin + required Idempotency-Key) → founder view plus `private_link_path: "/invite/<token>"`, once. The list never has it and the token cannot be recovered later (resend makes a new one and the old one stops working). Showing or copying the link is the design's call (#119 says no copied link unless the contract allows: this is the contract if you want it; leaving it out of the UI is also fine).
+- Founder view (create, list, resend, revoke): `{ invite_id, status, invitee_email, expires_at, send_count, max_sends, created_at, delivery_state, accepted_deal_id }`. `delivery_state` is `pending` (queued), `sent` (handed to the sender, not "delivered" or "read"), `failed`, `not_sent` (suppressed) or `unknown` (no record).
+- **Assumptions, tell me if wrong:** "private link" is read as the founder's invite link above, not a product or tracking link; "payment days" is not stored per offer anywhere in the backend (the 7-day default is a Frontend constant), so the API gives `payment_schedule` instead and no number of days. If you need days, that is a decision about the data model.
+- Shared helper: `src/server/domain/deliverable-plan.ts`; the deal service now builds its deliverables from it (same titles and spacing as before).
+
+## 6 December — Designer / Content: PR #119 S1–S5 and invite-first copy refresh
+
+- Merged current main into the draft PR branch without force/rebase; maintained all existing handover entries. The work is documentation/content only.
+- Revised `docs/design/pricing-and-invite.md`: $16.34 upward illustrative per-deal display with explicit note that conventional half-up on $49 / 3 gives $16.33; adopted proposed ADR-034 masked-email states and proposed ADR-035 constant identifiers; annual up to 10 active deals per offer and 20 founder seats pending founder confirmation; material frozen terms fully visible above Accept; YouTube official API label and non-YouTube creator-reported label; founder-gated seller/refund/renewal placeholders.
+- Replaced the board-first homepage draft in `docs/launch/landing-page-copy.md` with a flag-aware invite-first hero and one CTA; replaced old founder FAQ content with a link to the updated version. Added `docs/launch/invite-first-copy-119.md`: initial, reminder and final invite email drafts, founder FAQ, and missed-delivery explainer; no delivery or automation claimed.
+- Targeted string inspection of the four modified documents: prohibited substring `funded` was absent; prohibited source-code terms were absent; obsolete “unlimited” claim absent. QA review note posted on #119 about false positives caused by a common refund-status word and the rounding discrepancy. No automated repo test ran.
+- Attempted `HOME=/tmp/agent-home pnpm install --frozen-lockfile` in the available container, but it failed with exit 127: `pnpm: command not found`. No authenticated local repository checkout is mounted. No lint/typecheck/unit test was run; use observed GitHub CI only.
+- **Open:** founder/counsel must approve actual refund terms, seller identity and renewal terms; founder must confirm whether the 20 limit refers to seats rather than deals and approve ADR-034/035 mechanics; QA must resolve the arithmetic illustration inconsistency and test the live feature flags, full terms, masked email, evidence labels, emails, privacy and accessibility after implementation.
+
+## 7 December — Designer/Content founder follow-up for PR #119
+
+- Accepted founder ruling: wrapper-links ADR retains 034; invite-first is ADR-038. Updated the design specification and invitation copy references to ADR-038; Backend owns separate changes on #124 and code comments.
+- Corrected the Campaign Pass 3-deal illustration to **$16.33 half-up** and removed the prior upward-ceiling illustration from the active copy documents.
+- Specified **256-bit** random invitation token, **seven days from latest send**, separately from the **15-minute sign-in link**. Documented founder-approved Backend outbox handling: encrypt token-bearing payloads with AES-256-GCM using a key derived from `INVITE_HASH_SECRET`; sender decrypts and blanks payload; purge blanked payloads at expiry. No new secret or dependency.
+- Files: `docs/design/pricing-and-invite.md`, `docs/launch/invite-first-copy-119.md`, `docs/launch/landing-page-copy.md`, this handover. Merged latest main into the branch; no changes to main, no force push, no code execution or email send.
+- QA needs to align tests with the corrected cent rounding, token strength and expiry, encrypted outbox lifecycle. No new automated tests were run locally. Runtime implementation is not claimed.
