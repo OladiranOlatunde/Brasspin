@@ -96,53 +96,6 @@ Steps, in order: T1 application auto-close (7 days, C-05), the 72-hour terms exp
 
 **Needs another lane.** Ops: set `CRON_SECRET` and schedule the POST (also add `CRON_SECRET` to `.env.example`). Emails: the auto-close notice and E-20/E-21.
 
-## 5 Dec 2026: B9 US-06 deliverables (Claude Code, Backend Engineer)
-
-Seven endpoints under `/api/v1/deliverables/{id}/`: `draft`, `draft/approve`, `draft/changes`, `posts`, `approve`, `fix`, `resubmit`. Creator: draft, posts, resubmit. Founder: draft/approve, draft/changes, approve, fix. Each move goes through the deliverable machine and only while the deal is `active`; one SQL statement writes the status, the post and the audit row. The tick now also runs T5 (a posted deliverable with no founder action 3 days after its newest post becomes `approved`) and T6 (a requested fix not resubmitted in 3 days becomes `rejected`).
-
-**SQL bug found by the real-Postgres test and fixed:** `INSERT ... ON CONFLICT ... DO UPDATE ... WHERE false` skips a duplicate row silently, so a repeat post URL would have written the status move and an audit row and reported success. The conflict clause is now present only for a resubmission.
-
-**Defaults taken (not in the PRD):**
-1. **Post hosts** per platform (youtube.com, youtu.be, tiktok.com, instagram.com, x.com, twitter.com and their `www`/short forms) and **draft hosts** (loom.com, drive.google.com, docs.google.com, youtube.com, youtu.be, tiktok.com). The PRD names the services but no host list.
-2. **`other` platform posts are refused**: offers can list only the four social platforms, and the US-06 rule is that a platform the offer does not list is blocked.
-3. **Reviewer notes** (changes, fix) are kept only in the audit row: no column holds them, so the creator's UI cannot read them. A column or table is a data-model change.
-4. **Resubmit needs a post** (the corrected link; the same URL is allowed and moves its time forward, which restarts the 3-day review clock). There is no `resubmitted_at` column to restart it otherwise.
-5. **3-day silence limits** have no C-number; they are `DELIVERABLE_REVIEW_SILENCE_DAYS` and `DELIVERABLE_FIX_SILENCE_DAYS`.
-6. **`owner_verified` is always false** (no verified-account comparison exists yet).
-
-**Not built here:** the deal moving `active` to `measuring` (`deliverables_finished`) and `settle_after`, which belong with the statement work (T8). Overdue flagging and lapse (T3, T4, `lapse_*` events), reminders (T2), and the founder-caused-delay due-date extension. Evidence and reported metrics (US-09) and extension requests (F-45) are the next PRs.
-
-## 5 Dec 2026: B9 F-45 deadline extension requests (Claude Code, Backend Engineer)
-
-Three endpoints under `/api/v1/deliverables/{id}/extension`: `POST` (creator, body `{days}` 1 to 7), `POST .../accept` and `POST .../decline` (founder). One request per deliverable (the table's unique key). Accept adds the days asked for to `deliverables.due_at`; decline changes nothing. Nobody gets a reliability event. A new tick step `extension_auto_grant` (placed after the two deliverable silence steps) moves requests older than 48 hours (C-55) to `auto_granted` and adds `min(asked, 3)` days. Every change is one CTE (status move, due date, audit row), gated on the deal being active; the auto-grant locks rows with SKIP LOCKED. The PRD gives no routes for this; the three above are mine.
-
-**Defaults taken (not in the PRD):**
-1. "up to C-54 days before the due date" is read as: the request must be made while the due date is still in the future, and C-54 (7) caps how many days can be asked for (the table's check agrees: 1 to 7).
-2. A request is allowed only while the work is not yet posted (`pending`, `draft_submitted`, `changes_requested`, `draft_approved`). After posting, an extension has nothing to extend.
-3. A founder may still decide a pending request after the due date has passed; the days are added to the original due date. The auto-grant works the same way.
-4. A declined or granted request cannot be asked again (one per deliverable, whatever became of it). Repeating the same decision is a 200 that changes nothing; the opposite decision is a 409.
-5. The 3-day auto-grant cap has no C-number (it is in F-45's text): `EXTENSION_AUTO_GRANT_MAX_DAYS`.
-6. Extension days are added to `due_at`, not counted from the day of the decision.
-
-**Not built here:** the founder-caused-delay due-date extension (T4/T20 family), overdue flagging and lapse (T3/T4), and the reminder to the founder that a request is waiting. The notices need the outbox (emails lane). The creator and founder screens need an action each (frontend lane): there is no GET for the request yet; `409` bodies carry `extension_status`.
-
-**Tests:** handler tests (fake repository) for the request, bounds, one-per-deliverable, past due, posted, inactive deal, roles, accept, double accept, decline, race; real-Postgres tests as `bp_app` for the SQL (one stored, simultaneous requests, gates, accept once, decline, deal not active, auto-grant with the 48-hour cutoff, 3-day cap, SYSTEM audit, limit, re-run). Tick service test checks the cutoff, cap and deal status passed to the step.
-
-## 5 Dec 2026: D YouTube-only post-live check (Claude Code, Backend Engineer)
-
-Founder decision 3: only YouTube posts are verified automatically, through the official YouTube Data API v3 (`videos.list`, parts `status` and `snippet`). Every other platform stays creator-reported; the UI must say so.
-
-- `src/server/youtube/`: `video-id.ts` (the 11-character id from watch, youtu.be, shorts, live, embed links on youtube hosts only), `client.ts` (fixed host `www.googleapis.com`, key in the `x-goog-api-key` header, 5 s timeout, `redirect: "error"`; **the creator's URL is never fetched**, only the id), `evaluate.ts` ("live" = exists, `uploadStatus` processed, `privacyStatus` public; disclosure markers looked for in the description only when the offer requires one), `live-check.ts` (the tick step), `repository.drizzle.ts`.
-- New tick step `youtube_live_check`. Posts logged in the last 7 days (`LIVE_CHECK_MAX_AGE_DAYS`) on `posted` or `fix_requested` deliverables of active deals; not live yet, or API error: asked again after 6 hours (`LIVE_CHECK_RECHECK_HOURS`); live: never again. An HTTP error (quota, bad key) stops the run for this tick. It never changes a deliverable's status and never rejects a post.
-- Without `YOUTUBE_API_KEY` the step does nothing and every post stays creator-reported. The key is read per request (`readYoutubeApiKey`).
-- The result is recorded as an `audit_log` row (`deliverable.post_live_checked`, system actor, `after: {post_id, video_id, live, disclosure_found, reason}`) and the video id is kept in `deliverable_posts.platform_post_id`.
-
-**Gap (needs founder approval, data model):** no column holds the verdict, so the founder's page cannot read it through the API yet. A `live_checked_at` and `live_status` on `deliverable_posts` (or reading the latest audit row through a new endpoint) is needed before the UI can show "Confirmed live on YouTube". Until then the check is recorded but not shown. **Unverified:** the quota cost and limits of the YouTube Data API for this key; the disclosure marker list (`DISCLOSURE_MARKERS`) is my default, the PRD names none; public-only (not unlisted) as "live" is my default.
-
-**Needs another lane:** ops to set `YOUTUBE_API_KEY` (a restricted key, YouTube Data API only) and add it to `.env.example`; frontend copy: "Checked on YouTube" for YouTube posts, "Reported by the creator" for every other platform.
-
-**Update (founder decision, 5 Dec):** migration `0008_post_live_check` adds nullable `live_checked_at` and `live_status` (`live`, `not_live`, `unknown`, checked by a constraint) to `deliverable_posts`. The check now writes them in the same statement as the audit row, and the tick lists a post again only while `live_status` is not `live` and `live_checked_at` is older than 6 hours. This closes the data-model gap above; the founder's screen can read `live_status` and `live_checked_at` from the post. Other platforms stay null (creator-reported).
-
 # Handover
 
 ## 2026-12-05 — PR #75 apply form completion (US-04, R21–R23)
@@ -455,3 +408,69 @@ The page `/invite/[token]` is Frontend's; it reads these. Every response is `pri
 - Founder view (create, list, resend, revoke): `{ invite_id, status, invitee_email, expires_at, send_count, max_sends, created_at, delivery_state, accepted_deal_id }`. `delivery_state` is `pending` (queued), `sent` (handed to the sender, not "delivered" or "read"), `failed`, `not_sent` (suppressed) or `unknown` (no record).
 - **Assumptions, tell me if wrong:** "private link" is read as the founder's invite link above, not a product or tracking link; "payment days" is not stored per offer anywhere in the backend (the 7-day default is a Frontend constant), so the API gives `payment_schedule` instead and no number of days. If you need days, that is a decision about the data model.
 - Shared helper: `src/server/domain/deliverable-plan.ts`; the deal service now builds its deliverables from it (same titles and spacing as before).
+## 5 Dec 2026: B9 US-06 deliverables (Claude Code, Backend Engineer)
+
+Seven endpoints under `/api/v1/deliverables/{id}/`: `draft`, `draft/approve`, `draft/changes`, `posts`, `approve`, `fix`, `resubmit`. Creator: draft, posts, resubmit. Founder: draft/approve, draft/changes, approve, fix. Each move goes through the deliverable machine and only while the deal is `active`; one SQL statement writes the status, the post and the audit row. The tick now also runs T5 (a posted deliverable with no founder action 3 days after its newest post becomes `approved`) and T6 (a requested fix not resubmitted in 3 days becomes `rejected`).
+
+**SQL bug found by the real-Postgres test and fixed:** `INSERT ... ON CONFLICT ... DO UPDATE ... WHERE false` skips a duplicate row silently, so a repeat post URL would have written the status move and an audit row and reported success. The conflict clause is now present only for a resubmission.
+
+**Defaults taken (not in the PRD):**
+1. **Post hosts** per platform (youtube.com, youtu.be, tiktok.com, instagram.com, x.com, twitter.com and their `www`/short forms) and **draft hosts** (loom.com, drive.google.com, docs.google.com, youtube.com, youtu.be, tiktok.com). The PRD names the services but no host list.
+2. **`other` platform posts are refused**: offers can list only the four social platforms, and the US-06 rule is that a platform the offer does not list is blocked.
+3. **Reviewer notes** (changes, fix) are kept only in the audit row: no column holds them, so the creator's UI cannot read them. A column or table is a data-model change.
+4. **Resubmit needs a post** (the corrected link; the same URL is allowed and moves its time forward, which restarts the 3-day review clock). There is no `resubmitted_at` column to restart it otherwise.
+5. **3-day silence limits** have no C-number; they are `DELIVERABLE_REVIEW_SILENCE_DAYS` and `DELIVERABLE_FIX_SILENCE_DAYS`.
+6. **`owner_verified` is always false** (no verified-account comparison exists yet).
+
+**Not built here:** the deal moving `active` to `measuring` (`deliverables_finished`) and `settle_after`, which belong with the statement work (T8). Overdue flagging and lapse (T3, T4, `lapse_*` events), reminders (T2), and the founder-caused-delay due-date extension. Evidence and reported metrics (US-09) and extension requests (F-45) are the next PRs.
+
+## 5 Dec 2026: B9 F-45 deadline extension requests (Claude Code, Backend Engineer)
+
+Three endpoints under `/api/v1/deliverables/{id}/extension`: `POST` (creator, body `{days}` 1 to 7), `POST .../accept` and `POST .../decline` (founder). One request per deliverable (the table's unique key). Accept adds the days asked for to `deliverables.due_at`; decline changes nothing. Nobody gets a reliability event. A new tick step `extension_auto_grant` (placed after the two deliverable silence steps) moves requests older than 48 hours (C-55) to `auto_granted` and adds `min(asked, 3)` days. Every change is one CTE (status move, due date, audit row), gated on the deal being active; the auto-grant locks rows with SKIP LOCKED. The PRD gives no routes for this; the three above are mine.
+
+**Defaults taken (not in the PRD):**
+1. "up to C-54 days before the due date" is read as: the request must be made while the due date is still in the future, and C-54 (7) caps how many days can be asked for (the table's check agrees: 1 to 7).
+2. A request is allowed only while the work is not yet posted (`pending`, `draft_submitted`, `changes_requested`, `draft_approved`). After posting, an extension has nothing to extend.
+3. A founder may still decide a pending request after the due date has passed; the days are added to the original due date. The auto-grant works the same way.
+4. A declined or granted request cannot be asked again (one per deliverable, whatever became of it). Repeating the same decision is a 200 that changes nothing; the opposite decision is a 409.
+5. The 3-day auto-grant cap has no C-number (it is in F-45's text): `EXTENSION_AUTO_GRANT_MAX_DAYS`.
+6. Extension days are added to `due_at`, not counted from the day of the decision.
+
+**Not built here:** the founder-caused-delay due-date extension (T4/T20 family), overdue flagging and lapse (T3/T4), and the reminder to the founder that a request is waiting. The notices need the outbox (emails lane). The creator and founder screens need an action each (frontend lane): there is no GET for the request yet; `409` bodies carry `extension_status`.
+
+**Tests:** handler tests (fake repository) for the request, bounds, one-per-deliverable, past due, posted, inactive deal, roles, accept, double accept, decline, race; real-Postgres tests as `bp_app` for the SQL (one stored, simultaneous requests, gates, accept once, decline, deal not active, auto-grant with the 48-hour cutoff, 3-day cap, SYSTEM audit, limit, re-run). Tick service test checks the cutoff, cap and deal status passed to the step.
+
+## 5 Dec 2026: D YouTube-only post-live check (Claude Code, Backend Engineer)
+
+Founder decision 3: only YouTube posts are verified automatically, through the official YouTube Data API v3 (`videos.list`, parts `status` and `snippet`). Every other platform stays creator-reported; the UI must say so.
+
+- `src/server/youtube/`: `video-id.ts` (the 11-character id from watch, youtu.be, shorts, live, embed links on youtube hosts only), `client.ts` (fixed host `www.googleapis.com`, key in the `x-goog-api-key` header, 5 s timeout, `redirect: "error"`; **the creator's URL is never fetched**, only the id), `evaluate.ts` ("live" = exists, `uploadStatus` processed, `privacyStatus` public; disclosure markers looked for in the description only when the offer requires one), `live-check.ts` (the tick step), `repository.drizzle.ts`.
+- New tick step `youtube_live_check`. Posts logged in the last 7 days (`LIVE_CHECK_MAX_AGE_DAYS`) on `posted` or `fix_requested` deliverables of active deals; not live yet, or API error: asked again after 6 hours (`LIVE_CHECK_RECHECK_HOURS`); live: never again. An HTTP error (quota, bad key) stops the run for this tick. It never changes a deliverable's status and never rejects a post.
+- Without `YOUTUBE_API_KEY` the step does nothing and every post stays creator-reported. The key is read per request (`readYoutubeApiKey`).
+- The result is recorded as an `audit_log` row (`deliverable.post_live_checked`, system actor, `after: {post_id, video_id, live, disclosure_found, reason}`) and the video id is kept in `deliverable_posts.platform_post_id`.
+
+**Gap (needs founder approval, data model):** no column holds the verdict, so the founder's page cannot read it through the API yet. A `live_checked_at` and `live_status` on `deliverable_posts` (or reading the latest audit row through a new endpoint) is needed before the UI can show "Confirmed live on YouTube". Until then the check is recorded but not shown. **Unverified:** the quota cost and limits of the YouTube Data API for this key; the disclosure marker list (`DISCLOSURE_MARKERS`) is my default, the PRD names none; public-only (not unlisted) as "live" is my default.
+
+**Needs another lane:** ops to set `YOUTUBE_API_KEY` (a restricted key, YouTube Data API only) and add it to `.env.example`; frontend copy: "Checked on YouTube" for YouTube posts, "Reported by the creator" for every other platform.
+
+**Update (founder decision, 5 Dec):** migration `0008_post_live_check` adds nullable `live_checked_at` and `live_status` (`live`, `not_live`, `unknown`, checked by a constraint) to `deliverable_posts`. The check now writes them in the same statement as the audit row, and the tick lists a post again only while `live_status` is not `live` and `live_checked_at` is older than 6 hours. This closes the data-model gap above; the founder's screen can read `live_status` and `live_checked_at` from the post. Other platforms stay null (creator-reported).
+## 5 December — Designer / Content: pricing and invite-first
+
+Added `docs/design/pricing-and-invite.md`: founder decisions 1–6, pricing and checkout, mobile creator invite, founder send, state matrix, final editorial copy, pilot outreach and accessibility acceptance. No runtime changes. ADR-034 mechanics proposed; seller/refund/entitlement and checkout approval remain open. Local checks unavailable through connector; CI pending. Frontend, Backend, Architect, QA and counsel handoffs are in §9. No email sent.
+
+## 6 December — Designer / Content: PR #119 S1–S5 and invite-first copy refresh
+
+- Merged current main into the draft PR branch without force/rebase; maintained all existing handover entries. The work is documentation/content only.
+- Revised `docs/design/pricing-and-invite.md`: $16.34 upward illustrative per-deal display with explicit note that conventional half-up on $49 / 3 gives $16.33; adopted proposed ADR-034 masked-email states and proposed ADR-035 constant identifiers; annual up to 10 active deals per offer and 20 founder seats pending founder confirmation; material frozen terms fully visible above Accept; YouTube official API label and non-YouTube creator-reported label; founder-gated seller/refund/renewal placeholders.
+- Replaced the board-first homepage draft in `docs/launch/landing-page-copy.md` with a flag-aware invite-first hero and one CTA; replaced old founder FAQ content with a link to the updated version. Added `docs/launch/invite-first-copy-119.md`: initial, reminder and final invite email drafts, founder FAQ, and missed-delivery explainer; no delivery or automation claimed.
+- Targeted string inspection of the four modified documents: prohibited substring `funded` was absent; prohibited source-code terms were absent; obsolete “unlimited” claim absent. QA review note posted on #119 about false positives caused by a common refund-status word and the rounding discrepancy. No automated repo test ran.
+- Attempted `HOME=/tmp/agent-home pnpm install --frozen-lockfile` in the available container, but it failed with exit 127: `pnpm: command not found`. No authenticated local repository checkout is mounted. No lint/typecheck/unit test was run; use observed GitHub CI only.
+- **Open:** founder/counsel must approve actual refund terms, seller identity and renewal terms; founder must confirm whether the 20 limit refers to seats rather than deals and approve ADR-034/035 mechanics; QA must resolve the arithmetic illustration inconsistency and test the live feature flags, full terms, masked email, evidence labels, emails, privacy and accessibility after implementation.
+
+## 7 December — Designer/Content founder follow-up for PR #119
+
+- Accepted founder ruling: wrapper-links ADR retains 034; invite-first is ADR-038. Updated the design specification and invitation copy references to ADR-038; Backend owns separate changes on #124 and code comments.
+- Corrected the Campaign Pass 3-deal illustration to **$16.33 half-up** and removed the prior upward-ceiling illustration from the active copy documents.
+- Specified **256-bit** random invitation token, **seven days from latest send**, separately from the **15-minute sign-in link**. Documented founder-approved Backend outbox handling: encrypt token-bearing payloads with AES-256-GCM using a key derived from `INVITE_HASH_SECRET`; sender decrypts and blanks payload; purge blanked payloads at expiry. No new secret or dependency.
+- Files: `docs/design/pricing-and-invite.md`, `docs/launch/invite-first-copy-119.md`, `docs/launch/landing-page-copy.md`, this handover. Merged latest main into the branch; no changes to main, no force push, no code execution or email send.
+- QA needs to align tests with the corrected cent rounding, token strength and expiry, encrypted outbox lifecycle. No new automated tests were run locally. Runtime implementation is not claimed.
