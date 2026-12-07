@@ -9,6 +9,7 @@ import {
   LISTING_EXTENSION_DAYS,
   TICK_BATCH_SIZE,
   TICK_BUDGET_MS,
+  YOUTUBE_LIVE_CHECK_MAX_MS,
 } from "@/config/constants";
 import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
@@ -157,7 +158,13 @@ export function createTickService(deps: TickDeps) {
         run: async () => {
           if (!approveVerdict.ok || !rejectVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no review transitions");
           if (!deps.liveCheck) return 0;
+          // Its own share of the budget, so a slow or failing API cannot starve the steps after it.
+          const startedAt = deps.clock.elapsedMs();
           return runLiveChecks(deps.liveCheck, {
+            shouldStop: () => {
+              const elapsed = deps.clock.elapsedMs();
+              return elapsed >= budgetMs || elapsed - startedAt >= YOUTUBE_LIVE_CHECK_MAX_MS;
+            },
             deliverableStatuses: [approveVerdict.from, rejectVerdict.from],
             dealStatus: activeDeal.to,
             limit,

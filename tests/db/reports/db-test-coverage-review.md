@@ -1,5 +1,8 @@
 # Review: database test coverage for tenant isolation and append-only
 
+> **Update, 7 December 2026 (B-0, ADR-041 proposed).** The application now uses `pg` through `drizzle-orm/node-postgres`, and `@neondatabase/serverless` is removed. The statements below that the only installed client is the Neon HTTP driver, that no driver can reach a Postgres service container, and that `pg` must be added, describe the position on 5 December and are kept as history. Today the harness and the application use the same driver and `src/db/transaction.db.test.ts` proves a multi-statement rollback on plain Postgres.
+
+
 **Task:** QA step 4, review Backend's `*.db.test.ts` for tenant isolation and append-only coverage.
 **Branch:** `qa/db-tests-review`, from `origin/main` at `b1afd09`.
 **Date:** 4 December 2026.

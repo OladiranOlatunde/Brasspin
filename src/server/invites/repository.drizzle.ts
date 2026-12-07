@@ -14,7 +14,7 @@ import type {
 } from "@/server/invites/repository";
 
 // The only module that writes SQL for invites. Each change is one statement, so it is atomic on
-// the neon-http driver, which has no interactive transactions.
+// its own; the few that touch several tables use `db.transaction` (node-postgres pool, ADR-041).
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, unknown>[] }).rows ?? []);
@@ -388,15 +388,15 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
 
     async createCreator(creator: NewCreator): Promise<void> {
       try {
-        await db.batch([
-          db.insert(creators).values({ id: creator.id, userId: creator.userId, handle: creator.handle, displayName: creator.displayName }),
-          db.update(users).set({ adultAttestedAt: creator.adultAttestedAt }).where(eq(users.id, creator.userId)),
-          db.execute(sql`
+        await db.transaction(async (tx) => {
+          await tx.insert(creators).values({ id: creator.id, userId: creator.userId, handle: creator.handle, displayName: creator.displayName });
+          await tx.update(users).set({ adultAttestedAt: creator.adultAttestedAt }).where(eq(users.id, creator.userId));
+          await tx.execute(sql`
             insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
             values (${creator.userId}::uuid, 'user', 'creator.create', 'creator', ${creator.id}::uuid, null,
                     jsonb_build_object('handle', ${creator.handle}::text, 'via', 'invite'), ${creator.requestId})
-          `),
-        ] as unknown as Parameters<typeof db.batch>[0]);
+          `);
+        });
       } catch (error) {
         throw uniqueViolationOf(error) ?? error;
       }
