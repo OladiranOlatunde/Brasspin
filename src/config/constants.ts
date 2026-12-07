@@ -144,9 +144,9 @@ export const FOUNDING_ANNUAL_PRICE_CENTS = 19_900;
 // The first founders to buy it. Seats are numbered 1 to this value.
 export const FOUNDING_ANNUAL_SEATS = 20;
 export const FOUNDING_ANNUAL_MONTHS = 12;
-// Deals one Founding Annual Pass allows in its months (ADR-039, founder ruling 6 Dec: "It is 20 deals").
+// Deals one Founding Annual Pass allows in its months (ADR-039, founder rulings: 6 Dec "It is 20 deals", raised to 30 on 7 Dec).
 // Stored on the pass row at purchase, so a later change here does not alter a pass already sold.
-export const FOUNDING_ANNUAL_MAX_DEALS = 20;
+export const FOUNDING_ANNUAL_MAX_DEALS = 30;
 // A seat is held this long while a founder pays, then freed (ADR-035 section 2.6, proposal).
 export const PASS_SEAT_HOLD_MINUTES = 30;
 // A Campaign Pass checkout nobody paid for is failed after this many days (the C-33 value applied to passes).

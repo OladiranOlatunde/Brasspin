@@ -5,6 +5,7 @@ import { FOUNDING_ANNUAL_MAX_DEALS, FOUNDING_ANNUAL_SEATS } from "@/config/const
 import { makeOfferRow, makeStartup, USER_A } from "@/server/offers/fake-repository.test-utils";
 import type { CheckoutClient } from "@/server/passes/checkout-client";
 import { createDrizzlePassRepository } from "@/server/passes/repository.drizzle";
+import { PASS_CONFIG, type PassConfig } from "@/server/passes/pricing";
 import { createPassService } from "@/server/passes/service";
 
 // Real Postgres as bp_app: seats, entitlement, publishing under a pass, and the webhook paths
@@ -23,11 +24,12 @@ const checkout: CheckoutClient = {
 };
 const uuidN = (n: number, prefix = "a") => `${prefix.repeat(8)}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-const serviceFor = (connection: Connection = app, over: { checkout?: CheckoutClient } = {}) =>
+const serviceFor = (connection: Connection = app, over: { checkout?: CheckoutClient; config?: PassConfig } = {}) =>
   createPassService({
     repo: createDrizzlePassRepository(connection.db),
     checkout: over.checkout ?? checkout,
     products: { campaign: "prod_c", founding: "prod_f" },
+    config: over.config,
     appOrigin: "https://app.example.com",
     now: () => clock,
     newId,
@@ -276,5 +278,100 @@ describe("checkout failure", () => {
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/boom|secret|polar/i);
     expect((await owner.client.query("select status from passes where startup_id=$1", [founder.startupId])).rows[0].status).toBe("failed");
+  });
+});
+
+describe("Founding Annual Pass: the deal cap (ADR-039)", () => {
+  const DAY_MS = 86_400_000;
+  let creatorId = "";
+  let sequence = 0;
+
+  async function activeAnnual(n: number, config?: PassConfig): Promise<{ startupId: string; userId: string; passId: string; offerId: string }> {
+    const founder = await addFounder(n);
+    const started = await serviceFor(app, { config }).startCheckout(founder.userId, "founding_annual", `cap-${n}`);
+    if (!started.ok) throw new Error(started.message);
+    const passId = started.value.pass.pass_id;
+    expect(await serviceFor().handleWebhook(`evt-cap-${n}`, orderPaid(passId, `ord-cap-${n}`, 19_900), "req")).toBe("processed");
+    const offerId = uuidN(n, "e");
+    await owner.db.insert(offers).values(makeOfferRow({ id: offerId, startupId: founder.startupId, slug: `cap-${n}`, status: "live", slotsTotal: 10 }));
+    return { startupId: founder.startupId, userId: founder.userId, passId, offerId };
+  }
+
+  async function addDeals(startupId: string, offerId: string, count: number, status = "active"): Promise<string[]> {
+    if (creatorId === "") {
+      creatorId = uuidN(1, "f");
+      await owner.db.insert(users).values({ id: uuidN(1, "9"), email: "creator-cap@example.com" });
+      await owner.client.query("insert into creators (id, user_id, handle, display_name) values ($1, $2, 'cap-creator', 'Cap Creator')", [creatorId, uuidN(1, "9")]);
+    }
+    const made: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const id = uuidN(++sequence, "7");
+      await owner.client.query(
+        `insert into deals (id, offer_id, startup_id, creator_id, status, terms_snapshot, terms_hash, measurement_days, attribution_days, link_mode, created_at)
+         values ($1, $2, $3, $4, $5, '{}'::jsonb, 'hash', 14, 14, 'wrapper', $6)`,
+        [id, offerId, startupId, creatorId, status, clock],
+      );
+      made.push(id);
+    }
+    return made;
+  }
+
+  const check = (startupId: string, offerId: string, config?: PassConfig) =>
+    serviceFor(app, { config }).checkDeal({ startupId, offerId, slotsTotal: 10, slotsFilled: 0 });
+
+  it("stores 30 on the pass; the 31st deal is a 402 pass_deals_used with the options", async () => {
+    expect(FOUNDING_ANNUAL_MAX_DEALS).toBe(30);
+    const { startupId, passId, offerId } = await activeAnnual(400);
+    expect((await owner.client.query("select deal_limit from passes where id=$1", [passId])).rows[0].deal_limit).toBe(30);
+    await addDeals(startupId, offerId, 29);
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await addDeals(startupId, offerId, 1);
+    const refused = await check(startupId, offerId);
+    expect(!refused.ok && refused.code).toBe("payment_required");
+    if (!refused.ok) {
+      const details = refused.details as { reason: string; options: Array<{ kind: string }> };
+      expect(details.reason).toBe("pass_deals_used");
+      expect(details.options.map((o) => o.kind)).toEqual(["campaign", "founding_annual"]);
+    }
+  });
+
+  it("a deal that gave its slot back (cancelled, expired_unconfirmed, lapsed) is not counted", async () => {
+    const { startupId, offerId } = await activeAnnual(401);
+    await addDeals(startupId, offerId, 27);
+    await addDeals(startupId, offerId, 1, "cancelled");
+    await addDeals(startupId, offerId, 1, "expired_unconfirmed");
+    await addDeals(startupId, offerId, 1, "lapsed");
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await addDeals(startupId, offerId, 3);
+    expect((await check(startupId, offerId)).ok).toBe(false);
+  });
+
+  it("an invite waiting for an answer holds a place, and another founder's deals are not counted", async () => {
+    const { startupId, userId, offerId } = await activeAnnual(402);
+    const other = await activeAnnual(403);
+    await addDeals(other.startupId, other.offerId, 30);
+    await addDeals(startupId, offerId, 29);
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await owner.client.query(
+      `insert into deal_invites (offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at, terms_snapshot, terms_hash, last_sent_at, created_at)
+       values ($1, $4, $5, 'wait@example.com', 'h', 'tok', 'pending', $2, '{}'::jsonb, 'th', $3, $3)`,
+      [offerId, new Date(clock.getTime() + 7 * DAY_MS), clock, startupId, userId],
+    );
+    expect((await check(startupId, offerId)).ok).toBe(false);
+  });
+
+  it("the stored limit survives a config change, in both directions", async () => {
+    const small: PassConfig = { ...PASS_CONFIG, annualMaxDeals: 2 };
+    const bigger = await activeAnnual(404);
+    await addDeals(bigger.startupId, bigger.offerId, 5);
+    // The config now says 2, but this pass was sold with 30.
+    expect((await check(bigger.startupId, bigger.offerId, small)).ok).toBe(true);
+
+    const smaller = await activeAnnual(405, small);
+    expect((await owner.client.query("select deal_limit from passes where id=$1", [smaller.passId])).rows[0].deal_limit).toBe(2);
+    await addDeals(smaller.startupId, smaller.offerId, 2);
+    // The config is back to 30, but this pass was sold with 2.
+    const refused = await check(smaller.startupId, smaller.offerId);
+    expect(!refused.ok && refused.code).toBe("payment_required");
   });
 });

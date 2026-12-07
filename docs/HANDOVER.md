@@ -370,7 +370,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 
 ## backend/passes: founder rulings of 6-7 Dec (ADR-039)
 
-- Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 20` in `src/config/constants.ts`; `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it is not merged; check constraint now requires `deal_limit` for both kinds). Not done: refusing the 21st deal on an annual pass (`checkDeal` still lets an active annual pass through); that needs a count of deals per pass and a test, and OQ-80/OQ-81 are still open.
+- Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 30` (founder ruling 7 Dec; ADR-039 still says 20, the Architect needs to update it). `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it was not merged). `checkDeal` now refuses the 31st deal with 402 `pass_deals_used` and the options: the count is the startup's deals created inside the pass window, minus `cancelled`, `expired_unconfirmed` and `lapsed`, plus its pending invites (`countAnnualDeals`). The limit is read from the pass row, so a config change does not alter a pass already sold; DB tests cover both directions. A race between two simultaneous invites can overshoot by the number of racers (no row lock on the count); say if you want a lock.
 - `signature.test.ts`: the secret and the HMAC vector are joined from parts at run time; no gitleaks allowlist entry. Not verified with gitleaks itself (not installed here).
 - Merged `backend/invite-first` into this branch (HANDOVER and schema test conflicts resolved by keeping both sides).
 ## frontend/receipts (B7.4)

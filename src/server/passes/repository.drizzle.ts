@@ -283,6 +283,19 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
       };
     },
 
+    async countAnnualDeals({ startupId, from, to, freeingStatuses }): Promise<number> {
+      const result = await db.execute(sql`
+        select
+          (select count(*) from deals
+            where startup_id = ${startupId}::uuid and created_at >= ${iso(from)}::timestamptz and created_at <= ${iso(to)}::timestamptz
+              and status <> all(${sql.raw(`array[${freeingStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(",")}]::text[]`)}))
+          +
+          (select count(*) from deal_invites
+            where startup_id = ${startupId}::uuid and status = 'pending' and created_at >= ${iso(from)}::timestamptz) as n
+      `);
+      return Number(rowsOf(result)[0]?.n ?? 0);
+    },
+
     // One statement: bind the Campaign Pass (if any) and publish the draft. The offer is only published
     // when the bind took, so an offer never goes live on a pass somebody else just used.
     async publishUnderPass(input: PublishBinding) {

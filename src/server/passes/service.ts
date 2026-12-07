@@ -1,5 +1,5 @@
 import { PASS_PENDING_EXPIRY_DAYS, PASS_SEAT_HOLD_MINUTES } from "@/config/constants";
-import type { PassKind } from "@/server/domain/enums";
+import type { DealStatus, PassKind } from "@/server/domain/enums";
 import { transitionOffer } from "@/server/domain/states";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import { CheckoutError, type CheckoutClient } from "@/server/passes/checkout-client";
@@ -57,6 +57,9 @@ const viewOf = (row: PassRow): PassView => ({
 });
 
 export type WebhookOutcome = "processed" | "duplicate" | "ignored" | "unmatched" | "rejected";
+
+// A deal in one of these states has given its slot back (ADR-035 section 2.4), so it is not counted.
+const SLOT_FREEING_DEAL_STATUSES: readonly DealStatus[] = ["cancelled", "expired_unconfirmed", "lapsed"];
 
 export function createPassService(deps: PassDeps) {
   const { repo } = deps;
@@ -155,7 +158,19 @@ export function createPassService(deps: PassDeps) {
   // Creating a deal (an invite sent, an application accepted): checked now, never retroactively against the creator.
   async function checkDeal(input: { startupId: string; offerId: string; slotsTotal: number | null; slotsFilled: number }): Promise<ServiceResult<true>> {
     const snapshot = await repo.entitlement(input.startupId, input.offerId, deps.now());
-    if (snapshot.annual) return ok(true);
+    if (snapshot.annual) {
+      // ADR-039: at most `deal_limit` deals in the pass's months, read from the row so a later config change does
+      // not alter a pass already sold. A deal that frees its slot is not counted (ADR-035 section 2.4).
+      const limit = snapshot.annual.dealLimit ?? config.annualMaxDeals;
+      const held = await repo.countAnnualDeals({
+        startupId: input.startupId,
+        from: snapshot.annual.startsAt ?? snapshot.annual.createdAt,
+        to: snapshot.annual.endsAt ?? deps.now(),
+        freeingStatuses: SLOT_FREEING_DEAL_STATUSES,
+      });
+      if (held >= limit) return paymentRequired(`This pass's ${limit} deals are used.`, "pass_deals_used");
+      return ok(true);
+    }
     const bound = snapshot.boundCampaign;
     if (bound !== null && bound.offerId === input.offerId) {
       const limit = bound.dealLimit ?? config.campaignMaxDeals;
