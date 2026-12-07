@@ -28,9 +28,9 @@ function Facts({ option, maxActiveDealsPerOffer, founderSeats, idPrefix }: Omit<
           {facts.perDeal.map(({ deals, cents }) => (
             <li key={deals}>
               {deals === 1 ? (
-                <MoneyText template={copy["pricing.campaign.single"]} moneyKey="per_deal" cents={cents} />
+                <MoneyText template={copy["pricing.campaign.single"]} moneys={{ per_deal: cents }} />
               ) : (
-                <MoneyText template={copy["pricing.campaign.math"]} moneyKey="per_deal" cents={cents} values={{ max_deals: deals }} />
+                <MoneyText template={copy["pricing.campaign.math"]} moneys={{ per_deal: cents }} values={{ max_deals: deals }} />
               )}
             </li>
           ))}
@@ -50,7 +50,7 @@ function Facts({ option, maxActiveDealsPerOffer, founderSeats, idPrefix }: Omit<
       <ul className="flex flex-col gap-1 text-caption text-ink-muted">
         {facts.perDeal.map(({ deals, cents }) => (
           <li key={deals}>
-            <MoneyText template={copy["pricing.annual.math"]} moneyKey="per_deal" cents={cents} values={{ deals }} />
+            <MoneyText template={copy["pricing.annual.math"]} moneys={{ per_deal: cents }} values={{ deals }} />
           </li>
         ))}
       </ul>

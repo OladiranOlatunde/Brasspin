@@ -5,7 +5,7 @@ export type { PassKind, PassOption };
 
 // What /pricing is told by the server. Every number comes from src/config/constants.ts through passOptions()
 // (ADR-035); the screen formats them and never works out a total. Checkout opens only when the seller line and the
-// refund terms are approved (D-29, #119 section 3), so "ready" carries them and no other state can show a buy button.
+// refund terms are approved (D-29, Designer PR 119 section 3), so "ready" carries them and no other state can show a buy button.
 export type CheckoutPolicy = { sellerName: string; refundHref: string };
 
 type Common = { options: readonly PassOption[]; maxActiveDealsPerOffer: number; founderSeats: number };

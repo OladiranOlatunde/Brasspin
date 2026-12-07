@@ -38,7 +38,7 @@ function Heading({ lead = true }: { lead?: boolean }) {
   );
 }
 
-// S: /pricing (#119 sections 3 and 4). Two equal passes, neither chosen for you, no timers, no limits claimed beyond
+// S: /pricing (Designer PR 119 sections 3 and 4). Two equal passes, neither chosen for you, no timers, no limits claimed beyond
 // the server's figures. The buy button exists only in the two open states.
 export function PricingView({ view, startCheckout }: PricingViewProps) {
   const online = useOnline();

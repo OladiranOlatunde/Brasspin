@@ -1,25 +1,24 @@
 import { Fragment, type ReactNode } from "react";
 import { Money } from "@/components/kit/money";
-import { fillCopy } from "@/components/copy/fill-copy";
 
-// Fills a copy template that has one money placeholder, so the amount is always a <Money> (two decimals, tabular).
+// Fills a copy template so every amount is a <Money> (two decimals, tabular) and every other placeholder is plain text.
+// `moneys` maps a placeholder to integer cents; `values` maps the rest. A placeholder with no value is left as written.
 export function MoneyText({
   template,
-  moneyKey,
-  cents,
+  moneys = {},
   values = {},
 }: {
   template: string;
-  moneyKey: string;
-  cents: number;
+  moneys?: Record<string, number>;
   values?: Record<string, string | number>;
 }): ReactNode {
-  const token = `{${moneyKey}}`;
-  const parts = template.split(token);
-  return parts.map((part, index) => (
-    <Fragment key={index}>
-      {fillCopy(part, values)}
-      {index < parts.length - 1 ? <Money cents={cents} /> : null}
-    </Fragment>
-  ));
+  const parts = template.split(/(\{[a-zA-Z0-9_]+\})/);
+  return parts.map((part, index) => {
+    const key = /^\{([a-zA-Z0-9_]+)\}$/.exec(part)?.[1];
+    if (key === undefined) return <Fragment key={index}>{part}</Fragment>;
+    const cents = moneys[key];
+    if (cents !== undefined) return <Money key={index} cents={cents} />;
+    const value = values[key];
+    return <Fragment key={index}>{value === undefined ? part : String(value)}</Fragment>;
+  });
 }

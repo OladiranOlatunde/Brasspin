@@ -1,4 +1,4 @@
-// /pricing copy, from docs/design/pricing-and-invite.md sections 3 and 7 (Designer PR #119, 6 Dec 2026).
+// /pricing copy, from docs/design/pricing-and-invite.md sections 3 and 7 (Designer PR Designer PR 119, 6 Dec 2026).
 // {brand} is filled from BRAND.name. Keys tagged "counsel" wait on O-21 review before they go live; the page only
 // shows them once checkout is approved (D-29), so none reaches a visitor while purchases are closed.
 export const PRICING_COPY = {
