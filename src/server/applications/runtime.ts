@@ -36,7 +36,7 @@ export async function withApplicationHandlers(
       applyLimit: createApplyLimit({
         store: createRateLimitStore(getDatabase(rateLimit.databaseUrl)),
         secret: rateLimit.secret,
-
+      }),
       idempotency: createIdempotencyRunner({
         store: createIdempotencyStore(getDatabase(env.databaseUrl)),
         now: () => new Date(),
