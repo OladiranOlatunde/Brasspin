@@ -7,6 +7,7 @@ import { CopyButton } from "@/components/kit/copy-button";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { BRAND } from "@/config/brand";
+import { isFeatureEnabled } from "@/config/feature-flags";
 import { DemoPlayer, demoTitle } from "./demo-player";
 import { ReportSheet } from "./report-sheet";
 import type { PublishedWrapper, WrapperData, WrapperDemo } from "./wrapper-types";
@@ -214,7 +215,7 @@ export function WrapperView({ data }: { data: WrapperData }) {
         <Notice
           title={copy["wr.unknown.title"]}
           body={copy["wr.unknown.body"]}
-          action={{ href: "/offers", label: copy["wr.unknown.action"], external: false }}
+          action={isFeatureEnabled("board") ? { href: "/offers", label: copy["wr.unknown.action"], external: false } : undefined}
         />
       );
   }
