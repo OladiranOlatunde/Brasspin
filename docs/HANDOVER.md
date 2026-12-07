@@ -343,6 +343,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 **Needs another lane.** Ops: the four env vars above in `.env.example` and the hosts, plus `INVITE_HASH_SECRET`, `RATE_LIMIT_SECRET`. Frontend: paywall rework (402 `details.options`, seat counter, `/passes/{id}/return`). Emails: renewal notices. QA: tests that import the legacy founding path.
 
 **Verified.** lint clean; typecheck clean; full `pnpm test` with local Postgres: 126 files, 5267 passed, 5 expected fail, 55 todo. New: 21-founder seat race (20 win), webhook idempotency, replay, out-of-order refund/paid, late payment after hold, concurrent publish with one Campaign Pass, config invariants, HMAC checked against an independent openssl value.
+
 ## 5 Dec 2026: E feature flags BOARD_ENABLED and APPLICATIONS_ENABLED (Claude Code, Backend Engineer)
 
 Founder decision 2: the public board and the application queue are hidden behind flags, default OFF. Nothing is deleted.
@@ -371,6 +372,7 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Dark selected cards (`ChoiceCards`, report sheet): 2px `ring-brand` added; brand on surface/paper/sunken is at least 3:1 (tested). The old border-only cue was brand vs field-edge, 2.14:1.
 - Not done: other `/offers` links (wrapper view, filter bar and chip, sign-in-unavailable, apply-sent, apply-closed, creator empty states, not-found, manifest shortcut, "Browse offers" in copy files) are still not gated. Tasks 5-7 wait on Designer #119 (still open). Task 8 (founder deal screens show verdict and date), 9 and 10 not started.
 - Ran: `pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm vitest run` 121 files / 5161 passed (DB tests need DATABASE_URL, not run here).
+
 ## backend/invite-first: founder rulings of 7 Dec
 
 - Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
