@@ -7,7 +7,7 @@ import { offers } from "@/db/schema/offers";
 
 import { INVITE_STATUSES } from "@/server/domain/enums";
 
-// Invite-first deals (ADR-034, proposed). An invite is not a deal: nothing but this row exists until
+// Invite-first deals (ADR-038, proposed). An invite is not a deal: nothing but this row exists until
 // the creator accepts, and an invite that is not accepted never creates one. The terms are frozen
 // here at send time, with the same canonical hash as an accepted application.
 export const dealInvites = pgTable(
@@ -27,7 +27,7 @@ export const dealInvites = pgTable(
     inviteeEmail: citext("invitee_email"),
     // Keyed hash of the lower-cased address: the address lock at accept, and the suppression key.
     inviteeEmailHash: text("invitee_email_hash").notNull(),
-    // SHA-256 of the 128-bit token. The token itself is never stored here.
+    // SHA-256 of the 256-bit token. The token itself is never stored here.
     tokenHash: text("token_hash").notNull().unique(),
     status: text("status").notNull().default("pending"),
     expiresAt: tstz("expires_at").notNull(),
@@ -53,7 +53,7 @@ export const dealInvites = pgTable(
   ],
 );
 
-// "I don't know this person" (ADR-034 section 4.2): no founder can invite this address again.
+// "I don't know this person" (ADR-038 section 4.2): no founder can invite this address again.
 export const inviteSuppressions = pgTable("invite_suppressions", {
   emailHash: text("email_hash").primaryKey(),
   createdAt: createdAt(),

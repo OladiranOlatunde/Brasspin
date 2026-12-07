@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { acceptInputSchema, applyInputSchema } from "@/server/domain/application-input";
 
-// Inputs of the invite endpoints (ADR-034, proposed). Pure.
+// Inputs of the invite endpoints (ADR-038, proposed). Pure.
 
 const NOTE_MAX = 500;
 
