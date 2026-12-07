@@ -14,9 +14,8 @@ import {
 } from "@/server/offers/repository";
 
 // The only module that writes SQL for offers. Everything above it talks to the
-// OfferRepository interface. The driver is neon-http, which has no interactive
-// transactions; `db.batch` runs its statements in one transaction, which is how a change
-// and its audit row stay together (PRD 10.5).
+// OfferRepository interface. The driver is node-postgres (ADR-041); `db.transaction` runs its
+// statements in one transaction, which is how a change and its audit row stay together (PRD 10.5).
 
 const UNIQUE_VIOLATION = "23505";
 const CLAIM_ATTEMPTS = 3;
@@ -63,11 +62,11 @@ export function createDrizzleOfferRepository(db: Database): OfferRepository {
 
     async insertOffer(values: NewOfferRow, audit: AuditEntry): Promise<OfferRow> {
       try {
-        const [inserted] = await db.batch([
-          db.insert(offers).values(values).returning(),
-          db.insert(auditLog).values(auditRow(audit)),
-        ]);
-        const row = inserted[0];
+        const row = await db.transaction(async (tx) => {
+          const [inserted] = await tx.insert(offers).values(values).returning();
+          await tx.insert(auditLog).values(auditRow(audit));
+          return inserted;
+        });
         if (!row) throw new Error("insert returned no row");
         return row;
       } catch (error) {
