@@ -179,12 +179,12 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
           ),
           deal as (
             insert into deals (
-              id, offer_id, application_id, startup_id, creator_id, status, terms_snapshot, terms_hash,
+              id, offer_id, application_id, startup_id, creator_id, status, terms_snapshot, terms_hash, canon_version,
               measurement_days, attribution_days, accepted_at, promo_code, link_mode, confirm_by
             )
             select ${change.dealId}::uuid, ${change.offerId}::uuid, app.id, ${change.startupId}::uuid,
                    ${change.creatorId}::uuid, ${change.dealStatus}, ${JSON.stringify(change.termsSnapshot)}::jsonb,
-                   ${change.termsHash}, ${change.measurementDays}::smallint, ${change.attributionDays}::smallint,
+                   ${change.termsHash}, ${change.canonVersion}::smallint, ${change.measurementDays}::smallint, ${change.attributionDays}::smallint,
                    ${at}::timestamptz, ${change.promoCode}, ${change.linkMode}, ${change.confirmBy.toISOString()}::timestamptz
             from app
             returning id
@@ -203,6 +203,7 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
                    jsonb_build_object(
                      'status', ${change.dealStatus}::text,
                      'terms_hash', ${change.termsHash}::text,
+                     'canon_version', ${change.canonVersion}::int,
                      'application_id', ${change.applicationId}::text,
                      'offer_id', ${change.offerId}::text
                    ),

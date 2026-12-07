@@ -43,6 +43,11 @@ export const SESSION_REFRESH_HOURS = 24;
 // C-53: how long a creator has to confirm the frozen terms before the slot reopens.
 export const TERMS_CONFIRM_HOURS = 72;
 
+// NOT IN THE PRD (gap OQ-14, default proposed for the founder): the PRD stores no per-deliverable
+// due dates, so on confirmation deliverable number N is due N x this many days after the creator
+// confirms. Deadline extensions (F-45) move it later; a stored schedule would replace it.
+export const DELIVERABLE_SPACING_DAYS = 7;
+
 // Not in the PRD: bounds how many links a single application can carry. US-04 says "one or more links to my work".
 export const MAX_WORK_LINKS = 5;
 // "Top audience countries (up to 3)" on an application (PRD US-04); mirrors the CHECK on creators.
@@ -64,6 +69,13 @@ export const API_LIMIT_PER_IP_PER_MINUTE = 120;
 export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
 // The longest window is a day. Older counter rows are dead weight and are deleted.
 export const RATE_LIMIT_RETENTION_HOURS = 48;
+
+// Idempotency-Key (OQ-56, ADR-016 section 2.3). "Repeats within 24 hours return the original result"
+// (PRD 10.6.1). A request still running after IDEMPOTENCY_IN_FLIGHT_SECONDS is treated as dead (the
+// function was killed), so a crash cannot lock a key for a day. Assumed: the PRD gives no figure.
+export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
+export const IDEMPOTENCY_IN_FLIGHT_SECONDS = 60;
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 255;
 
 // The window each limit is counted over. A fixed window aligned to the epoch, per ADR-016.
 export const RATE_LIMIT_SIGNIN_WINDOW_MS = 60 * 60 * 1000;
