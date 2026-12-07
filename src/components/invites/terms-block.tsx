@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 import { INVITES_COPY as copy } from "@/components/copy/invites";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { Money } from "@/components/kit/money";
-import { formatDay } from "@/components/offers/format-day";
 import { MoneyText } from "@/components/pricing/money-text";
-import type { OfferDeliverable, UsageRights } from "@/components/offers/offer-types";
-import { termsBonusLines, type BonusLine } from "./invite-terms";
-import type { InvitePreview, Terms } from "./invite-types";
+import { termsBonusLines, type BonusLine, type DeliverableKind } from "./invite-terms";
+import type { Terms } from "./invite-types";
 
+// Everything the block prints, as the strings and numbers it prints. The two screens that show it (the creator's
+// invite and the founder's preview) each have a small adapter in invite-terms.ts that fills this from their own data.
 export type TermsBlockData = {
   terms: Terms;
-  deliverables: readonly OfferDeliverable[];
-  usageRights: UsageRights;
-  paymentDays: number;
-  deliverableType: InvitePreview["deliverableType"];
+  deliverables: readonly { what: string; due: string }[];
+  rights: readonly string[];
+  payment: string;
+  deliverableType?: DeliverableKind; // only the founder's preview knows it; absent, the bonus lines come from the terms alone
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -60,7 +60,7 @@ function lineText(line: BonusLine): ReactNode {
 
 // All frozen terms, in the open: nothing sits behind an accordion or a tooltip (Designer PR 119 section 5). Every amount is the
 // snapshot's own; the screen restates it and never works one out.
-export function TermsBlock({ terms, deliverables, usageRights, paymentDays, deliverableType }: TermsBlockData) {
+export function TermsBlock({ terms, deliverables, rights, payment, deliverableType }: TermsBlockData) {
   const lines = termsBonusLines(terms, deliverableType);
   return (
     <dl>
@@ -72,22 +72,26 @@ export function TermsBlock({ terms, deliverables, usageRights, paymentDays, deli
       </Row>
       <Row label={copy["invite.terms.make"]}>
         <ul className="flex flex-col gap-1">
-          {deliverables.map((row) => (
-            <li key={`${row.format}-${row.dueDate}`}>
-              {row.quantity} × {row.format}
-            </li>
+          {deliverables.map((row, index) => (
+            <li key={`${index}-${row.what}`}>{row.what}</li>
           ))}
         </ul>
       </Row>
       <Row label={copy["invite.terms.due"]}>
         <ul className="flex flex-col gap-1">
-          {deliverables.map((row) => (
-            <li key={`${row.format}-${row.dueDate}`}>{formatDay(row.dueDate)}</li>
+          {deliverables.map((row, index) => (
+            <li key={`${index}-${row.due}`}>{row.due}</li>
           ))}
         </ul>
       </Row>
-      <Row label={copy["invite.terms.rights"]}>{copy[`invite.terms.rights.${usageRights}`]}</Row>
-      <Row label={copy["invite.terms.payment"]}>{fillCopy(copy["invite.terms.payment.days"], { days: paymentDays })}</Row>
+      <Row label={copy["invite.terms.rights"]}>
+        <ul className="flex flex-col gap-1">
+          {rights.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </Row>
+      <Row label={copy["invite.terms.payment"]}>{payment}</Row>
       <Row label={copy["invite.terms.bonus"]}>
         <ul className="flex flex-col gap-1">
           {lines.map((line, index) => (

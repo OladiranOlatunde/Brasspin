@@ -20,19 +20,22 @@ export type FounderInvite = {
   dealId?: string | null; // not in InviteView: the deal an accepted invite created
 };
 
-// What the creator reads before signing in. TokenView (src/server/invites/service.ts) carries the frozen money terms
-// and the masked address; the deliverables, dates, rights and payment timing below come from the same snapshot and
-// are not in TokenView yet (Needs another lane).
+// What the creator reads before signing in: TokenView (src/server/invites/service.ts) as the screen needs it. The
+// deliverables carry days after the creator confirms the terms, never a calendar date, because the due dates start then.
+export type InviteDeliverable = { seq: number; title: string; dueInDays: number };
+
+// The offer's usage rights as the server stores them (offer-input.ts). Absent keys read as "no".
+export type InviteRights = { organicRepost: boolean; paidAdsDays: number; sparkCode: boolean; crossPost: boolean; collabPost: boolean };
+
 export type InvitePreview = {
-  founderName: string; // not in TokenView
+  founderName: string | null;
   startupName: string;
   offerTitle: string | null;
   founderNote: string | null;
   terms: Terms;
-  deliverables: readonly OfferDeliverable[]; // not in TokenView
-  usageRights: UsageRights; // not in TokenView
-  paymentDays: number; // not in TokenView
-  deliverableType: "sponsored_distribution" | "ugc_production" | "hybrid" | "affiliate"; // not in TokenView
+  deliverables: readonly InviteDeliverable[];
+  rights: InviteRights;
+  payment: "on_completion" | "batch";
   expiresAt: string; // ISO timestamp
   invitedAddress: string | null; // already masked by the server ("j***@example.com")
 };
@@ -42,8 +45,7 @@ export type Session = "signed_out" | "signed_in" | "wrong_account";
 export type AcceptView =
   | { state: "loading" }
   | { state: "valid"; preview: InvitePreview; session: Session }
-  | { state: "sign_in_sent"; preview: InvitePreview }
-  | { state: "accepted"; preview: InvitePreview }
+  | { state: "accepted"; dealHref: string }
   | { state: "already_accepted"; dealHref: string }
   | { state: "declined" }
   | { state: "closed" } // expired, revoked, used, declined or unknown: one answer, so a visitor cannot tell which
@@ -51,14 +53,25 @@ export type AcceptView =
   | { state: "revoked_known" }
   | { state: "unavailable"; preview: InvitePreview } // the offer cannot take another creator right now
   | { state: "changed" }
+  | { state: "load_failed" } // the page could not ask the server (busy or down); nothing is known about the invite
   | { state: "error"; preview: InvitePreview };
 
-export type ActionResult = { ok: true } | { ok: false; reason: "network" | "closed" | "error" };
+// The two things a creator with no profile yet must add to accept (the server answers 422 with these fields).
+export type ProfileField = "display_name" | "adult_attested";
+export type ProfileInput = { displayName?: string; adultAttested?: boolean };
+
+export type AcceptResult =
+  | { ok: true; dealHref: string }
+  | { ok: false; reason: "network" | "closed" | "error" | "wrong_account" | "unavailable" }
+  | { ok: false; reason: "needs_profile"; fields: readonly ProfileField[] };
+
+export type DeclineResult = { ok: true } | { ok: false; reason: "network" | "closed" | "error" };
 
 export type AcceptActions = {
-  accept: () => Promise<ActionResult>;
-  decline: () => Promise<ActionResult>;
-  sendSignInLink: () => Promise<ActionResult>;
+  accept: (profile: ProfileInput) => Promise<AcceptResult>;
+  decline: () => Promise<DeclineResult>;
+  // Where "Sign in" goes: the sign-in page, which returns here. Opening it changes nothing.
+  signInHref: string;
 };
 
 export type FounderInviteView =
@@ -75,7 +88,7 @@ export type FounderOfferSummary = {
   deliverables: readonly OfferDeliverable[];
   usageRights: UsageRights;
   paymentDays: number;
-  deliverableType: InvitePreview["deliverableType"];
+  deliverableType: "sponsored_distribution" | "ugc_production" | "hybrid" | "affiliate";
 };
 
 export type CreateResult =

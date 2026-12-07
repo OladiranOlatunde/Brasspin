@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { INVITE_LIMITS } from "./invite-limits";
 import { atSendLimit, canResend, canRevoke, statusLabel } from "./invite-status";
+import { founderTermsData } from "./invite-terms";
 import { TermsBlock } from "./terms-block";
 import type { FounderActions, FounderInvite, FounderInviteView as View } from "./invite-types";
 
@@ -289,7 +290,7 @@ export function FounderInviteView({ view, actions }: Props) {
           <CardTitle as="h2">{copy["founder.invite.summary"]}</CardTitle>
           <p className="mt-1 text-body text-ink-soft">{offer.offerTitle}</p>
           <div className="mt-2">
-            <TermsBlock terms={offer.terms} deliverables={offer.deliverables} usageRights={offer.usageRights} paymentDays={offer.paymentDays} deliverableType={offer.deliverableType} />
+            <TermsBlock {...founderTermsData(offer)} />
           </div>
           <Link href="/founder/offers" className={`${link} mt-2`}>{copy["founder.invite.edit"]}</Link>
         </Card>
