@@ -7,6 +7,7 @@
 | **Author** | Backend Engineer |
 | **Resolves** | PRD 11.3 "public pages 120/min/IP"; ADR-016 section "Not built yet" |
 | **Changes PRD text?** | No |
+| **Amended** | 7 December 2026 by ADR-041 (proposed): the middleware now runs on the Node.js runtime with the pg pool. The rest of this ADR stands. |
 
 ## 1. Context
 
