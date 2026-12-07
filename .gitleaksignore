@@ -5,3 +5,6 @@
 # Added with the founder's approval on 7 Dec 2026. These two fingerprints are the only entries. Do not add a path or a rule.
 96783a069923c63af984f636cbfd9d75b268ce54:src/server/passes/signature.test.ts:generic-api-key:4
 96783a069923c63af984f636cbfd9d75b268ce54:src/server/passes/signature.test.ts:generic-api-key:25
+
+# Founder-approved 7 Dec 2026 (explicit, this exact fingerprint only): a test fixture in the first commit of #142, since removed from HEAD.
+e175653c0416f48fef514d711d8a28468366aa30:src/server/idempotency/body-seal.test.ts:generic-api-key:4
