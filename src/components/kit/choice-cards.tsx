@@ -56,7 +56,7 @@ export function ChoiceCards<T extends string>({
             key={option.value}
             className={cn(
               "press flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border bg-surface px-3 py-2",
-              "text-ink has-checked:border-brand has-checked:bg-brand-tint has-checked:text-brand-ink",
+              "text-ink has-checked:border-brand has-checked:ring-2 has-checked:ring-brand has-checked:bg-brand-tint has-checked:text-brand-ink",
               "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
               error ? "border-disputed" : "border-field-edge",
               disabled && "cursor-not-allowed bg-sunken text-ink-disabled",

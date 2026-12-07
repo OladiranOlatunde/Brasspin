@@ -334,6 +334,15 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Route audit (OQ-56, OQ-60): every mutating route file is now listed with its protection in `src/server/http/mutating-routes.test.ts`, which fails when a new mutating route is unclassified. Gaps found and fixed: `POST /api/v1/offers` and `POST /api/v1/applications/{id}/decline` ignored `Idempotency-Key`; they now honour it when sent (not required: OQ-56 requires it only on publish and payment-adjacent POSTs). No route lacked an Origin check. Cron tick (secret, OQ-60) and the payment webhook (signature) are exempt by design; Auth.js uses its own CSRF token.
 - Audit log entries (task 8): invite create/resend/revoke/decline/stop/accept/expire and pass create/grant/refunded/expire/hold_expired/checkout_expired, plus problem rows (`refund_due`, `amount_mismatch`, `duplicate_payment`), are written in the same statement as the change.
 - `docs/B9_MONEY_DECISIONS.md`: the decisions I need before building statements, payment handshake, disputes, receipts and event ingest. Stopped on those items only.
+
+## frontend/flags-evidence (flag gating, evidence labels, dark selected ring)
+
+- Base: `backend/flags-guard` (#126), because the flag helper and live-check data are not on `main` yet.
+- Flags: `/offers`, `/offers/[slug]` and `/offers/[slug]/apply` call `notFound()` while their flag is off; "Browse" (creator nav) and "Browse offers" (marketing) are dropped when `BOARD_ENABLED` is off; `/sitemap.xml` lists only enabled paths. Pages that read flags are `force-dynamic`.
+- Evidence: "Live on YouTube, checked {date}" only for a YouTube post with a live verdict; every other post says "Reported by creator"; the live state shows no view count. "Verified by YouTube" is gone from the copy. The label is its own markup, not `StatusBadge`, because the chip rule caps labels at three words.
+- Dark selected cards (`ChoiceCards`, report sheet): 2px `ring-brand` added; brand on surface/paper/sunken is at least 3:1 (tested). The old border-only cue was brand vs field-edge, 2.14:1.
+- Not done: other `/offers` links (wrapper view, filter bar and chip, sign-in-unavailable, apply-sent, apply-closed, creator empty states, not-found, manifest shortcut, "Browse offers" in copy files) are still not gated. Tasks 5-7 wait on Designer #119 (still open). Task 8 (founder deal screens show verdict and date), 9 and 10 not started.
+- Ran: `pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm vitest run` 121 files / 5161 passed (DB tests need DATABASE_URL, not run here).
 ## backend/invite-first: founder rulings of 7 Dec
 
 - Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.

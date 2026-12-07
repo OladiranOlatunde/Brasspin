@@ -12,6 +12,10 @@ import { mockExistingApplication } from "@/components/flows/apply/mock-applicati
 import { findMockOffer, MOCK_OFFERS } from "@/components/offers/mock-offers";
 import { listBoard, NO_FILTERS } from "@/components/offers/offer-filters";
 import { EnvError, readAuthEnv } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
+
+// APPLICATIONS_ENABLED is read per request.
+export const dynamic = "force-dynamic";
 
 type ApplyPageProps = {
   params: Promise<{ slug: string }>;
@@ -38,6 +42,7 @@ export async function generateMetadata({ params }: ApplyPageProps): Promise<Meta
 // S-10. With sign-in on, a visitor without a session goes to sign-in and comes back here (US-04).
 // With sign-in off, the form runs against sample data only.
 export default async function ApplyPage({ params }: ApplyPageProps) {
+  if (!isFeatureEnabled("applications")) notFound();
   const { slug } = await params;
   const item = findMockOffer(slug);
   if (!item) notFound();
