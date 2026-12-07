@@ -79,3 +79,26 @@ export function isPathEnabled(pathname: string, flags: FeatureFlags = readFeatur
 export function filterEnabledPaths<T extends { href: string }>(entries: readonly T[], flags: FeatureFlags = readFeatureFlags()): T[] {
   return entries.filter((entry) => isPathEnabled(entry.href, flags));
 }
+
+// The pass checkout gate (founder ruling: the buy button stays closed until the founder opens it, D-29). It opens only
+// when all three are set: PASS_CHECKOUT_ENABLED is exactly "true", and the approved seller name and refund address are
+// given. Without the seller and refund terms a visitor could be asked to pay before reading them, so a missing one
+// keeps it shut. The refund address is an https address or a path on this site. Read per request, never at import.
+export type CheckoutGate = { sellerName: string; refundHref: string };
+
+const SELLER_NAME_MAX = 120;
+
+export function readCheckoutGate(source: FlagSource = process.env): CheckoutGate | null {
+  if (source.PASS_CHECKOUT_ENABLED !== "true") return null;
+  const sellerName = (source.PASS_SELLER_NAME ?? "").trim();
+  const refundHref = (source.PASS_REFUND_URL ?? "").trim();
+  if (sellerName === "" || sellerName.length > SELLER_NAME_MAX) return null;
+  const sitePath = refundHref.startsWith("/") && !refundHref.startsWith("//") && !refundHref.includes("\\");
+  let https = false;
+  try {
+    https = new URL(refundHref).protocol === "https:";
+  } catch {
+    https = false;
+  }
+  return sitePath || https ? { sellerName, refundHref } : null;
+}

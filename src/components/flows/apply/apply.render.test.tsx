@@ -323,7 +323,7 @@ describe("ApplyForm states", () => {
   });
 });
 describe("ApplySent", () => {
-  const html = render(<ApplySent startupName="Northwind Notes" />);
+  const html = render(<ApplySent startupName="Northwind Notes" boardOpen />);
 
   it("says what happens next and when, with the 7-day auto-close from the constant", () => {
     expect(count(html, "<h1")).toBe(1);
@@ -339,13 +339,20 @@ describe("ApplySent", () => {
     expect(html).toContain('href="/offers"');
     expect(html).toContain("Browse more offers");
   });
+
+  it("drops the board link while the board is off, and keeps the way to the creator's deals", () => {
+    const off = render(<ApplySent startupName="Northwind Notes" boardOpen={false} />);
+    expect(off).not.toContain('href="/offers"');
+    expect(off).not.toContain("Browse more offers");
+    expect(off).toContain('href="/creator/deals"');
+  });
 });
 
 describe("ApplyClosed (closed while writing)", () => {
   const similar = [sample("pocketbook-cli-review"), sample("lumen-forms-short-clips")];
 
   it("says the offer just closed, keeps the creator's answer with a copy button, and lists similar offers", () => {
-    const html = render(<ApplyClosed reason="closed-while-writing" similar={similar} keptText="My angle here" />);
+    const html = render(<ApplyClosed reason="closed-while-writing" similar={similar} keptText="My angle here" boardOpen />);
     expect(html).toContain("This offer just closed");
     expect(html).toContain("Here are similar offers.");
     expect(html).toContain("My angle here");
@@ -354,10 +361,17 @@ describe("ApplyClosed (closed while writing)", () => {
   });
 
   it("with no open offers, says so and offers one way forward", () => {
-    const html = render(<ApplyClosed reason="closed-while-writing" similar={[]} keptText="x" />);
+    const html = render(<ApplyClosed reason="closed-while-writing" similar={[]} keptText="x" boardOpen />);
     expect(html).toContain("There are no open offers right now.");
     expect(count(html, "<article")).toBe(0);
     expect(html).toContain('href="/offers"');
+  });
+
+  it("with the board off, lists no offers and links nowhere under /offers", () => {
+    const html = render(<ApplyClosed reason="closed-while-writing" similar={similar} keptText="x" boardOpen={false} />);
+    expect(count(html, "<article")).toBe(0);
+    expect(html).not.toContain('href="/offers');
+    expect(html).toContain("x");
   });
 });
 

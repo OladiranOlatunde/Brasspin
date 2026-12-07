@@ -315,6 +315,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 **Needs another lane.** Ops: the four env vars above in `.env.example` and the hosts, plus `INVITE_HASH_SECRET`, `RATE_LIMIT_SECRET`. Frontend: paywall rework (402 `details.options`, seat counter, `/passes/{id}/return`). Emails: renewal notices. QA: tests that import the legacy founding path.
 
 **Verified.** lint clean; typecheck clean; full `pnpm test` with local Postgres: 126 files, 5267 passed, 5 expected fail, 55 todo. New: 21-founder seat race (20 win), webhook idempotency, replay, out-of-order refund/paid, late payment after hold, concurrent publish with one Campaign Pass, config invariants, HMAC checked against an independent openssl value.
+
 ## 5 Dec 2026: E feature flags BOARD_ENABLED and APPLICATIONS_ENABLED (Claude Code, Backend Engineer)
 
 Founder decision 2: the public board and the application queue are hidden behind flags, default OFF. Nothing is deleted.
@@ -343,6 +344,7 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Dark selected cards (`ChoiceCards`, report sheet): 2px `ring-brand` added; brand on surface/paper/sunken is at least 3:1 (tested). The old border-only cue was brand vs field-edge, 2.14:1.
 - Not done: other `/offers` links (wrapper view, filter bar and chip, sign-in-unavailable, apply-sent, apply-closed, creator empty states, not-found, manifest shortcut, "Browse offers" in copy files) are still not gated. Tasks 5-7 wait on Designer #119 (still open). Task 8 (founder deal screens show verdict and date), 9 and 10 not started.
 - Ran: `pnpm typecheck` 0 errors, `pnpm lint` clean, `pnpm vitest run` 121 files / 5161 passed (DB tests need DATABASE_URL, not run here).
+
 ## backend/invite-first: founder rulings of 7 Dec
 
 - Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
@@ -354,6 +356,24 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 30` (founder ruling 7 Dec; ADR-039 still says 20, the Architect needs to update it). `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it was not merged). `checkDeal` now refuses the 31st deal with 402 `pass_deals_used` and the options: the count is the startup's deals created inside the pass window, minus `cancelled`, `expired_unconfirmed` and `lapsed`, plus its pending invites (`countAnnualDeals`). The limit is read from the pass row, so a config change does not alter a pass already sold; DB tests cover both directions. A race between two simultaneous invites can overshoot by the number of racers (no row lock on the count); say if you want a lock.
 - `signature.test.ts`: the secret and the HMAC vector are joined from parts at run time; no gitleaks allowlist entry. Not verified with gitleaks itself (not installed here).
 - Merged `backend/invite-first` into this branch (HANDOVER and schema test conflicts resolved by keeping both sides).
+
+## frontend/flags-evidence follow-up: remaining dead-end board links
+
+- Stacked on #130 (base `frontend/flags-evidence`). With `BOARD_ENABLED` off, these no longer link to `/offers`: the public 404 page, the sign-in unavailable screen, the link page "unknown" notice, the apply "sent" and "closed" screens, and the installed-app "Browse offers" shortcut. Sign-in with no `returnTo` lands a creator on `/creator/deals` instead of `/offers`.
+- The flag is read on the server through `isFeatureEnabled`; client components receive a `boardOpen` prop. No new copy: the links are omitted, not reworded. With the board off, the apply "closed" screen shows the existing "no open offers" line.
+- Verified locally: `pnpm typecheck`, `pnpm lint`, `pnpm vitest run` (122 files, 5169 passed, 4 expected fail, 55 todo). Not run: Playwright, axe in a browser, DB tests, `pnpm build`.
+- Not done: pricing page, founder invite flow and creator accept screen (wait for Designer #119 fixes); founder deal live-check verdict screen; state coverage and axe/keyboard tests for those; `docs/components.md` entries (no new components in this slice).
+- Note: #95 is the listing paywall PR, not an issue, so the dark-ring change cannot "close" it. Founder to confirm the intended number.
+
+## frontend: founder verdict screens, /pricing, invite screens (tasks 5-10)
+
+- **Task 8.** Founder deliverable page `/founder/deals/[dealId]/deliverables/[n]` and the review page now list each post with a verdict. YouTube post with a check: "Live on YouTube, checked {date}" (verified tint, icon), "Not live on YouTube, checked {date}" (alert tint, icon), or "We couldn't check this post on YouTube." (neutral); no check yet: "YouTube check pending". Every other platform, even with a verdict attached: "Reported by creator" plus the creator-reported sentence. No view count is claimed. Rule is `postVerdict()` in `post-verdict.ts`. The review page had two h1s; the page header was removed so there is one.
+- **Task 5.** `/pricing` is live and closed: prices, seat total, months and deal limits come from `src/config/constants.ts` through `passOptions()`; no seat count is shown (none was read from the server). It shows the pilot notice and no buy button, because no approved seller line or refund terms exist (D-29). The open states (ready, annual sold out) exist and are tested but are reachable only with a checkout policy, which no page supplies yet. No timers, no preselected pass, no "unlimited" (the annual pass says "up to 10 active deals per offer").
+- **Tasks 6, 7.** Founder send-invite and creator accept screens exist as components plus non-production preview routes on a typed sample. There is **no real `/invite/[token]` or founder invite route**: nothing real may be shown from sample data on a private link, and the Backend contract has gaps (below). Decline and cancel use an inline confirm with focus handling, not a modal.
+- **Task 9.** Tests: pricing 40, accept 42, founder invite 27, plus pure-logic tests (jsdom, structural audit from `e2e/helpers/audit-document.ts`, keyboard/focus checks with Testing Library). Added all new screens to `e2e/helpers/sample-pages.ts`. **axe was not run**: `@axe-core/playwright` is not a dependency (only Backend edits `package.json`).
+- **Needs another lane.** Backend: (1) `TokenView` lacks founder name, deliverables, due dates, usage rights, payment days and deliverable type; the accept screen needs them from the frozen snapshot. (2) `InviteView` returns no private link, delivery state or accepted deal id; the screen shows "Copy link", "Sent" and "View deal" only when supplied. (3) Real routes `/invite/[token]` and the founder invite route need a client for `GET/POST /api/v1/invites/*` and `/api/v1/offers/{id}/invites*`. (4) `POST /api/v1/passes` is documented in `PricingView` types but not called. Backend/package.json: add `@axe-core/playwright`. QA: wire the new sample pages into CI and flip any pins.
+- **Verified here.** `pnpm typecheck`, `pnpm lint`, `pnpm vitest run` (see PR for counts). A one-off Chromium run against `pnpm dev` of the repo's structural audit and 44 px target check over 32 pages at 390 and 1280 px: no findings (the script was checked to fail on a deliberately bad button). Not run: axe, VoiceOver, NVDA, Lighthouse, the full Playwright suite (its pinned browser is not installed here).
+
 ## frontend/receipts (B7.4)
 
 - Added creator/founder private receipt routes and public `/r/[id]` route. The public route hides the receipt unless the sample publication state is selected and is always noindex.

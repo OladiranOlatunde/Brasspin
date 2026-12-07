@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { BRAND } from "@/config/brand";
+import { isFeatureEnabled } from "@/config/feature-flags";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -20,7 +21,9 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Browse offers", url: "/offers?source=shortcut", icons: [{ src: "/icons/shortcut-browse.png", sizes: "96x96", type: "image/png" }] },
+      ...(isFeatureEnabled("board")
+        ? [{ name: "Browse offers", url: "/offers?source=shortcut", icons: [{ src: "/icons/shortcut-browse.png", sizes: "96x96", type: "image/png" }] }]
+        : []),
       { name: "My deals", url: "/creator/deals?source=shortcut" },
     ],
   };
