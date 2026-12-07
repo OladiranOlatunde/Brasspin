@@ -14,11 +14,13 @@ No agent edits these. A conflict goes in the PR description; the founder decides
 
 | Lane | Edits | Never touches |
 |---|---|---|
-| architect | `docs/architecture/**`, `docs/adr/**` | any code |
-| backend | `src/server`, `src/db`, `src/lib`, `src/auth`, `src/app/api`, `drizzle/`, `package.json`, `pnpm-lock.yaml`, `src/config/**` (constants, env, feature flags, brand, plan and seat limits; founder ruling 5 Dec 2026) | UI, tests |
+| architect | `docs/architecture/**`, `docs/adr/**`, `docs/STATUS.md` | any code |
+| backend | `src/server`, `src/db`, `src/lib`, `src/auth`, `src/app/api`, `drizzle/`, `package.json`, `pnpm-lock.yaml`, `src/config/**` (constants, env, feature flags, brand is read-only: see note) | UI, tests |
 | frontend | `src/app` (except `api`), `src/components`, `src/styles`, `public` | server code, API routes, `package.json` |
 | qa | `tests/**`, `e2e/**`, `playwright.config.ts`, `vitest.config.ts` | app code |
 | content | `docs/launch`, `docs/runbooks`, `docs/help` | code, specs |
+
+Config note (founder ruling 6 Dec 2026, ADR-036 OQ-77): backend owns everything under `src/config/**`, including `feature-flags.ts`. Frontend imports from it and never edits it. `src/config/brand.ts` stays read-only for every lane (the product name is changed only by the founder).
 
 Shared files: only backend edits `package.json` and `pnpm-lock.yaml`. If another lane needs a dependency, it writes "Needs another lane: add `<package>`" in its PR.
 
