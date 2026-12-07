@@ -95,6 +95,10 @@ export const LISTING_EXTENSION_DAYS = 30;
 export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
+// The YouTube live check may use at most this much of the tick's 55 seconds, measured from the start of the step.
+// Each call has its own 5-second timeout, so one outage could otherwise keep the later steps (invite expiry,
+// terms expiry, offer maintenance) from running. Posts not reached stay due and are checked on the next tick.
+export const YOUTUBE_LIVE_CHECK_MAX_MS = 25_000;
 
 // US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
 // fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
@@ -169,3 +173,13 @@ export const DISPUTE_NOTE_MAX_CHARS = 300;
 export const SUPPORT_EMAIL = `hello@${BRAND.name}.co`;
 // Assumed: the PRD gives no figure. Per creator, per action, per hour.
 export const DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR = 20;
+
+// ---- Database pool (ADR-041). One pool per process, created on first use.
+// 10 connections: one Node process serving requests plus the tick, well under a small managed Postgres limit (about 97).
+export const DB_POOL_MAX = 10;
+// Idle connections close after 30 seconds, so a quiet instance gives them back.
+export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
+// Waiting for a free connection fails after 5 seconds, so a saturated pool shows as an error and not a hang.
+export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
+// The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
+export const DB_STATEMENT_TIMEOUT_MS = 15_000;

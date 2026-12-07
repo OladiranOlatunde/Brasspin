@@ -1,4 +1,4 @@
-# Acknowledge, dispute and the 7-day silence (PR number set on opening)
+# Acknowledge, dispute and the 7-day silence (#158)
 
 **Lane:** backend · **Date:** 2026-12-07 · **Branch:** backend/b1-acknowledge-dispute · **Base:** main
 

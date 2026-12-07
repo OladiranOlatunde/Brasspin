@@ -21,6 +21,9 @@ export type LiveCheckRun = {
   dealStatus: string;
   limit: number;
   requestId: string;
+  // Asked before each post. True means the time budget is spent: stop now. Posts not reached have no record
+  // yet, so they are still due on the next tick (nothing is lost, nothing is marked checked).
+  shouldStop?: () => boolean;
 };
 
 const HOUR_MS = 3_600_000;
@@ -39,6 +42,7 @@ export async function runLiveChecks(deps: LiveCheckDeps, run: LiveCheckRun): Pro
   });
   let checked = 0;
   for (const post of due) {
+    if (run.shouldStop?.()) break;
     const videoId = youtubeVideoId(post.url);
     // A link that is not a recognisable video (a channel page, say) cannot be checked. Record that
     // once so it is not tried every tick.
