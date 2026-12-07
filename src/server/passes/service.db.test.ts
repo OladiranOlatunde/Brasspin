@@ -375,3 +375,18 @@ describe("Founding Annual Pass: the deal cap (ADR-039)", () => {
     expect(!refused.ok && refused.code).toBe("payment_required");
   });
 });
+
+describe("tick: the pass step (ADR-035 sections 2.6 and 2.7)", () => {
+  it("releases a lapsed seat hold on its own, without anyone buying, and counts it", async () => {
+    const founder = await addFounder(500);
+    const started = await serviceFor().startCheckout(founder.userId, "founding_annual", "hold-500");
+    if (!started.ok) throw new Error(started.message);
+    const id = started.value.pass.pass_id;
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(0);
+    expect((await statusOf(id)).status).toBe("pending_payment");
+    clock = new Date(clock.getTime() + 31 * 60_000);
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(1);
+    expect(await statusOf(id)).toMatchObject({ status: "failed", founding_seat_number: null });
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(0);
+  });
+});

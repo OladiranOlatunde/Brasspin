@@ -165,7 +165,7 @@ export function createTickService(deps: TickDeps) {
         run: async () => {
           if (!deps.passes) return 0;
           const done = await deps.passes.reconcile(limit, requestId);
-          return done.failed + done.ended;
+          return done.released + done.failed + done.ended;
         },
       },
       {

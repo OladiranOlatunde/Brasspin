@@ -237,12 +237,13 @@ export function createPassService(deps: PassDeps) {
   }
 
   // Tick: stale checkouts fail (their seats free up); a Founding Annual Pass past its end becomes ended.
-  async function reconcile(limit: number, requestId: string): Promise<{ failed: number; ended: number }> {
+  async function reconcile(limit: number, requestId: string): Promise<{ released: number; failed: number; ended: number }> {
     const now = deps.now();
-    await repo.releaseExpiredHolds(now);
+    // Seat holds that ran out (30 minutes), then Campaign checkouts nobody paid, then passes past their 12 months.
+    const released = await repo.releaseExpiredHolds(now);
     const failed = await repo.failStalePending({ now, pendingBefore: new Date(now.getTime() - PASS_PENDING_EXPIRY_DAYS * DAY_MS), limit, requestId });
     const ended = await repo.endExpired({ now, limit, requestId });
-    return { failed: failed.length, ended: ended.length };
+    return { released, failed: failed.length, ended: ended.length };
   }
 
   // Publishes the offer under the pass chosen by checkPublish.
