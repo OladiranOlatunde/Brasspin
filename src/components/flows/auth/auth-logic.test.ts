@@ -30,9 +30,15 @@ describe("intent and title", () => {
 
 describe("defaultDestination", () => {
   it("sends founders to the builder and everyone else to the board", () => {
-    expect(defaultDestination("post")).toBe("/founder/offers/new");
-    expect(defaultDestination("apply")).toBe("/offers");
-    expect(defaultDestination("generic")).toBe("/offers");
+    expect(defaultDestination("post", true)).toBe("/founder/offers/new");
+    expect(defaultDestination("apply", true)).toBe("/offers");
+    expect(defaultDestination("generic", true)).toBe("/offers");
+  });
+
+  it("never sends a creator to the board while the board is off", () => {
+    expect(defaultDestination("post", false)).toBe("/founder/offers/new");
+    expect(defaultDestination("apply", false)).toBe("/creator/deals");
+    expect(defaultDestination("generic", false)).toBe("/creator/deals");
   });
 });
 
