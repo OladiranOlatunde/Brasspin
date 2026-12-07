@@ -140,6 +140,13 @@ export function readTickEnv(source: Source = process.env): TickEnv {
   return { cronSecret: parsed.data.CRON_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
+// The YouTube Data API key for the post-live check (founder decision 3). Optional: without it no
+// post is checked and every post stays creator-reported. Never logged.
+export function readYoutubeApiKey(source: Source = process.env): string | null {
+  const key = source.YOUTUBE_API_KEY?.trim();
+  return key ? key : null;
+}
+
 export type ReturnToEnv = { secret: string };
 
 const returnToSchema = z.object({ RETURN_TO_SECRET: z.string().min(32) });

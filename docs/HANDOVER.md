@@ -1,3 +1,12 @@
+# Handover
+
+## frontend/a11y-pass (B5)
+
+- Fixed UX-A11Y-01: public not-found EmptyState can render as the page's `h1`; apply not-found inherits the fixed page.
+- Fixed UX-A11Y-02: empty Card headings default to `h2` under dashboard page `h1`s. The public offers results section opts into `h3` because its parent section is `h2`.
+- Updated component render assertions for page-level EmptyState and Card heading levels.
+- Needs another lane: QA should rerun the pinned 12 dashboard scenarios and flip UX-A11Y-01 and UX-A11Y-02 if their checks pass. Full checklist keyboard, screen reader, zoom/reflow, contrast and axe passes remain QA-owned.
+
 # Handover log
 
 Newest entry last. One entry per meaningful piece of work (CLAUDE.md section 7).
@@ -110,6 +119,21 @@ Three endpoints under `/api/v1/deliverables/{id}/extension`: `POST` (creator, bo
 
 **Tests:** handler tests (fake repository) for the request, bounds, one-per-deliverable, past due, posted, inactive deal, roles, accept, double accept, decline, race; real-Postgres tests as `bp_app` for the SQL (one stored, simultaneous requests, gates, accept once, decline, deal not active, auto-grant with the 48-hour cutoff, 3-day cap, SYSTEM audit, limit, re-run). Tick service test checks the cutoff, cap and deal status passed to the step.
 
+## 5 Dec 2026: D YouTube-only post-live check (Claude Code, Backend Engineer)
+
+Founder decision 3: only YouTube posts are verified automatically, through the official YouTube Data API v3 (`videos.list`, parts `status` and `snippet`). Every other platform stays creator-reported; the UI must say so.
+
+- `src/server/youtube/`: `video-id.ts` (the 11-character id from watch, youtu.be, shorts, live, embed links on youtube hosts only), `client.ts` (fixed host `www.googleapis.com`, key in the `x-goog-api-key` header, 5 s timeout, `redirect: "error"`; **the creator's URL is never fetched**, only the id), `evaluate.ts` ("live" = exists, `uploadStatus` processed, `privacyStatus` public; disclosure markers looked for in the description only when the offer requires one), `live-check.ts` (the tick step), `repository.drizzle.ts`.
+- New tick step `youtube_live_check`. Posts logged in the last 7 days (`LIVE_CHECK_MAX_AGE_DAYS`) on `posted` or `fix_requested` deliverables of active deals; not live yet, or API error: asked again after 6 hours (`LIVE_CHECK_RECHECK_HOURS`); live: never again. An HTTP error (quota, bad key) stops the run for this tick. It never changes a deliverable's status and never rejects a post.
+- Without `YOUTUBE_API_KEY` the step does nothing and every post stays creator-reported. The key is read per request (`readYoutubeApiKey`).
+- The result is recorded as an `audit_log` row (`deliverable.post_live_checked`, system actor, `after: {post_id, video_id, live, disclosure_found, reason}`) and the video id is kept in `deliverable_posts.platform_post_id`.
+
+**Gap (needs founder approval, data model):** no column holds the verdict, so the founder's page cannot read it through the API yet. A `live_checked_at` and `live_status` on `deliverable_posts` (or reading the latest audit row through a new endpoint) is needed before the UI can show "Confirmed live on YouTube". Until then the check is recorded but not shown. **Unverified:** the quota cost and limits of the YouTube Data API for this key; the disclosure marker list (`DISCLOSURE_MARKERS`) is my default, the PRD names none; public-only (not unlisted) as "live" is my default.
+
+**Needs another lane:** ops to set `YOUTUBE_API_KEY` (a restricted key, YouTube Data API only) and add it to `.env.example`; frontend copy: "Checked on YouTube" for YouTube posts, "Reported by the creator" for every other platform.
+
+**Update (founder decision, 5 Dec):** migration `0008_post_live_check` adds nullable `live_checked_at` and `live_status` (`live`, `not_live`, `unknown`, checked by a constraint) to `deliverable_posts`. The check now writes them in the same statement as the audit row, and the tick lists a post again only while `live_status` is not `live` and `live_checked_at` is older than 6 hours. This closes the data-model gap above; the founder's screen can read `live_status` and `live_checked_at` from the post. Other platforms stay null (creator-reported).
+
 # Handover
 
 ## 2026-12-05 — PR #75 apply form completion (US-04, R21–R23)
@@ -205,3 +229,80 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+# Frontend and ops handover
+
+## A6 — PR #63 environment example
+
+- Audited environment reads on `origin/main` and open Backend PR refs #81, #82, #83, #85, #88, #90, #91 and #92. The added Backend variables are `RETURN_TO_SECRET` and `RATE_LIMIT_SECRET`; both are present in `.env.example`. `DATABASE_MIGRATION_URL` and `DATABASE_URL` are read by Drizzle/runtime configuration and are present.
+- Added the operator step for provisioning `bp_app` as a login in each environment after applying the role-grant migration. The password placeholder is explicitly set out of band; no real value is included. The file directs operators to keep local, preview, staging and production settings and secrets separate.
+- `.env.example` also labels the Auth.js, tracking, CI, seed and k6 variables as required or optional for their use case. The seed and k6 variables are placeholders for their respective ops tasks and are not read by current application code on main.
+- Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped in wrapper install with `ERR_PNPM_IGNORED_BUILDS` for esbuild. Direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code; direct Vitest passed (83 files, 4,032 passed, 16 expected-fail, 55 todo). No build run.
+- Needs another lane: none for this `.env.example` change. Backend owns the role-grant migration and actual database provisioning.
+
+## frontend/statements-ui (B1)
+
+- Added founder and creator statement routes under their deal pages.
+- Includes itemised lines, total, calculation details, revision history, founder revisions with a required reason and cent-valued adjustment, and creator acknowledgement.
+- Founder revision controls close immediately after creator acknowledgement; statement versions remain visible in the session.
+- Sample UI only. Backend statement reads/writes, durable versioning, real settlement data, actual due date/payment handshake, and persistence across roles are not implemented here.
+- OQ-59 remains undecided; no integrity-correction UI was added.
+- Needs another lane: Backend APIs and persistence for statements, revisions, acknowledgements, roles and audit history; QA coverage (tests/ is outside this lane).
+
+### PR #93 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `ec458b2`; resolved only the `docs/HANDOVER.md` add/add conflict by retaining both histories.
+- `pnpm lint` with `HOME=/tmp/agent-home` and `PNPM_HOME=/tmp/agent-home/.local/share/pnpm` still stops during dependency setup on `ERR_PNPM_IGNORED_BUILDS` for esbuild. `gh run view --log-failed` was attempted for the previous CI run but GitHub returned HTTP 403 for its signed log archive.
+- Direct equivalent checks on installed project binaries: ESLint passed; TypeScript passed; Vitest passed (101 files, 4,777 passed, 16 expected failures, 55 todo).
+- Fixed lint findings: replaced statement float formatting and dollar conversion with integer-cent helpers; routed product name through `BRAND.name`; replaced direct cents addition with `addCents`.
+- Added `addCents`, `parseUsdInput`, and `formatUsdInput` in a standalone money-helper commit (`572f3af`) with unit tests (8 passed). The UI fix and safe-indexing type fix are in the following task commit.
+
+## frontend/dispute-ui (B2)
+
+- Added founder and creator disputed-deal views with the ADR-010/ADR-027 exit copy, resolution reasons, receipt preview and sample state transitions.
+- Sample UI only; persistent dispute endpoints and actual receipt generation remain backend work.
+- No control is added to alter financial terms. Real transition authorization and audit state are not implemented in the frontend sample.
+- Needs another lane: Backend dispute transition APIs, durable receipts, authorization and audit rows; QA tests for all disputed exits.
+
+## PR #94 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `feadd2d`; preserved the main handover log and appended the dispute entry.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,774 passed, 16 expected failures, 55 todo).
+- The original full test run found a hard-coded product name in `src/components/disputes/dispute-resolution.tsx`; it now imports `BRAND.name`. The full suite passed after the fix.
+- pnpm wrapper check commands are being run with HOME and PNPM_HOME under `/tmp`; install currently stops at `ERR_PNPM_IGNORED_BUILDS` for esbuild. GitHub Actions log archive access returns HTTP 403; refreshed check status is pending after push.
+
+## frontend/pwa (B4)
+
+- Added the installable manifest, icons, service worker, offline fallback and update notice. Static assets are cached; API, authentication, try, checkout and token routes bypass the cache.
+- No `next.config.ts` changes. Offline behavior is opt-in for private data and does not queue consequential actions.
+- Needs another lane: QA for install, cache-bypass and offline behavior on supported browsers/devices; architecture/QA for production service-worker and cache review.
+
+## PR #96 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main`; the only merge conflict was the add/add handover file, which now keeps both histories.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,775 passed, 16 expected failures, 55 todo).
+- Fixed the lint issue by using `Link` on the offline page. Fixed the remaining guard failures by moving PWA theme metadata colors out of the app layout into named config values and removing product-name text from service-worker cache namespaces.
+- No service-worker route or `next.config.ts` change was added.
+
+## frontend/creator-profile (B7.1)
+
+- Added the creator quick profile editor at `/creator/profile` with main platform, handle, and up to three content formats; profile edits validate required values.
+- Added noindex public Proof Record route `/c/[handle]` with confirmed-receipt counts, verified signup count, earned level thresholds, and average cost per signup only at three or more receipts.
+- Sample profile data is visibly labelled as illustrative in the preview. It is not a real creator record and is not indexed.
+- No profile read/write or receipt-list API exists on main; save is explicitly a preview and does not claim to persist to the account.
+- Needs another lane: Backend profile CRUD/public opt-in and receipt aggregates; QA coverage (tests/ outside this lane).
+
+## frontend/results-page (B7.2)
+
+- Replaced the founder results first-run screen with a six-level campaign view: Content, Engagement, Traffic, Acquisition, Commercial and Repeatability.
+- Shows source labels and lower-bound marker, rates only when both adjacent steps have at least 50 events, sample leak finding, creator/angle comparison (cost per outcome only at 3+ customers), winner selection with rights reminder, copy-link action and 500-character founder notes.
+- All metrics and creators are explicitly labelled as illustrative sample data; winner and notes are local UI state only.
+- Needs another lane: Backend results aggregates, source freshness/provenance, persistent winner/notes and authorization; QA verifies 50-event rate thresholds and cost privacy; rebook route is in the subsequent B7 task.
+
+## frontend/payment-handshake (B7.3)
+
+- Added founder and creator payment-handshake routes with sample state selection for statement issued, paid marked, partial amount, completed, completed unacknowledged and disputed.
+- Founder enters method, reference and amount in USD; amount is converted to integer cents. Creator sees an exact amount mismatch and can acknowledge or choose a dispute reason within the stated seven-day window.
+- Copy distinguishes “marked as paid” from creator-confirmed receipt. Completed states link to the receipt screen. Disputed states link to the ADR-010/027 resolution UI.
+- Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
+- Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
