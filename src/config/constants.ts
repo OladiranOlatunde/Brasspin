@@ -106,6 +106,13 @@ export const EXTENSION_MAX_DAYS = 7;
 export const EXTENSION_AUTO_GRANT_HOURS = 48;
 export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
 
+// PRD 10.7.4 rule 3 (C-52): an event that falls inside a measurement window and arrives up to 48 hours
+// after it ends still counts, so the statement run (tick T8) waits that long past settle_after.
+export const LATE_EVENT_GRACE_HOURS = 48;
+// PRD 10.5.3 and 10.7.2: the founder has 3 days to accept or exclude creator-reported numbers; on
+// silence the decision is "exclude" (tick T9). The PRD gives the 3 no C-number.
+export const STATEMENT_REVIEW_DAYS = 3;
+
 // Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
 // official API. A post is checked while it is younger than 7 days; a check that did not find it
 // live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
