@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createDecipheriv, createHash, hkdfSync } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
@@ -216,12 +216,11 @@ describe("token guessing", () => {
 
   // Founder ruling 7 Dec 2026: 256-bit token (32 random bytes, 43 base64url characters) and a 7-day expiry.
   // The numbers here are written out, not read from constants.ts, so a wrong constant cannot agree with itself.
-  // Both flip to plain `it` when Backend changes INVITE_TOKEN_BYTES and INVITE_TTL_DAYS.
-  it.fails("RULING: tokens are 256-bit: 43 url-safe characters (code still makes 22)", () => {
+  it("RULING: tokens are 256-bit: 43 url-safe characters", () => {
     for (let i = 0; i < 100; i += 1) expect(newInviteToken()).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  it.fails("RULING: an invite lives 7 days (code still says 14)", () => {
+  it("RULING: an invite lives 7 days", () => {
     expect(INVITE_TTL_DAYS).toBe(7);
   });
 
@@ -565,18 +564,92 @@ describe("hashed at rest", () => {
     return hits;
   }
 
-  it("scanning every text, varchar, json and jsonb column: the raw token sits in the email outbox and nowhere else", async () => {
+  it("scanning every text, varchar, json and jsonb column: the raw token is in no table at all (ruling 7 Dec)", async () => {
     const made = await invite("scan@example.com");
-    expect((await whereTokenSits(made.token)).join(", ")).toBe("notifications_outbox.payload (1 row)");
+    expect((await whereTokenSits(made.token)).join(", "), "raw token found at rest").toBe("");
   });
 
-  // ADR-034 section 2.3: "The token itself is never stored or logged." The link in the queued email has to carry it, and
-  // nothing sends or redacts outbox rows yet (no sender exists on this branch), so a live credential stays in
-  // notifications_outbox.payload, in backups, for as long as the row does. Mitigation today: accepting also needs a
-  // sign-in as the invited address, so the token alone does not let anyone accept. Needs a decision: redact the token when
-  // the row is sent or expired, or put the ADR on record as allowing it for the outbox.
-  it.fails("DEFECT: no table holds the raw token once the invite is created", async () => {
-    const made = await invite("scan-two@example.com");
-    expect((await whereTokenSits(made.token)).join(", "), "raw token found at rest").toBe("");
+  // Founder ruling 7 Dec 2026: the outbox carries the token sealed with AES-256-GCM under a key derived from
+  // INVITE_HASH_SECRET; the sender opens it, sends, then blanks the payload; expiry and revoke blank it too.
+  // The unseal below is written here with node:crypto, from the ruling, not by calling the code under test.
+  const unseal = (secret: string, sealed: string): string | null => {
+    const [version, iv, tag, body] = sealed.split(".");
+    if (version !== "v1" || !iv || !tag || !body) return null;
+    try {
+      const key = Buffer.from(hkdfSync("sha256", secret, "", "invite-outbox-token-v1", 32));
+      const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+      decipher.setAuthTag(Buffer.from(tag, "base64url"));
+      return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+    } catch {
+      return null;
+    }
+  };
+  const outboxPayload = async (inviteId: string): Promise<Record<string, unknown>> =>
+    (await rows("select payload from notifications_outbox where idempotency_key like $1", [`invite:${inviteId}:send:%`]))[0]!.payload as Record<string, unknown>;
+
+  describe("the token in the outbox is sealed", () => {
+    it("the payload holds a sealed token that opens, independently, to exactly the invite token", async () => {
+      const made = await invite("sealed@example.com");
+      const payload = await outboxPayload(made.id);
+      expect(JSON.stringify(payload)).not.toContain(made.token);
+      const sealed = String(payload.token_sealed);
+      const [, iv, tag] = sealed.split(".");
+      expect(Buffer.from(iv!, "base64url")).toHaveLength(12);
+      expect(Buffer.from(tag!, "base64url")).toHaveLength(16);
+      expect(unseal(SECRET, sealed)).toBe(made.token);
+    });
+
+    it("the wrong secret, a flipped byte or a swapped tag does not open it", async () => {
+      const made = await invite("sealed-bad@example.com");
+      const sealed = String((await outboxPayload(made.id)).token_sealed);
+      expect(unseal(LIMIT_SECRET, sealed)).toBeNull();
+      const [v, iv, tag, body] = sealed.split(".") as [string, string, string, string];
+      const flipped = Buffer.from(body, "base64url");
+      flipped[0] = flipped[0]! ^ 1;
+      expect(unseal(SECRET, [v, iv, tag, flipped.toString("base64url")].join("."))).toBeNull();
+      const otherTag = Buffer.from(tag, "base64url");
+      otherTag[0] = otherTag[0]! ^ 1;
+      expect(unseal(SECRET, [v, iv, otherTag.toString("base64url"), body].join("."))).toBeNull();
+    });
+
+    it("two sealings of one token differ (a fresh nonce each time), and a resend seals again without storing the token", async () => {
+      const first = await invite("sealed-resend@example.com");
+      const before = String((await outboxPayload(first.id)).token_sealed);
+      const { handlers } = build(app);
+      clock = new Date(clock.getTime() + (INVITE_RESEND_COOLDOWN_MINUTES + 1) * 60_000);
+      const response = await handlers.resend(request(`/api/v1/offers/${first.offer}/invites/${first.id}/resend`, { user: USER_A }), first.offer, first.id);
+      expect(response.status).toBe(200);
+      const all = await rows("select payload from notifications_outbox where idempotency_key like $1", [`invite:${first.id}:send:%`]);
+      expect(all.length).toBeGreaterThanOrEqual(2);
+      const sealedValues = all.map((r) => String((r.payload as Record<string, unknown>).token_sealed));
+      expect(new Set(sealedValues).size).toBe(sealedValues.length);
+      expect(sealedValues).toContain(before);
+      expect(JSON.stringify(all)).not.toContain(first.token);
+    });
+
+    it("after the sender blanks it the payload is empty and holds no token", async () => {
+      const made = await invite("sent@example.com");
+      await createDrizzleInviteRepository(app.db).blankOutboxPayload(`invite:${made.id}:send:1`);
+      expect(await outboxPayload(made.id)).toEqual({});
+      expect((await whereTokenSits(made.token)).join(", ")).toBe("");
+    });
+
+    it("revoking an invite blanks its unsent payload", async () => {
+      const made = await invite("revoked-unsent@example.com");
+      const { handlers } = build(app);
+      expect((await handlers.revoke(request(`/api/v1/offers/${made.offer}/invites/${made.id}/revoke`, { user: USER_A }), made.offer, made.id)).status).toBe(200);
+      expect(await outboxPayload(made.id)).toEqual({});
+    });
+
+    it("expiry blanks the unsent payload; an unexpired invite's payload is left alone", async () => {
+      const dead = await invite("expired-unsent@example.com");
+      const live = await invite("still-open@example.com");
+      await rows("update deal_invites set expires_at = $2 where id = $1", [dead.id, new Date(clock.getTime() - 1000).toISOString()]);
+      const moved = await createDrizzleInviteRepository(app.db).expirePending({ now: clock, limit: 100, requestId: "qa-expire" });
+      expect(moved).toContain(dead.id);
+      expect(moved).not.toContain(live.id);
+      expect(await outboxPayload(dead.id)).toEqual({});
+      expect(unseal(SECRET, String((await outboxPayload(live.id)).token_sealed))).toBe(live.token);
+    });
   });
 });
