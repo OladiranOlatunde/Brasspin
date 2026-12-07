@@ -94,6 +94,24 @@ export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
 
+// US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
+// fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
+export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
+export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
+
+// F-45 (C-54, C-55): a creator may ask once per deliverable for up to 7 more days. A founder who
+// does not answer within 48 hours auto-grants up to 3 days. The 3 is written in F-45's text and has
+// no C-number.
+export const EXTENSION_MAX_DAYS = 7;
+export const EXTENSION_AUTO_GRANT_HOURS = 48;
+export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
+// Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
+// official API. A post is checked while it is younger than 7 days; a check that did not find it
+// live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
+export const LIVE_CHECK_MAX_AGE_DAYS = 7;
+export const LIVE_CHECK_RECHECK_HOURS = 6;
+
 // How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
 // C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
 export const RETURN_TO_TTL_MINUTES = 60;

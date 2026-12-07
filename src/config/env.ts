@@ -154,3 +154,10 @@ export function readReturnToEnv(source: Source = process.env): ReturnToEnv {
   }
   return { secret: parsed.data.RETURN_TO_SECRET };
 }
+
+// The YouTube Data API key for the post-live check (founder decision 3). Optional: without it no
+// post is checked and every post stays creator-reported. Never logged.
+export function readYoutubeApiKey(source: Source = process.env): string | null {
+  const key = source.YOUTUBE_API_KEY?.trim();
+  return key ? key : null;
+}

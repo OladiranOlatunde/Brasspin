@@ -1,11 +1,17 @@
 import {
   APPLICATION_AUTO_CLOSE_DAYS,
+  DELIVERABLE_FIX_SILENCE_DAYS,
+  DELIVERABLE_REVIEW_SILENCE_DAYS,
+  EXTENSION_AUTO_GRANT_HOURS,
+  EXTENSION_AUTO_GRANT_MAX_DAYS,
   LISTING_EXTENSION_DAYS,
   TICK_BATCH_SIZE,
   TICK_BUDGET_MS,
 } from "@/config/constants";
 import type { DealRepository } from "@/server/deals/repository";
-import { transitionApplication, transitionDeal, transitionOffer } from "@/server/domain/states";
+import type { DeliverableRepository } from "@/server/deliverables/repository";
+import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
+import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
 import type { TickRepository } from "@/server/tick/repository";
 
 // The scheduled tick (PRD 10.11). Steps run in order. A step that fails is reported and the next
@@ -13,10 +19,18 @@ import type { TickRepository } from "@/server/tick/repository";
 // two ticks at once are safe too (each step locks its rows with SKIP LOCKED). A step that has not
 // started when the 55-second budget is spent is skipped and runs on the next tick.
 //
-// Built here: T1 (applications), T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
+// Built here: T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
 // the PRD lists no tick step for it). The other steps are added as their features are built.
 
-export type StepName = "terms_expiry" | "application_auto_close" | "offer_expiry" | "offer_extension";
+export type StepName =
+  | "terms_expiry"
+  | "application_auto_close"
+  | "offer_expiry"
+  | "offer_extension"
+  | "deliverable_approve_on_silence"
+  | "deliverable_reject_on_silence"
+  | "extension_auto_grant"
+  | "youtube_live_check";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -28,6 +42,9 @@ export type TickReport = { started_at: string; steps: StepResult[]; complete: bo
 export type TickDeps = {
   repo: TickRepository;
   deals: DealRepository;
+  deliverables: DeliverableRepository;
+  // The YouTube post-live check (founder decision 3). Left out, the step does nothing.
+  liveCheck?: LiveCheckDeps;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -35,7 +52,8 @@ export type TickDeps = {
   batchSize?: number;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 export function createTickService(deps: TickDeps) {
   const budgetMs = deps.budgetMs ?? TICK_BUDGET_MS;
@@ -58,6 +76,11 @@ export function createTickService(deps: TickDeps) {
       extensionNotUsed: true,
     });
 
+    const approveVerdict = transitionDeliverable("posted", "approve_on_silence", "tick", { reviewSilenceLimitElapsed: true });
+    const rejectVerdict = transitionDeliverable("fix_requested", "reject_on_silence", "tick", { fixSilenceLimitElapsed: true });
+    // Deliverables move only while the deal is active (the deal machine's confirm target).
+    const activeDeal = transitionDeal("awaiting_confirmation", "confirm", "creator", { withinConfirmationWindow: true });
+
     const plan: { step: StepName; run: () => Promise<number> }[] = [
       {
         step: "application_auto_close",
@@ -67,6 +90,71 @@ export function createTickService(deps: TickDeps) {
             from: closeVerdict.from,
             to: closeVerdict.to,
             cutoff: new Date(now.getTime() - APPLICATION_AUTO_CLOSE_DAYS * DAY_MS),
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        step: "deliverable_approve_on_silence",
+        run: async () => {
+          if (!approveVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no approve_on_silence transition");
+          const ids = await deps.deliverables.approveOnSilence({
+            from: approveVerdict.from,
+            to: approveVerdict.to,
+            cutoff: new Date(now.getTime() - DELIVERABLE_REVIEW_SILENCE_DAYS * DAY_MS),
+            dealStatus: activeDeal.to,
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        step: "deliverable_reject_on_silence",
+        run: async () => {
+          if (!rejectVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no reject_on_silence transition");
+          const ids = await deps.deliverables.rejectOnSilence({
+            from: rejectVerdict.from,
+            to: rejectVerdict.to,
+            cutoff: new Date(now.getTime() - DELIVERABLE_FIX_SILENCE_DAYS * DAY_MS),
+            dealStatus: activeDeal.to,
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        // Founder decision 3: YouTube posts only, through the official API; everything else stays
+        // creator-reported. Records what YouTube says; never changes a deliverable's status.
+        step: "youtube_live_check",
+        run: async () => {
+          if (!approveVerdict.ok || !rejectVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no review transitions");
+          if (!deps.liveCheck) return 0;
+          return runLiveChecks(deps.liveCheck, {
+            deliverableStatuses: [approveVerdict.from, rejectVerdict.from],
+            dealStatus: activeDeal.to,
+            limit,
+            requestId,
+          });
+        },
+      },
+      {
+        // F-45: a founder who has not answered an extension request in C-55 hours grants up to 3 days.
+        step: "extension_auto_grant",
+        run: async () => {
+          if (!activeDeal.ok) throw new Error("the deal machine has no confirm transition");
+          const ids = await deps.deliverables.autoGrantExtensions({
+            from: "requested",
+            to: "auto_granted",
+            cutoff: new Date(now.getTime() - EXTENSION_AUTO_GRANT_HOURS * HOUR_MS),
+            maxDays: EXTENSION_AUTO_GRANT_MAX_DAYS,
+            dealStatus: activeDeal.to,
             now,
             limit,
             requestId,
