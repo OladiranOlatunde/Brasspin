@@ -201,3 +201,10 @@ Edge cases: a typo in the address (the creator never gets the email; the founder
 |---|---|---|
 | Founder | Pending | |
 | Principal Software Architect | Drafted | 5 Dec 2026 |
+
+## Addendum, 7 December 2026: E-23 subject
+
+| PRD line | Current text | Proposed text | Why |
+|---|---|---|---|
+| 1814 (E-23) | "A bonus unlocked: $X (provisional)" with the meter | "Bonus reached: $X (provisional)" with the meter | FES-001 §19.4 bans "unlock(ed)" in product copy. The founder ruled on 7 December 2026 to reword the email. The PRD is **not** edited here; this row is the instruction for the change-control pass. The template in `src/server/emails/templates.ts` changes with PR #64 |
+
