@@ -25,7 +25,7 @@ CREATE TABLE "passes" (
 	CONSTRAINT "passes_amount_check" CHECK ("passes"."amount_cents" >= 0),
 	CONSTRAINT "passes_currency_check" CHECK ("passes"."currency" = 'USD'),
 	CONSTRAINT "passes_kind_columns_check" CHECK (("passes"."kind" = 'campaign' and "passes"."deal_limit" is not null and "passes"."founding_seat_number" is null and "passes"."ends_at" is null)
-        or ("passes"."kind" = 'founding_annual' and "passes"."deal_limit" is null and "passes"."offer_id" is null))
+        or ("passes"."kind" = 'founding_annual' and "passes"."deal_limit" is not null and "passes"."offer_id" is null))
 );
 --> statement-breakpoint
 ALTER TABLE "passes" ADD CONSTRAINT "passes_startup_id_startups_id_fk" FOREIGN KEY ("startup_id") REFERENCES "public"."startups"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
