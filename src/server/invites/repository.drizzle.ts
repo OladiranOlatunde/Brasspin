@@ -34,6 +34,7 @@ const inviteColumns = {
   lastSentAt: dealInvites.lastSentAt,
   acceptedDealId: dealInvites.acceptedDealId,
   createdAt: dealInvites.createdAt,
+  deliveryStatus: sql<string | null>`(select o.status from notifications_outbox o where o.idempotency_key = 'invite:' || "deal_invites"."id"::text || ':send:' || "deal_invites"."send_count"::text)`,
 };
 
 export function createDrizzleInviteRepository(db: Database): InviteRepository {
@@ -91,10 +92,14 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           termsSnapshot: dealInvites.termsSnapshot,
           canonVersion: dealInvites.canonVersion,
           acceptedByUserId: creators.userId,
+          founderName: users.name,
+          usageRights: offers.usageRights,
+          paymentSchedule: offers.payoutSchedule,
         })
         .from(dealInvites)
         .innerJoin(offers, eq(dealInvites.offerId, offers.id))
         .innerJoin(startups, eq(dealInvites.startupId, startups.id))
+        .leftJoin(users, eq(startups.ownerUserId, users.id))
         .leftJoin(deals, eq(dealInvites.acceptedDealId, deals.id))
         .leftJoin(creators, eq(deals.creatorId, creators.id))
         .where(eq(dealInvites.tokenHash, tokenHash))

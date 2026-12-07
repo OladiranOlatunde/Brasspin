@@ -115,8 +115,11 @@ export async function createTestDatabase(options: { migrate: boolean } = { migra
         for (const migration of migrations.slice(from, to)) {
           for (const statement of migration.statements) await owner.client.query(statement);
         }
-        const hasRole = await owner.client.query("select 1 from pg_roles where rolname = 'bp_app'");
-        if (hasRole.rowCount) {
+        // ALTER ROLE rewrites the role's row in pg_authid. It runs only the first time, while the role cannot log
+        // in yet: the password never changes, and repeating it for every test database only widened the window for
+        // "tuple concurrently updated" (seen in the Postgres log, always on this statement, in one test file per run).
+        const role = await owner.client.query("select rolcanlogin from pg_roles where rolname = 'bp_app'");
+        if (role.rowCount && !role.rows[0].rolcanlogin) {
           await owner.client.query(`alter role bp_app login password '${APP_ROLE_PASSWORD}'`);
         }
       } finally {
