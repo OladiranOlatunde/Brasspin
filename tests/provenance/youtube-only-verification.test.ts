@@ -25,8 +25,13 @@ import {
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/creator/deals", notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 
-const VERIFIED = DELIVERABLES_COPY["dv.ev.label.verified"]; // "Verified by YouTube"
-const REPORTED = DELIVERABLES_COPY["dv.ev.label.reported"]; // "Creator-reported"
+// Frontend's #130 replaced "Verified by YouTube" with a liveness label that carries its check date. Its claim is
+// narrower: the post was live on YouTube when we checked. The words are written out here so a copy edit that widens
+// the claim (verified, authentic, performance) fails this file instead of passing quietly.
+const LIVE = "Live on YouTube"; // "Live on YouTube, checked {date}"
+const REPORTED = DELIVERABLES_COPY["dv.ev.label.reported"]; // "Reported by creator"
+type Check = "live" | "not_live" | "unknown" | "none";
+const CHECKS: Check[] = ["live", "not_live", "unknown", "none"];
 const URLS: Record<PostPlatform, string> = {
   youtube: "https://www.youtube.com/watch?v=abc123",
   tiktok: "https://www.tiktok.com/@dana/video/1001",
@@ -35,60 +40,69 @@ const URLS: Record<PostPlatform, string> = {
   other: "https://example.com/post/1",
 };
 
-function deliverable(platform: PostPlatform, state: EvidenceState, views = 4200): Deliverable {
+function deliverable(platform: PostPlatform, state: EvidenceState, views = 4200, check: Check = "none"): Deliverable {
   const base = MOCK_DEAL.deliverables[0]!;
   return {
     ...base,
     state: "approved",
-    posts: [{ url: URLS[platform], platform, postedOn: "2026-11-20" }],
+    posts: [{ url: URLS[platform], platform, postedOn: "2026-11-20", ...(check === "none" ? {} : { liveCheck: { status: check, checkedOn: "2026-12-01" } }) }],
     evidence: { state, views, fileCount: 1, windowEndsOn: "2026-12-01", submittedOn: "2026-12-01" },
   };
 }
 const panel = (d: Deliverable) => renderToStaticMarkup(createElement(EvidencePanel, { dealId: "sample", startupName: "Pocketbook", deliverable: d }));
 
+// What a person reads: the markup with tags (and so class names and attributes) removed.
+const visibleText = (html: string) => html.replace(/<[^>]*>/g, " ");
+
 const NON_YOUTUBE = POST_PLATFORMS.filter((p) => p !== "youtube");
 
 describe("the label itself", () => {
-  it("'verified' is a status with a label; 'reported' is plain and never says verified", () => {
-    const verified = renderToStaticMarkup(createElement(EvidenceLabel, { kind: "verified" }));
+  it("'live' is a status that names YouTube and the check date; 'reported' is plain and never says live or verified", () => {
+    const live = renderToStaticMarkup(createElement(EvidenceLabel, { kind: "live", checkedOn: "2026-12-01" }));
     const reported = renderToStaticMarkup(createElement(EvidenceLabel, { kind: "reported" }));
-    expect(verified).toContain(VERIFIED);
+    expect(live).toContain(LIVE);
+    expect(live).toMatch(/checked/);
     expect(reported).toContain(REPORTED);
-    expect(reported.toLowerCase()).not.toContain("verified");
+    expect(reported.toLowerCase()).not.toMatch(/verified|live/);
   });
 
-  it("the verified wording names YouTube, so it cannot be true of any other platform", () => {
-    expect(VERIFIED).toMatch(/youtube/i);
+  it("the live wording names YouTube and claims liveness only: not ownership, views, authenticity or payment", () => {
+    const text = DELIVERABLES_COPY["dv.ev.label.live"];
+    expect(text).toMatch(/youtube/i);
+    expect(text.toLowerCase()).not.toMatch(/verified|views|authentic|genuine|owner|paid|performance/);
+    expect(DELIVERABLES_COPY["dv.ev.api_live"].toLowerCase()).toContain("we don't read view counts");
   });
 });
 
-describe("every platform and every evidence state: the word 'verified' appears only for YouTube read through the API", () => {
-  const cases = POST_PLATFORMS.flatMap((platform) => EVIDENCE_STATES.map((state) => [platform, state] as const));
+describe("every platform, evidence state and check verdict: 'Live on YouTube' only for a YouTube post the check found live", () => {
+  const all = POST_PLATFORMS.flatMap((platform) => EVIDENCE_STATES.flatMap((state) => CHECKS.map((check) => [platform, state, check] as const)));
 
-  // The four non-YouTube api_verified cases are the DEFECT pins below, so they are not repeated here.
-  it.each(cases.filter(([, state]) => state !== "api_verified"))(
-    "%s / %s never shows a verified label",
-    (platform, state) => {
-      const html = panel(deliverable(platform, state));
-      expect(html).not.toContain(VERIFIED);
-      expect(html.toLowerCase()).not.toMatch(/verified by/);
-    },
-  );
-
-  it("youtube / api_verified shows 'Verified by YouTube' exactly once, with the views", () => {
-    const html = panel(deliverable("youtube", "api_verified", 12430));
-    expect(html.split(VERIFIED).length - 1).toBe(1);
-    expect(html).toContain("12,430");
+  it.each(all)("%s / %s / check %s", (platform, state, check) => {
+    const html = panel(deliverable(platform, state, 4200, check));
+    // The only place the live label may appear: a YouTube post, state api_verified, verdict live.
+    const mayShowLive = platform === "youtube" && state === "api_verified" && check === "live";
+    expect(html.includes(LIVE), "live label").toBe(mayShowLive);
+    // The word "verified" is never shown to a person on this screen, whatever the platform or state.
+    expect(visibleText(html).toLowerCase()).not.toMatch(/verified/);
   });
 
-  // DEFECT. EvidencePanel branches on evidence.state alone. If the backend (or mock data) ever hands it
-  // state "api_verified" for a non-YouTube post, the screen prints "Verified by YouTube" over a TikTok, Instagram,
-  // X or other post. The only guard today is that no code path produces that combination; the UI does not enforce
-  // the founder rule. Fix: the verified branch must also require posts[0].platform === "youtube" (or the backend
-  // contract must make the pair unrepresentable).
-  it.fails.each(NON_YOUTUBE)("DEFECT: %s with evidence state api_verified must not render 'Verified by YouTube'", (platform) => {
-    const html = panel(deliverable(platform, "api_verified"));
-    expect(html).not.toContain(VERIFIED);
+  it("youtube / api_verified / live shows the label once, with the check date, and no view count", () => {
+    const html = panel(deliverable("youtube", "api_verified", 12430, "live"));
+    expect(html.split(LIVE).length - 1).toBe(1);
+    expect(html).toMatch(/checked/);
+    expect(html).not.toContain("12,430");
+  });
+
+  it.each(["not_live", "unknown", "none"] as const)("youtube / api_verified with check %s is shown as reported by the creator", (check) => {
+    const html = panel(deliverable("youtube", "api_verified", 4200, check));
+    expect(html).toContain(REPORTED);
+    expect(html).not.toContain(LIVE);
+  });
+
+  it.each(NON_YOUTUBE)("%s / api_verified, even with a live verdict attached, is reported and never live", (platform) => {
+    const html = panel(deliverable(platform, "api_verified", 4200, "live"));
+    expect(html).toContain(REPORTED);
+    expect(html).not.toContain(LIVE);
   });
 });
 
@@ -103,25 +117,24 @@ describe("creator-reported platforms say so in the UI (founder decision 3)", () 
     for (const platform of POST_PLATFORMS) {
       const html = panel(deliverable(platform, "creator_submitted"));
       expect(html, platform).toContain(REPORTED);
-      expect(html, platform).not.toContain(VERIFIED);
+      expect(html, platform).not.toContain(LIVE);
       expect(html, platform).toMatch(/accept or exclude/);
     }
   });
 
-  it("the sample deal never marks a non-YouTube post's numbers as verified", () => {
+  it("the sample deal never shows a live label on a non-YouTube post", () => {
     for (const d of MOCK_DEAL.deliverables) {
-      const platform = d.posts[0]?.platform;
-      if (d.evidence?.state === "api_verified") expect(platform, `deliverable ${d.n}`).toBe("youtube");
+      for (const post of d.posts) if (post.liveCheck?.status === "live") expect(post.platform, `deliverable ${d.n}`).toBe("youtube");
     }
   });
 });
 
-describe("a YouTube failure falls back to creator-reported, never to verified", () => {
+describe("a YouTube failure falls back to creator-reported, never to live", () => {
   it("api_retrying and creator_may_add never show the verified label and name the fallback", () => {
     const retrying = panel(deliverable("youtube", "api_retrying"));
     const may = panel(deliverable("youtube", "creator_may_add"));
-    expect(retrying).not.toContain(VERIFIED);
-    expect(may).not.toContain(VERIFIED);
+    expect(retrying).not.toContain(LIVE);
+    expect(may).not.toContain(LIVE);
     expect(retrying).toMatch(/keep trying every hour/);
     expect(may).toMatch(/add your own numbers/);
   });
