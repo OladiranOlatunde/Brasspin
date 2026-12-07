@@ -7,6 +7,7 @@ import { FOUNDER_COPY } from "./founder-dashboard";
 import { APPLY_COPY } from "./apply";
 import { AUTH_COPY } from "./auth";
 import { MARKETING_COPY } from "./marketing";
+import { PRICING_COPY } from "./pricing";
 import { OFFER_BUILDER_COPY } from "./offer-builder";
 import { OFFERS_COPY } from "./offers";
 import { SHELL_COPY } from "./shell";
@@ -23,6 +24,7 @@ const entries = [
   ...Object.entries(APPLY_COPY),
   ...Object.entries(AUTH_COPY),
   ...Object.entries(MARKETING_COPY),
+  ...Object.entries(PRICING_COPY),
   ...Object.entries(SHELL_COPY),
   ...Object.entries(OFFER_BUILDER_COPY),
   ...Object.entries(OFFERS_COPY),

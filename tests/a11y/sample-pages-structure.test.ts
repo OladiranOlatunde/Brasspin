@@ -8,6 +8,7 @@ import { auditDocument } from "../../e2e/helpers/audit-document";
 
 import MarketingLayout from "@/app/(marketing)/layout";
 import HomePage from "@/app/(marketing)/page";
+import PricingPage from "@/app/(marketing)/pricing/page";
 import PublicLayout from "@/app/(public)/layout";
 import PublicNotFound from "@/app/(public)/not-found";
 import OffersPage from "@/app/(public)/offers/page";
@@ -90,6 +91,7 @@ const KNOWN_DEFECTS: Record<string, string> = {
 
 const CASES: Case[] = [
   ["marketing home", () => pageIn(MarketingLayout, createElement(HomePage))],
+  ["pricing (pilot)", () => pageIn(MarketingLayout, createElement(PricingPage))],
   ["board", async () => pageIn(PublicLayout, await OffersPage(noParams))],
   ["board, filtered to nothing", async () => pageIn(PublicLayout, await OffersPage({ searchParams: Promise.resolve({ format: "no-such-format" }) }))],
   ["offer, live", async () => pageIn(PublicLayout, await OfferPage(slugParams("northwind-notes-launch-video")))],
