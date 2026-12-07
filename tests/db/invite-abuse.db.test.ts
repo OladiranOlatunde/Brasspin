@@ -204,14 +204,25 @@ describe("token guessing", () => {
     expect(lookups).toBe(before + 1);
   });
 
-  it("generated tokens are 22 url-safe characters and 20,000 of them never collide", () => {
+  it("generated tokens are url-safe and 20,000 of them never collide", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 20_000; i += 1) {
       const token = newInviteToken();
-      expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
       seen.add(token);
     }
     expect(seen.size).toBe(20_000);
+  });
+
+  // Founder ruling 7 Dec 2026: 256-bit token (32 random bytes, 43 base64url characters) and a 7-day expiry.
+  // The numbers here are written out, not read from constants.ts, so a wrong constant cannot agree with itself.
+  // Both flip to plain `it` when Backend changes INVITE_TOKEN_BYTES and INVITE_TTL_DAYS.
+  it.fails("RULING: tokens are 256-bit: 43 url-safe characters (code still makes 22)", () => {
+    for (let i = 0; i < 100; i += 1) expect(newInviteToken()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it.fails("RULING: an invite lives 7 days (code still says 14)", () => {
+    expect(INVITE_TTL_DAYS).toBe(7);
   });
 
   it("each client address gets the configured number of lookups a minute, then 429 with Retry-After; another address is unaffected", async () => {
