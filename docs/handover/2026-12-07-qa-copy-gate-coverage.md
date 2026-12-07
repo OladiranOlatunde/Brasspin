@@ -12,13 +12,14 @@
 - `pnpm exec vitest run tests/invariants/copy-gate-coverage.test.ts`: 1 file, 1455 tests passed.
 - Mutation: prefixed one `receipts.ts` string with a banned hype word. The new test failed on that key; `copy.test.ts` did not (it does not list that file). File restored.
 - `pnpm exec eslint` on the new file and `pnpm typecheck`: clean.
-- No existing copy failed the gate, so no content defect was found. The gap was structural.
+- When first run, no existing copy failed: the gap was structural. After `main` gained Frontend's invite copy (`src/components/copy/invites.ts`), the new gate failed CI on one key: `invite.terms.views.best` = "Views are counted on your best deliverable only." contains the banned word "best". It states a rule rather than a boast, but the word is on the list. I did not loosen the gate: the key is listed in `KNOWN` inside the test and runs as an expected failure with the reason. It flips when the wording changes (the test also fails if the key disappears from the copy without being removed from the list).
+- `pnpm lint` clean, `pnpm typecheck` clean, the new file: 1648 passed, 1 expected fail.
 
 ## Open issues and risks
 Copy that lives outside `src/components/copy` (page files with inline strings, `src/content` once it exists) is still not reached. The hype-word list is the one in `banned-words.test-utils.ts`.
 
 ## Decisions needed
-None.
+Frontend and Content: reword `invite.terms.views.best`, or the founder decides that "best" is allowed when it states a rule (then the word list changes in one place, `banned-words.test-utils.ts`).
 
 ## Next steps
 When Frontend's pricing and invite copy lands (#138) it is covered automatically; confirm the run shows its keys.
