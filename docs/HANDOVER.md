@@ -94,6 +94,22 @@ Seven endpoints under `/api/v1/deliverables/{id}/`: `draft`, `draft/approve`, `d
 
 **Not built here:** the deal moving `active` to `measuring` (`deliverables_finished`) and `settle_after`, which belong with the statement work (T8). Overdue flagging and lapse (T3, T4, `lapse_*` events), reminders (T2), and the founder-caused-delay due-date extension. Evidence and reported metrics (US-09) and extension requests (F-45) are the next PRs.
 
+## 5 Dec 2026: B9 F-45 deadline extension requests (Claude Code, Backend Engineer)
+
+Three endpoints under `/api/v1/deliverables/{id}/extension`: `POST` (creator, body `{days}` 1 to 7), `POST .../accept` and `POST .../decline` (founder). One request per deliverable (the table's unique key). Accept adds the days asked for to `deliverables.due_at`; decline changes nothing. Nobody gets a reliability event. A new tick step `extension_auto_grant` (placed after the two deliverable silence steps) moves requests older than 48 hours (C-55) to `auto_granted` and adds `min(asked, 3)` days. Every change is one CTE (status move, due date, audit row), gated on the deal being active; the auto-grant locks rows with SKIP LOCKED. The PRD gives no routes for this; the three above are mine.
+
+**Defaults taken (not in the PRD):**
+1. "up to C-54 days before the due date" is read as: the request must be made while the due date is still in the future, and C-54 (7) caps how many days can be asked for (the table's check agrees: 1 to 7).
+2. A request is allowed only while the work is not yet posted (`pending`, `draft_submitted`, `changes_requested`, `draft_approved`). After posting, an extension has nothing to extend.
+3. A founder may still decide a pending request after the due date has passed; the days are added to the original due date. The auto-grant works the same way.
+4. A declined or granted request cannot be asked again (one per deliverable, whatever became of it). Repeating the same decision is a 200 that changes nothing; the opposite decision is a 409.
+5. The 3-day auto-grant cap has no C-number (it is in F-45's text): `EXTENSION_AUTO_GRANT_MAX_DAYS`.
+6. Extension days are added to `due_at`, not counted from the day of the decision.
+
+**Not built here:** the founder-caused-delay due-date extension (T4/T20 family), overdue flagging and lapse (T3/T4), and the reminder to the founder that a request is waiting. The notices need the outbox (emails lane). The creator and founder screens need an action each (frontend lane): there is no GET for the request yet; `409` bodies carry `extension_status`.
+
+**Tests:** handler tests (fake repository) for the request, bounds, one-per-deliverable, past due, posted, inactive deal, roles, accept, double accept, decline, race; real-Postgres tests as `bp_app` for the SQL (one stored, simultaneous requests, gates, accept once, decline, deal not active, auto-grant with the 48-hour cutoff, 3-day cap, SYSTEM audit, limit, re-run). Tick service test checks the cutoff, cap and deal status passed to the step.
+
 # Handover
 
 ## 2026-12-05 — PR #75 apply form completion (US-04, R21–R23)

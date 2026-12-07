@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EXTENSION_MAX_DAYS } from "@/config/constants";
 import { POST_PLATFORMS, type PostPlatform } from "@/server/domain/enums";
 
 // Inputs of the deliverable endpoints (PRD US-06, 10.6.3). Pure.
@@ -77,7 +78,12 @@ export const postInputSchema = z.strictObject({
 export const changesInputSchema = z.strictObject({ note });
 // A fix request may come with or without a note.
 export const fixInputSchema = z.strictObject({ note: note.optional() });
+// F-45: a whole number of days, 1 up to C-54.
+export const extensionInputSchema = z.strictObject({
+  days: z.number().int("Use a whole number of days.").min(1, "Ask for at least 1 day.").max(EXTENSION_MAX_DAYS, `You can ask for up to ${EXTENSION_MAX_DAYS} days.`),
+});
 export const emptyInputSchema = z.strictObject({});
 
+export type ExtensionInput = z.infer<typeof extensionInputSchema>;
 export type DraftInput = z.infer<typeof draftInputSchema>;
 export type PostInput = z.infer<typeof postInputSchema>;

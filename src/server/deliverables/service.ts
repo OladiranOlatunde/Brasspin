@@ -1,7 +1,9 @@
+import { EXTENSION_MAX_DAYS } from "@/config/constants";
 import {
   isValidDraftUrl,
   isValidPostUrl,
   type DraftInput,
+  type ExtensionInput,
   type PostInput,
 } from "@/server/domain/deliverable-input";
 import type { ValidationDetail } from "@/server/domain/offer-input";
@@ -31,6 +33,7 @@ export type DeliverableServiceDeps = {
 };
 
 export type DeliverableView = { deliverable_id: string; status: string };
+export type ExtensionView = { deliverable_id: string; extension_status: string; requested_days: number; due_at: string };
 export type PostedView = DeliverableView & { post_id: string; owner_verified: boolean };
 
 const fail = (code: ApiErrorCode, message: string, details?: unknown, extra?: Record<string, unknown>): ServiceFailure => ({
@@ -50,6 +53,10 @@ const ACTIVE_DEAL = (() => {
   if (!verdict.ok) throw new Error("the deal machine has no confirm transition");
   return verdict.to;
 })();
+
+// Deliverables whose work is not yet posted: the only ones an extension can still help (F-45
+// "before the due date"). Read from the machine's own statuses, not typed in again.
+const NOT_YET_POSTED = ["pending", "draft_submitted", "changes_requested", "draft_approved"] as const;
 
 export function createDeliverableService(deps: DeliverableServiceDeps) {
   const { repo } = deps;
@@ -79,6 +86,81 @@ export function createDeliverableService(deps: DeliverableServiceDeps) {
       status: now?.status ?? ctx.status,
     });
   };
+
+  // ---- extension requests (F-45) ----
+
+  const extensionView = (ctx: DeliverableContext, status: string, days: number, dueAt: Date): ExtensionView => ({
+    deliverable_id: ctx.deliverableId,
+    extension_status: status,
+    requested_days: days,
+    due_at: dueAt.toISOString(),
+  });
+
+  async function requestExtension(userId: string, id: string, input: ExtensionInput, requestId: string): Promise<ServiceResult<ExtensionView>> {
+    const loaded = await load(userId, id, "creator");
+    if (!loaded.ok) return loaded;
+    const ctx = loaded.value;
+    if (input.days < 1 || input.days > EXTENSION_MAX_DAYS || !Number.isInteger(input.days)) {
+      return invalid("days", "range", `Ask for between 1 and ${EXTENSION_MAX_DAYS} days.`);
+    }
+    // Double click, or a second try: one request per deliverable, whatever became of the first.
+    const existing = await repo.findExtension(id);
+    if (existing) {
+      return fail("state_conflict", "You have already asked for more time on this deliverable. Each one gets a single request.", undefined, {
+        allowed: [],
+        extension_status: existing.status,
+      });
+    }
+    if (!(NOT_YET_POSTED as readonly string[]).includes(ctx.status)) {
+      return conflict(ctx, "take an extension");
+    }
+    const now = deps.now();
+    if (ctx.dueAt.getTime() <= now.getTime()) {
+      return fail("state_conflict", "The due date has passed, so it is too late to ask for more time. Message the founder instead.", undefined, { allowed: [] });
+    }
+    const done = await repo.requestExtension({
+      deliverableId: id,
+      extensionId: deps.newId(),
+      days: input.days,
+      now,
+      eligibleStatuses: NOT_YET_POSTED,
+      dealStatus: ACTIVE_DEAL,
+      actorUserId: userId,
+      requestId,
+    });
+    if (!done) return changed(ctx);
+    return ok(extensionView(ctx, "requested", input.days, ctx.dueAt));
+  }
+
+  // Accept grants the days asked for; decline grants none. No reliability event either way.
+  async function decideExtension(userId: string, id: string, accept: boolean, requestId: string): Promise<ServiceResult<ExtensionView>> {
+    const loaded = await load(userId, id, "founder");
+    if (!loaded.ok) return loaded;
+    const ctx = loaded.value;
+    const existing = await repo.findExtension(id);
+    if (!existing) return fail("not_found", "There is no extension request on this deliverable.");
+    const to = accept ? "granted" : "declined";
+    // Double click: the same decision again changes nothing.
+    if (existing.status === to) return ok(extensionView(ctx, to, existing.requestedDays, ctx.dueAt));
+    if (existing.status !== "requested") {
+      return fail("state_conflict", `This request was already ${existing.status.replace("_", " ")}.`, undefined, {
+        allowed: [],
+        extension_status: existing.status,
+      });
+    }
+    const dueAt = await repo.decideExtension({
+      deliverableId: id,
+      from: "requested",
+      to,
+      grantDays: accept ? existing.requestedDays : 0,
+      dealStatus: ACTIVE_DEAL,
+      now: deps.now(),
+      actorUserId: userId,
+      requestId,
+    });
+    if (!dueAt) return changed(ctx);
+    return ok(extensionView(ctx, to, existing.requestedDays, dueAt));
+  }
 
   // ---- creator ----
 
@@ -243,6 +325,9 @@ export function createDeliverableService(deps: DeliverableServiceDeps) {
   }
 
   return {
+    requestExtension,
+    acceptExtension: (userId: string, id: string, requestId: string) => decideExtension(userId, id, true, requestId),
+    declineExtension: (userId: string, id: string, requestId: string) => decideExtension(userId, id, false, requestId),
     submitDraft,
     logPost,
     resubmit,

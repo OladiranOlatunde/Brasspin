@@ -232,3 +232,141 @@ describe("silence jobs (SQL as bp_app)", () => {
     expect(first).toHaveLength(2);
   });
 });
+
+describe("extension requests (SQL as bp_app, F-45)", () => {
+  const extensionOf = async (deliverableId: string) =>
+    (await owner.client.query("select status, requested_days, decided_at from deadline_extensions where deliverable_id = $1", [deliverableId])).rows[0];
+  const dueOf = async (deliverableId: string) =>
+    (await owner.client.query("select due_at from deliverables where id = $1", [deliverableId])).rows[0].due_at as Date;
+  const audits = async (deliverableId: string, like: string) =>
+    (await owner.client.query("select actor_kind from audit_log where entity_id = $1 and action like $2", [deliverableId, like])).rows;
+  const request = (deliverableId: string, days: number, at = NOW) =>
+    repo().requestExtension({
+      deliverableId,
+      extensionId: id(),
+      days,
+      now: at,
+      eligibleStatuses: ["pending", "draft_submitted", "changes_requested", "draft_approved"],
+      dealStatus: "active",
+      actorUserId: CREATOR_USER,
+      requestId: "r",
+    });
+
+  it("stores one request and one audit row; a second changes nothing", async () => {
+    const { deliverableId } = await seed();
+    expect(await request(deliverableId, 3)).toBe(true);
+    expect(await request(deliverableId, 5)).toBe(false);
+    expect(await extensionOf(deliverableId)).toMatchObject({ status: "requested", requested_days: 3 });
+    expect(await audits(deliverableId, "deliverable.extension_requested")).toHaveLength(1);
+  });
+
+  it("two simultaneous requests: exactly one stored", async () => {
+    const { deliverableId } = await seed();
+    const results = await Promise.all([request(deliverableId, 2), request(deliverableId, 6)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await audits(deliverableId, "deliverable.extension_requested")).toHaveLength(1);
+  });
+
+  it("is refused when the due date has passed, the work is posted, or the deal is not active", async () => {
+    const late = await seed();
+    expect(await request(late.deliverableId, 2, new Date(NOW.getTime() + 11 * DAY))).toBe(false);
+    const posted = await seed({ status: "posted" });
+    expect(await request(posted.deliverableId, 2)).toBe(false);
+    const cancelled = await seed({ dealStatus: "cancelled" });
+    expect(await request(cancelled.deliverableId, 2)).toBe(false);
+    for (const row of [late, posted, cancelled]) {
+      expect(await extensionOf(row.deliverableId)).toBeUndefined();
+      expect(await audits(row.deliverableId, "deliverable.extension%")).toHaveLength(0);
+    }
+  });
+
+  it("the database refuses 0 and 8 days", async () => {
+    const { deliverableId } = await seed();
+    await expect(request(deliverableId, 8)).rejects.toThrow();
+    await expect(request(deliverableId, 0)).rejects.toThrow();
+  });
+
+  it("accepting adds the days to due_at once; a repeat or a decline afterwards changes nothing", async () => {
+    const { deliverableId } = await seed();
+    const before = await dueOf(deliverableId);
+    await request(deliverableId, 4);
+    const decide = (to: string, grantDays: number) =>
+      repo().decideExtension({ deliverableId, from: "requested", to, grantDays, dealStatus: "active", now: NOW, actorUserId: USER_A, requestId: "d" });
+    expect(await decide("granted", 4)).toEqual(new Date(before.getTime() + 4 * DAY));
+    expect(await decide("granted", 4)).toBeNull();
+    expect(await decide("declined", 0)).toBeNull();
+    expect(await dueOf(deliverableId)).toEqual(new Date(before.getTime() + 4 * DAY));
+    expect(await extensionOf(deliverableId)).toMatchObject({ status: "granted" });
+    expect(await audits(deliverableId, "deliverable.extension_granted")).toHaveLength(1);
+  });
+
+  it("declining leaves due_at alone", async () => {
+    const { deliverableId } = await seed();
+    const before = await dueOf(deliverableId);
+    await request(deliverableId, 4);
+    const due = await repo().decideExtension({ deliverableId, from: "requested", to: "declined", grantDays: 0, dealStatus: "active", now: NOW, actorUserId: USER_A, requestId: "d" });
+    expect(due).toEqual(before);
+    expect(await extensionOf(deliverableId)).toMatchObject({ status: "declined" });
+  });
+
+  it("deciding is refused while the deal is not active", async () => {
+    const { deliverableId, dealId } = await seed();
+    await request(deliverableId, 4);
+    await owner.client.query("update deals set status = 'cancelled' where id = $1", [dealId]);
+    const due = await repo().decideExtension({ deliverableId, from: "requested", to: "granted", grantDays: 4, dealStatus: "active", now: NOW, actorUserId: USER_A, requestId: "d" });
+    expect(due).toBeNull();
+    expect(await extensionOf(deliverableId)).toMatchObject({ status: "requested" });
+  });
+
+  it("auto-grant: requests older than the cutoff get min(asked, 3) days, system-audited, no reliability row; newer ones wait", async () => {
+    const old5 = await seed();
+    const old2 = await seed();
+    const fresh = await seed();
+    const wrongDeal = await seed({ dealStatus: "cancelled" });
+    const longAgo = new Date(NOW.getTime() - 3 * DAY);
+    await request(old5.deliverableId, 5, longAgo);
+    await request(old2.deliverableId, 2, longAgo);
+    await request(fresh.deliverableId, 5, new Date(NOW.getTime() - DAY));
+    // The deal went inactive after the request was made.
+    await owner.client.query(
+      "insert into deadline_extensions (id, deliverable_id, requested_days, status, requested_at) values ($1, $2, 5, 'requested', $3)",
+      [id(), wrongDeal.deliverableId, longAgo],
+    );
+    const dues = { old5: await dueOf(old5.deliverableId), old2: await dueOf(old2.deliverableId), fresh: await dueOf(fresh.deliverableId) };
+    const change = {
+      from: "requested",
+      to: "auto_granted",
+      cutoff: new Date(NOW.getTime() - 2 * DAY),
+      maxDays: 3,
+      dealStatus: "active",
+      now: NOW,
+      limit: 50,
+      requestId: "tick",
+    };
+    const moved = await repo().autoGrantExtensions(change);
+    expect(moved.sort()).toEqual([old5.deliverableId, old2.deliverableId].sort());
+    expect(await dueOf(old5.deliverableId)).toEqual(new Date(dues.old5.getTime() + 3 * DAY));
+    expect(await dueOf(old2.deliverableId)).toEqual(new Date(dues.old2.getTime() + 2 * DAY));
+    expect(await dueOf(fresh.deliverableId)).toEqual(dues.fresh);
+    expect(await extensionOf(old5.deliverableId)).toMatchObject({ status: "auto_granted" });
+    expect(await extensionOf(fresh.deliverableId)).toMatchObject({ status: "requested" });
+    expect(await extensionOf(wrongDeal.deliverableId)).toMatchObject({ status: "requested" });
+    expect(await audits(old5.deliverableId, "deliverable.extension_auto_granted")).toEqual([{ actor_kind: "system" }]);
+    // Run again: nothing left to do.
+    expect(await repo().autoGrantExtensions(change)).toEqual([]);
+    expect(await dueOf(old5.deliverableId)).toEqual(new Date(dues.old5.getTime() + 3 * DAY));
+    const reliability = await owner.client.query("select count(*)::int as n from reliability_events");
+    expect(reliability.rows[0].n).toBe(0);
+  });
+
+  it("the limit caps one run, and the rest wait for the next", async () => {
+    const rows = [await seed(), await seed(), await seed()];
+    for (const row of rows) await request(row.deliverableId, 2, new Date(NOW.getTime() - 3 * DAY));
+    const run = () =>
+      repo().autoGrantExtensions({ from: "requested", to: "auto_granted", cutoff: new Date(NOW.getTime() - 2 * DAY), maxDays: 3, dealStatus: "active", now: NOW, limit: 2, requestId: "t" });
+    const first = await run();
+    const second = await run();
+    expect(first).toHaveLength(2);
+    expect(second).toHaveLength(1);
+  });
+});

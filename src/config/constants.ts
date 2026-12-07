@@ -96,6 +96,13 @@ export const TICK_BATCH_SIZE = 200;
 export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
 export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
 
+// F-45 (C-54, C-55): a creator may ask once per deliverable for up to 7 more days. A founder who
+// does not answer within 48 hours auto-grants up to 3 days. The 3 is written in F-45's text and has
+// no C-number.
+export const EXTENSION_MAX_DAYS = 7;
+export const EXTENSION_AUTO_GRANT_HOURS = 48;
+export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
 // How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
 // C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
 export const RETURN_TO_TTL_MINUTES = 60;

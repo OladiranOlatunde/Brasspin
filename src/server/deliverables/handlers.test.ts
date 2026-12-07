@@ -292,3 +292,114 @@ describe("founder approval, fix, and resubmission", () => {
     expect(repo.deliverables.get(D)?.status).toBe("approved");
   });
 });
+
+describe("extension requests (F-45)", () => {
+  const ask = (days: unknown = 3) => build().requestExtension(post("extension", { days }), D);
+  const decide = (verb: "accept" | "decline") =>
+    verb === "accept" ? build().acceptExtension(post("extension/accept"), D) : build().declineExtension(post("extension/decline"), D);
+
+  it("the creator asks: 201, stored as requested, audited, due date unchanged", async () => {
+    const response = await ask(3);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ deliverable_id: D, extension_status: "requested", requested_days: 3, due_at: "2026-12-20T00:00:00.000Z" });
+    expect(repo.extensions.get(D)).toMatchObject({ status: "requested", requestedDays: 3 });
+    expect(repo.audit.map((entry) => entry.action)).toEqual(["deliverable.extension_requested"]);
+  });
+
+  it("refuses 0, 8, a fraction, a string and an unknown field", async () => {
+    for (const days of [0, 8, 1.5, "3", -1]) expect((await ask(days)).status).toBe(422);
+    expect((await build().requestExtension(post("extension", { days: 2, reason: "x" }), D)).status).toBe(422);
+    expect(repo.extensions.size).toBe(0);
+  });
+
+  it("one request per deliverable: a second is a 409 and stores nothing new", async () => {
+    await ask(3);
+    const second = await ask(5);
+    expect(second.status).toBe(409);
+    expect(repo.extensions.get(D)?.requestedDays).toBe(3);
+    expect(repo.audit).toHaveLength(1);
+  });
+
+  it("a declined request cannot be repeated", async () => {
+    await ask(3);
+    signedIn = FOUNDER;
+    await decide("decline");
+    signedIn = CREATOR;
+    expect((await ask(2)).status).toBe(409);
+  });
+
+  it("is refused once the due date has passed, and once the work is posted", async () => {
+    repo.add(context({ dueAt: new Date(NOW.getTime() - 1) }));
+    expect((await ask(2)).status).toBe(409);
+    repo.add(context({ status: "posted" }));
+    expect((await ask(2)).status).toBe(409);
+    expect(repo.extensions.size).toBe(0);
+  });
+
+  it("is refused while the deal is not active", async () => {
+    repo.add(context({ dealStatus: "cancelled" }));
+    expect((await ask(2)).status).toBe(409);
+  });
+
+  it("only the creator asks; the founder gets 403, a stranger 404, a signed-out visitor 401", async () => {
+    signedIn = FOUNDER;
+    expect((await ask(2)).status).toBe(403);
+    signedIn = STRANGER;
+    expect((await ask(2)).status).toBe(404);
+    signedIn = null;
+    expect((await ask(2)).status).toBe(401);
+  });
+
+  it("the founder accepts: the days are added to the due date, nothing else changes", async () => {
+    await ask(4);
+    signedIn = FOUNDER;
+    const response = await decide("accept");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ extension_status: "granted", requested_days: 4, due_at: "2026-12-24T00:00:00.000Z" });
+    expect(repo.deliverables.get(D)?.dueAt).toEqual(new Date("2026-12-24T00:00:00.000Z"));
+    expect(repo.deliverables.get(D)?.status).toBe("pending");
+  });
+
+  it("accepting twice adds the days once", async () => {
+    await ask(4);
+    signedIn = FOUNDER;
+    await decide("accept");
+    const again = await decide("accept");
+    expect(again.status).toBe(200);
+    expect(repo.deliverables.get(D)?.dueAt).toEqual(new Date("2026-12-24T00:00:00.000Z"));
+    expect(repo.audit.filter((entry) => entry.action === "deliverable.extension_granted")).toHaveLength(1);
+  });
+
+  it("the founder declines: the due date stays, and a later accept is a 409", async () => {
+    await ask(4);
+    signedIn = FOUNDER;
+    const response = await decide("decline");
+    expect(await response.json()).toMatchObject({ extension_status: "declined", due_at: "2026-12-20T00:00:00.000Z" });
+    expect((await decide("accept")).status).toBe(409);
+    expect(repo.deliverables.get(D)?.dueAt).toEqual(new Date("2026-12-20T00:00:00.000Z"));
+  });
+
+  it("deciding with no request is a 404; the creator cannot decide; a stranger gets 404", async () => {
+    signedIn = FOUNDER;
+    expect((await decide("accept")).status).toBe(404);
+    await (async () => {
+      signedIn = CREATOR;
+      await ask(2);
+    })();
+    expect((await decide("accept")).status).toBe(403);
+    signedIn = STRANGER;
+    expect((await decide("accept")).status).toBe(404);
+    expect(repo.extensions.get(D)?.status).toBe("requested");
+  });
+
+  it("a request that loses a race with the deliverable moving on is a 409 and stores nothing", async () => {
+    const row = repo.deliverables.get(D);
+    const original = repo.requestExtension.bind(repo);
+    repo.requestExtension = async (request) => {
+      if (row) repo.deliverables.set(D, { ...row, status: "posted" });
+      return original(request);
+    };
+    expect((await ask(2)).status).toBe(409);
+    expect(repo.extensions.size).toBe(0);
+  });
+});

@@ -1,8 +1,12 @@
 import { UniqueViolation } from "@/server/offers/repository";
 import type {
+  AutoGrantChange,
   DeliverableChange,
   DeliverableContext,
   DeliverableRepository,
+  ExtensionDecision,
+  ExtensionRecord,
+  ExtensionRequest,
   SilenceChange,
 } from "@/server/deliverables/repository";
 
@@ -16,6 +20,7 @@ export class FakeDeliverableRepository implements DeliverableRepository {
   readonly deliverables = new Map<string, DeliverableContext & { approvedAt: Date | null }>();
   readonly posts = new Map<string, FakePost[]>();
   readonly audit: { action: string; entityId: string; actorUserId: string | null; after: Record<string, unknown> }[] = [];
+  readonly extensions = new Map<string, ExtensionRecord>();
   applyCalls = 0;
   // Runs before applyChange applies, so a test can slip a competing change in first.
   beforeApply: (() => void) | null = null;
@@ -90,6 +95,45 @@ export class FakeDeliverableRepository implements DeliverableRepository {
       this.deliverables.set(row.deliverableId, { ...row, status: change.to });
       this.audit.push({ action: "deliverable.reject_on_silence", entityId: row.deliverableId, actorUserId: null, after: { status: change.to } });
       moved.push(row.deliverableId);
+    }
+    return moved;
+  }
+
+  async findExtension(deliverableId: string): Promise<ExtensionRecord | null> {
+    return this.extensions.get(deliverableId) ?? null;
+  }
+
+  async requestExtension(request: ExtensionRequest): Promise<boolean> {
+    const row = this.deliverables.get(request.deliverableId);
+    if (!row || !request.eligibleStatuses.includes(row.status) || row.dealStatus !== request.dealStatus) return false;
+    if (row.dueAt.getTime() <= request.now.getTime() || this.extensions.has(request.deliverableId)) return false;
+    this.extensions.set(request.deliverableId, { status: "requested", requestedDays: request.days, requestedAt: request.now, decidedAt: null });
+    this.audit.push({ action: "deliverable.extension_requested", entityId: request.deliverableId, actorUserId: request.actorUserId, after: { requested_days: request.days } });
+    return true;
+  }
+
+  async decideExtension(decision: ExtensionDecision): Promise<Date | null> {
+    const row = this.deliverables.get(decision.deliverableId);
+    const extension = this.extensions.get(decision.deliverableId);
+    if (!row || !extension || extension.status !== decision.from || row.dealStatus !== decision.dealStatus) return null;
+    const dueAt = new Date(row.dueAt.getTime() + decision.grantDays * 86_400_000);
+    this.extensions.set(decision.deliverableId, { ...extension, status: decision.to, decidedAt: decision.now });
+    this.deliverables.set(decision.deliverableId, { ...row, dueAt });
+    this.audit.push({ action: `deliverable.extension_${decision.to}`, entityId: decision.deliverableId, actorUserId: decision.actorUserId, after: { granted_days: decision.grantDays } });
+    return dueAt;
+  }
+
+  async autoGrantExtensions(change: AutoGrantChange): Promise<string[]> {
+    const moved: string[] = [];
+    for (const [deliverableId, extension] of this.extensions) {
+      const row = this.deliverables.get(deliverableId);
+      if (!row || extension.status !== change.from || row.dealStatus !== change.dealStatus) continue;
+      if (extension.requestedAt.getTime() > change.cutoff.getTime()) continue;
+      const days = Math.min(extension.requestedDays, change.maxDays);
+      this.extensions.set(deliverableId, { ...extension, status: change.to, decidedAt: change.now });
+      this.deliverables.set(deliverableId, { ...row, dueAt: new Date(row.dueAt.getTime() + days * 86_400_000) });
+      this.audit.push({ action: "deliverable.extension_auto_granted", entityId: deliverableId, actorUserId: null, after: { granted_days: days } });
+      moved.push(deliverableId);
     }
     return moved;
   }
