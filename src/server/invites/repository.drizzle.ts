@@ -215,6 +215,10 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           where id = ${input.inviteId}::uuid and offer_id = ${input.offerId}::uuid and status = 'pending'
           returning id
         ),
+        blanked as (
+          update notifications_outbox set payload = '{}'::jsonb
+          from moved where notifications_outbox.idempotency_key like 'invite:' || moved.id::text || ':send:%'
+        ),
         logged as (
           insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
           select ${input.audit.actorUserId}::uuid, ${input.audit.actorKind}, ${input.audit.action}, 'deal_invite', moved.id,
@@ -342,6 +346,10 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           from due where deal_invites.id = due.id and deal_invites.status = 'pending'
           returning deal_invites.id
         ),
+        blanked as (
+          update notifications_outbox set payload = '{}'::jsonb
+          from moved where notifications_outbox.idempotency_key like 'invite:' || moved.id::text || ':send:%'
+        ),
         logged as (
           insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
           select null, 'system', 'invite.expire', 'deal_invite', moved.id,
@@ -351,6 +359,11 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
         select id from moved
       `);
       return rowsOf(result).map((row) => String(row.id));
+    },
+
+    // The email lane calls this after it has opened the sealed token and sent the email.
+    async blankOutboxPayload(idempotencyKey: string): Promise<void> {
+      await db.execute(sql`update notifications_outbox set payload = '{}'::jsonb where idempotency_key = ${idempotencyKey}`);
     },
 
     async findUserEmail(userId: string): Promise<string | null> {

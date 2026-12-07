@@ -307,7 +307,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
 - Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
 
-## backend/invite-first (F, ADR-034 proposed)
+## backend/invite-first (F, ADR-038 proposed)
 
 **What.** Invite-first deals (founder decision 1, 5 Dec): a founder invites an address to a live offer, the creator opens the link, signs in as that address and accepts. Only the accept makes a deal, in `awaiting_confirmation` (R22: the creator still confirms the frozen terms). An unaccepted invite never creates a deal and becomes `expired` on the tick.
 
@@ -343,3 +343,8 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 **Needs another lane.** Ops: the four env vars above in `.env.example` and the hosts, plus `INVITE_HASH_SECRET`, `RATE_LIMIT_SECRET`. Frontend: paywall rework (402 `details.options`, seat counter, `/passes/{id}/return`). Emails: renewal notices. QA: tests that import the legacy founding path.
 
 **Verified.** lint clean; typecheck clean; full `pnpm test` with local Postgres: 126 files, 5267 passed, 5 expected fail, 55 todo. New: 21-founder seat race (20 win), webhook idempotency, replay, out-of-order refund/paid, late payment after hold, concurrent publish with one Campaign Pass, config invariants, HMAC checked against an independent openssl value.
+## backend/invite-first: founder rulings of 7 Dec
+
+- Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
+- The raw token is never in the outbox. The payload carries `token_sealed` (AES-256-GCM, key from HKDF-SHA256 over `INVITE_HASH_SECRET`; `sealInviteToken` / `openSealedInviteToken` in `src/server/invites/token.ts`). The email lane opens it, sends, then calls `blankOutboxPayload(idempotencyKey)`. Revoke and expiry blank the payloads of that invite's sends in the same statement.
+- Needs another lane: Email (open + blank after send); QA (token and expiry numbers, outbox pin).

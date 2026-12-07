@@ -49,7 +49,7 @@ export type TickDeps = {
   deliverables: DeliverableRepository;
   // The YouTube post-live check (founder decision 3). Left out, the step does nothing.
   liveCheck?: LiveCheckDeps;
-  // Invitations (ADR-034). Left out, the step does nothing.
+  // Invitations (ADR-038). Left out, the step does nothing.
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
@@ -153,7 +153,7 @@ export function createTickService(deps: TickDeps) {
         },
       },
       {
-        // ADR-034: an invitation nobody answered in 14 days becomes expired. No deal exists to cancel.
+        // ADR-038: an invitation nobody answered in 7 days becomes expired. No deal exists to cancel.
         step: "invite_expiry",
         run: async () => {
           if (!deps.invites) return 0;

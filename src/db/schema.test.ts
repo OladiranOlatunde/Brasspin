@@ -80,8 +80,13 @@ const ADAPTER_TABLES = ["accounts", "sessions", "verification_tokens"];
 // its Idempotency-Key requirement (OQ-56, approved) needs a store for the keys.
 const RULING_TABLES = ["rate_limit_counters", "idempotency_keys"];
 
+<<<<<<< HEAD
 // Invite-first deals (ADR-034, founder decision 1 of 5 Dec).
 const INVITE_TABLES = ["deal_invites", "invite_suppressions", "passes"];
+=======
+// Invite-first deals (ADR-038, founder decision 1 of 5 Dec).
+const INVITE_TABLES = ["deal_invites", "invite_suppressions"];
+>>>>>>> origin/backend/invite-first
 
 describe("schema shape", () => {
   it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 2 tables R15 adds and the 2 invite tables and the passes table", () => {
