@@ -57,6 +57,13 @@
       "when": 1796430375689,
       "tag": "0007_canon_version",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796526808348,
+      "tag": "0008_post_live_check",
+      "breakpoints": true
     }
   ]
 }

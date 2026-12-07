@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
+import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
 import { makeOfferRow, makeStartup, USER_A } from "@/server/offers/fake-repository.test-utils";
 import { createDrizzleTickRepository } from "@/server/tick/repository.drizzle";
 import { createTickService } from "@/server/tick/service";
@@ -192,6 +193,7 @@ describe("the whole tick against a real database", () => {
     const service = createTickService({
       repo: repo(),
       deals: createDrizzleDealRepository(app.db),
+      deliverables: createDrizzleDeliverableRepository(app.db),
       clock: { now: () => NOW, elapsedMs: () => 0 },
       newRequestId: () => "full-run",
     });
@@ -202,6 +204,6 @@ describe("the whole tick against a real database", () => {
     const status = await owner.client.query("select status from applications where id = $1", [application]);
     expect(status.rows[0].status).toBe("auto_closed");
     const second = await service.run();
-    expect(second.steps.map((step) => (step.status === "done" ? step.count : -1))).toEqual([0, 0, 0, 0]);
+    expect(second.steps.map((step) => (step.status === "done" ? step.count : -1))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });

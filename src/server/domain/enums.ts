@@ -76,6 +76,10 @@ export const DELIVERABLE_STATUSES = [
   "cancelled",
 ] as const;
 
+// What the YouTube check last found for a logged post. `unknown`: YouTube could not be asked, or the
+// link is not a video.
+export const POST_LIVE_STATUSES = ["live", "not_live", "unknown"] as const;
+
 export const CLICK_UA_CLASSES = ["browser", "bot", "preview", "unknown"] as const;
 export const CLICK_KINDS = [
   "view",
@@ -163,4 +167,6 @@ export const EVIDENCE_CLASSES = [
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 export type DealStatus = (typeof DEAL_STATUSES)[number];
+export type PostPlatform = (typeof POST_PLATFORMS)[number];
+export type PostLiveStatus = (typeof POST_LIVE_STATUSES)[number];
 export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];
