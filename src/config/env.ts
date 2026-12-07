@@ -166,7 +166,7 @@ export type InviteEnv = { hashSecret: string; databaseUrl: string };
 
 const inviteSchema = z.object({ INVITE_HASH_SECRET: z.string().min(32), DATABASE_URL: z.url() });
 
-// The key for the invitee-address hash (ADR-034) and the database. Read per request, never at
+// The key for the invitee-address hash (ADR-038) and the database. Read per request, never at
 // import. Names the variable, never its value.
 export function readInviteEnv(source: Source = process.env): InviteEnv {
   const parsed = inviteSchema.safeParse({ INVITE_HASH_SECRET: source.INVITE_HASH_SECRET, DATABASE_URL: source.DATABASE_URL });

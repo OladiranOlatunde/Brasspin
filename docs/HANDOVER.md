@@ -307,7 +307,7 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
 - Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
 
-## backend/invite-first (F, ADR-034 proposed)
+## backend/invite-first (F, ADR-038 proposed)
 
 **What.** Invite-first deals (founder decision 1, 5 Dec): a founder invites an address to a live offer, the creator opens the link, signs in as that address and accepts. Only the accept makes a deal, in `awaiting_confirmation` (R22: the creator still confirms the frozen terms). An unaccepted invite never creates a deal and becomes `expired` on the tick.
 
@@ -392,3 +392,15 @@ Alignment with ADR-036 (proposed): same default, same exact-`true` rule, 404 bef
 - Founder `/founder/settings` presents the Day 7/14 results-email toggle separately from always-on deal/account email categories. Creator `/creator/settings/alerts` is linked from `/creator/profile`, uses unchecked-by-default consent and an email field, and explains the double-opt-in requirement.
 - Both screens are frontend samples only. They do not call the alert subscription API, save settings, send confirmation mail or persist email addresses. The UI reports that no service action occurred.
 - Needs another lane: Backend for account preference storage and update API, creator double-opt-in subscription/confirm/unsubscribe wiring, and durable email preference enforcement in the outbox. QA for consent state, no enumeration, double opt-in, unsubscribe, and preserving transactional email after results opt-out.
+
+## backend/invite-first: founder rulings of 7 Dec
+
+- Invite token is 256 bits (43 base64url characters) and valid 7 days (`INVITE_TOKEN_BYTES`, `INVITE_TTL_DAYS`). The ADR number for invite-first is 038 (034 is wrapper links); comments and this log now say ADR-038.
+- The raw token is never in the outbox. The payload carries `token_sealed` (AES-256-GCM, key from HKDF-SHA256 over `INVITE_HASH_SECRET`; `sealInviteToken` / `openSealedInviteToken` in `src/server/invites/token.ts`). The email lane opens it, sends, then calls `blankOutboxPayload(idempotencyKey)`. Revoke and expiry blank the payloads of that invite's sends in the same statement.
+- Needs another lane: Email (open + blank after send); QA (token and expiry numbers, outbox pin).
+
+## backend/passes: founder rulings of 6-7 Dec (ADR-039)
+
+- Founding Annual Pass: `FOUNDING_ANNUAL_MAX_DEALS = 20` in `src/config/constants.ts`; `deal_limit` is stored on the pass row at purchase (migration 0010 edited in place, it is not merged; check constraint now requires `deal_limit` for both kinds). Not done: refusing the 21st deal on an annual pass (`checkDeal` still lets an active annual pass through); that needs a count of deals per pass and a test, and OQ-80/OQ-81 are still open.
+- `signature.test.ts`: the secret and the HMAC vector are joined from parts at run time; no gitleaks allowlist entry. Not verified with gitleaks itself (not installed here).
+- Merged `backend/invite-first` into this branch (HANDOVER and schema test conflicts resolved by keeping both sides).

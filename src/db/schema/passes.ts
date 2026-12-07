@@ -52,7 +52,7 @@ export const passes = pgTable(
     check(
       "passes_kind_columns_check",
       sql`(${t.kind} = 'campaign' and ${t.dealLimit} is not null and ${t.foundingSeatNumber} is null and ${t.endsAt} is null)
-        or (${t.kind} = 'founding_annual' and ${t.dealLimit} is null and ${t.offerId} is null)`,
+        or (${t.kind} = 'founding_annual' and ${t.dealLimit} is not null and ${t.offerId} is null)`,
     ),
   ],
 );

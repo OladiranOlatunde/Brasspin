@@ -13,7 +13,7 @@ import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import type { InviteService, ServiceFailure } from "@/server/invites/service";
 import type { LimitDecision } from "@/server/rate-limit/limiter";
 
-// HTTP layer for the invite endpoints (ADR-034, proposed). Thin: it checks origin, session,
+// HTTP layer for the invite endpoints (ADR-038, proposed). Thin: it checks origin, session,
 // idempotency and rate limits, parses, calls the service and shapes the response.
 
 const DAY_MS = 86_400_000;

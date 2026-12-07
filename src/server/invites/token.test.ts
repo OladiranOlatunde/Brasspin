@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { hashInviteToken, looksLikeInviteToken, newInviteToken, openSealedInviteToken, sealInviteToken } from "./token";
+
+const SECRET = "s".repeat(40);
+
+describe("invite token", () => {
+  it("is 256 bits: 43 base64url characters, no padding, and distinct each time", () => {
+    const token = newInviteToken();
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(looksLikeInviteToken(token)).toBe(true);
+    expect(newInviteToken()).not.toBe(token);
+  });
+
+  it("does not accept the old 22-character shape", () => {
+    expect(looksLikeInviteToken("a".repeat(22))).toBe(false);
+  });
+
+  it("is stored as a SHA-256 hex digest", () => {
+    expect(hashInviteToken(newInviteToken())).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("sealed token for the outbox", () => {
+  it("round-trips, and the sealed form does not contain the token", () => {
+    const token = newInviteToken();
+    const sealed = sealInviteToken(SECRET, token);
+    expect(sealed).not.toContain(token);
+    expect(openSealedInviteToken(SECRET, sealed)).toBe(token);
+  });
+
+  it("uses a fresh nonce each time", () => {
+    const token = newInviteToken();
+    expect(sealInviteToken(SECRET, token)).not.toBe(sealInviteToken(SECRET, token));
+  });
+
+  it("does not open under another secret, after an edit, or when blanked", () => {
+    const token = newInviteToken();
+    const sealed = sealInviteToken(SECRET, token);
+    expect(openSealedInviteToken("t".repeat(40), sealed)).toBeNull();
+    const parts = sealed.split(".");
+    parts[3] = `${parts[3]?.slice(0, -2)}AA`;
+    expect(openSealedInviteToken(SECRET, parts.join("."))).toBeNull();
+    expect(openSealedInviteToken(SECRET, undefined)).toBeNull();
+    expect(openSealedInviteToken(SECRET, "")).toBeNull();
+  });
+});
