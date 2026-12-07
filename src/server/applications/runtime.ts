@@ -6,6 +6,8 @@ import { createApplicationHandlers, type ApplicationHandlers } from "@/server/ap
 import { createDrizzleApplicationRepository } from "@/server/applications/repository.drizzle";
 import { createApplicationService } from "@/server/applications/service";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
+import { createIdempotencyRunner } from "@/server/idempotency/runner";
+import { createIdempotencyStore } from "@/server/idempotency/store.drizzle";
 import { randomSlugSuffix } from "@/server/offers/slug";
 
 // Builds the handlers for one request from the real database, session and clock. Nothing
@@ -28,6 +30,14 @@ export async function withApplicationHandlers(
         return session?.user?.id ?? null;
       },
       appOrigin: env.appOrigin,
+      idempotency: createIdempotencyRunner({
+        store: createIdempotencyStore(getDatabase(env.databaseUrl)),
+        now: () => new Date(),
+        onHousekeepingError: (error) => {
+          const { name, code } = (error ?? {}) as { name?: string; code?: string };
+          console.error(JSON.stringify({ event: "idempotency.housekeeping_failed", name, code }));
+        },
+      }),
     });
     return await run(handlers);
   } catch (error) {
