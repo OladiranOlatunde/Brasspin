@@ -84,7 +84,7 @@ export function createPassService(deps: PassDeps) {
       startupId,
       kind,
       amountCents: priceOf(kind, config),
-      dealLimit: annual ? null : config.campaignMaxDeals,
+      dealLimit: annual ? config.annualMaxDeals : config.campaignMaxDeals,
       seats: annual ? config.annualSeats : null,
       reservedUntil: annual ? new Date(now.getTime() + PASS_SEAT_HOLD_MINUTES * MINUTE_MS) : null,
       now,
@@ -94,7 +94,7 @@ export function createPassService(deps: PassDeps) {
     // Each lost race means another founder took that seat, so at most one retry per seat is ever needed.
     for (let attempt = 0; outcome === "seat_race" && attempt <= config.annualSeats; attempt += 1) {
       outcome = await repo.createPass({
-        id, startupId, kind, amountCents: priceOf(kind, config), dealLimit: null, seats: config.annualSeats,
+        id, startupId, kind, amountCents: priceOf(kind, config), dealLimit: config.annualMaxDeals, seats: config.annualSeats,
         reservedUntil: new Date(now.getTime() + PASS_SEAT_HOLD_MINUTES * MINUTE_MS), now,
         audit: { actorUserId: userId, actorKind: "user", action: "pass.create", requestId },
       });

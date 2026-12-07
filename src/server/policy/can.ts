@@ -17,7 +17,7 @@ export type OfferAction = "offer:create" | "offer:read" | "offer:publish";
 
 export type StartupAction = "startup:write";
 
-// Sending, listing, resending and revoking invites: the founder who owns the offer (ADR-034 2.10).
+// Sending, listing, resending and revoking invites: the founder who owns the offer (ADR-038 2.10).
 export type InviteAction = "invite:manage";
 
 // Applying needs only the offer's owner, to keep a founder from applying to their own offer.
