@@ -29,6 +29,9 @@ export const PRICING_COPY = {
   "pricing.err.none": "Select a pass to continue.",
   "pricing.err.not_open": "Purchases are not open yet.",
   "pricing.err.sold_out": "All founding annual passes have been claimed. Choose another pass.",
+  "pricing.err.already_open": "You already have a Founding Annual Pass in progress or active.", // the server's own message
+  "pricing.err.sign_in": "Sign in with your founder account to continue.",
+  "pricing.err.sign_in.action": "Sign in",
   "pricing.err.price_changed": "The price changed. Review it, then continue.",
   "pricing.err.generic": "We couldn't open checkout. Your details are still here. Try again.",
   "pricing.loading": "Loading passes…",
@@ -36,6 +39,8 @@ export const PRICING_COPY = {
   "pricing.unknown.action": "Try again",
   "pricing.sold_out": "All founding annual passes have been claimed.",
   "pricing.owned": "You have {pass_name}. {remaining}",
+  "pricing.owned.campaign": "It covers up to {deals} deals.",
+  "pricing.owned.annual": "It runs until {date}.",
   "pricing.owned.action": "Go to your offers",
   "pricing.error": "We couldn't load the passes. Try again.",
   "pricing.error.action": "Try again",

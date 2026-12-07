@@ -14,12 +14,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND } from "@/config/brand";
 import { PassCard } from "./pass-card";
 import { canContinue, isSafeCheckoutUrl } from "./pricing-model";
+import { createCheckoutStarter } from "./pass-api";
 import type { PassKind, PricingView as View, StartCheckout } from "./pricing-types";
 
 type PricingViewProps = { view: View; startCheckout?: StartCheckout };
 
 const FAILURE_COPY = {
   not_open: copy["pricing.err.not_open"],
+  sign_in: copy["pricing.err.sign_in"],
+  already_open: copy["pricing.err.already_open"],
   sold_out: copy["pricing.err.sold_out"],
   price_changed: copy["pricing.err.price_changed"],
   error: copy["pricing.err.generic"],
@@ -50,6 +53,9 @@ export function PricingView({ view, startCheckout }: PricingViewProps) {
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<keyof typeof FAILURE_COPY | null>(null);
   const attempts = useRef(0);
+  // The real checkout call is made in the browser with its own idempotency keys. A review page passes a stub instead.
+  const [defaultStart] = useState(() => createCheckoutStarter());
+  const start = startCheckout ?? defaultStart;
 
   switch (view.state) {
     case "loading":
@@ -113,12 +119,11 @@ export function PricingView({ view, startCheckout }: PricingViewProps) {
       document.getElementById(firstInputId)?.focus();
       return;
     }
-    if (!startCheckout) return;
     setFailure(null);
     attempts.current += 1;
     setOpening(true);
     try {
-      const result = await startCheckout(selected);
+      const result = await start(selected);
       if (result.ok && isSafeCheckoutUrl(result.url)) {
         window.location.assign(result.url);
         return;
@@ -193,7 +198,14 @@ export function PricingView({ view, startCheckout }: PricingViewProps) {
         </p>
         <p>{copy["pricing.tax"]}</p>
       </div>
-      {failure ? <InlineNotice tone="error">{FAILURE_COPY[failure]}</InlineNotice> : null}
+      {failure ? (
+        <InlineNotice
+          tone="error"
+          action={failure === "sign_in" ? <Link href="/sign-in?returnTo=/pricing" className={link}>{copy["pricing.err.sign_in.action"]}</Link> : undefined}
+        >
+          {FAILURE_COPY[failure]}
+        </InlineNotice>
+      ) : null}
       <Button type="submit" loading={opening} loadingLabel={copy["pricing.cta.loading"]} disabled={!online} className="self-start">
         {copy["pricing.cta"]}
       </Button>

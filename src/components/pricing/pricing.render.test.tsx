@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auditDocument } from "../../../e2e/helpers/audit-document";
 import PricingPage from "@/app/(marketing)/pricing/page";
+import { loadActivePass, loadSeats } from "./load-pricing";
 import PricingPreviewPage from "@/app/preview/pricing/[state]/page";
 import { CAMPAIGN_PASS_MAX_DEALS, FOUNDING_ANNUAL_MONTHS, FOUNDING_ANNUAL_SEATS, MAX_SLOTS_PER_OFFER } from "@/config/constants";
 import { findMockPricing, MOCK_PRICING_STATES } from "./mock-pricing";
 import { PricingView } from "./pricing-view";
 import type { PricingView as View, StartCheckout } from "./pricing-types";
 
+vi.mock("./load-pricing", () => ({ loadSeats: vi.fn(), loadActivePass: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   notFound: () => {
@@ -28,9 +30,14 @@ afterEach(() => {
 });
 
 describe("/pricing while purchases are closed (the live page)", () => {
-  const out = renderToStaticMarkup(<PricingPage />);
+  const live = async () => {
+    vi.mocked(loadSeats).mockResolvedValue({ total: FOUNDING_ANNUAL_SEATS, left: 17 });
+    vi.mocked(loadActivePass).mockResolvedValue(null);
+    return renderToStaticMarkup(await PricingPage());
+  };
 
-  it("shows both passes with prices and limits from configuration, and the pilot notice", () => {
+  it("shows both passes with prices and limits from configuration, and the pilot notice", async () => {
+    const out = await live();
     expect(out).toContain("Choose a pass for your creator campaign");
     expect(out).toContain("We&#x27;re preparing a small pilot. Pass purchases are not open yet.");
     expect(out).toContain("Campaign Pass");
@@ -42,16 +49,47 @@ describe("/pricing while purchases are closed (the live page)", () => {
     expect(out).toContain(`Available to the first ${FOUNDING_ANNUAL_SEATS} founders.`);
   });
 
-  it("has no buy button, no radio and no form, and invents no seat count", () => {
+  it("shows the real seat count the server gave, and no count when the server could not be asked", async () => {
+    expect(await live()).toContain(`17 of ${FOUNDING_ANNUAL_SEATS} left.`);
+    vi.mocked(loadSeats).mockResolvedValue(null);
+    expect(renderToStaticMarkup(await PricingPage())).not.toContain(" left.");
+  });
+
+  it("has no buy button, no radio and no form while the gate is closed", async () => {
+    const out = await live();
     expect(out).not.toContain("<form");
     expect(out).not.toContain('type="radio"');
     expect(out).not.toContain("Continue to checkout");
-    expect(out).not.toContain(" left.");
   });
 
-  it("has exactly one h1 and the pass names as h2", () => {
+  it("has exactly one h1 and the pass names as h2", async () => {
+    const out = await live();
     expect(out.split("<h1").length - 1).toBe(1);
     expect(out.split("<h2").length - 1).toBe(2);
+  });
+
+  it("opens the buy button only when the founder opens the gate, with the seller and refund terms", async () => {
+    vi.stubEnv("PASS_CHECKOUT_ENABLED", "true");
+    vi.stubEnv("PASS_SELLER_NAME", "Sample seller");
+    vi.stubEnv("PASS_REFUND_URL", "/refunds");
+    vi.mocked(loadSeats).mockResolvedValue({ total: FOUNDING_ANNUAL_SEATS, left: 17 });
+    vi.mocked(loadActivePass).mockResolvedValue(null);
+    const out = renderToStaticMarkup(await PricingPage());
+    expect(out).toContain("Continue to checkout");
+    expect(out).toContain("Sold by Sample seller.");
+    expect(out.split('type="radio"').length - 1).toBe(2);
+    expect(out).not.toContain('checked=""');
+    vi.stubEnv("PASS_REFUND_URL", "");
+    expect(renderToStaticMarkup(await PricingPage())).not.toContain("Continue to checkout");
+    vi.unstubAllEnvs();
+  });
+
+  it("a founder with an active pass is told so and is offered no second purchase", async () => {
+    vi.mocked(loadSeats).mockResolvedValue({ total: FOUNDING_ANNUAL_SEATS, left: 17 });
+    vi.mocked(loadActivePass).mockResolvedValue({ kind: "campaign", dealLimit: 5, endsOn: null });
+    const out = renderToStaticMarkup(await PricingPage());
+    expect(out).toContain("You have Campaign Pass. It covers up to 5 deals.");
+    expect(out).not.toContain('type="radio"');
   });
 });
 

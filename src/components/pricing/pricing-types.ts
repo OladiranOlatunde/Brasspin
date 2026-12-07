@@ -22,7 +22,7 @@ export type PricingView =
 
 export type CheckoutResult =
   | { ok: true; url: string }
-  | { ok: false; reason: "not_open" | "sold_out" | "price_changed" | "error" };
+  | { ok: false; reason: "not_open" | "sold_out" | "price_changed" | "sign_in" | "already_open" | "error" };
 
 // POST /api/v1/passes { kind } with an Idempotency-Key answers 201 { pass, checkout_url } (src/server/passes/handlers.ts).
 export type StartCheckout = (kind: PassKind) => Promise<CheckoutResult>;
