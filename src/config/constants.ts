@@ -155,3 +155,6 @@ export const PASS_PENDING_EXPIRY_DAYS = 7;
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 // Checkout creation per founder, so a script cannot open thousands of checkouts.
 export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;
+
+// Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
+export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;

@@ -753,3 +753,16 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 ## Founder rulings and logged defaults, 7 December 2026
 
 See `docs/architecture/founder-rulings-2026-12-07-b9.md`. Logged defaults: `reference` 1 to 100 characters, required; ingest body 64 KB, 600 per minute per startup; no receipt on silence; no mark-paid correction; RLS built before launch (OQ-49 resolved as "build"); k6 target p95 ≤ 300 ms for invite lookup and statement read (no PRD figure).
+
+### Logged defaults: mark paid (Backend 1, 7 December 2026)
+
+Taken without asking, for the founder to overrule. Route: `POST /api/v1/deals/{id}/statement/mark-paid` (the PRD 10.6.4 path), `Idempotency-Key` required (R15).
+
+- `method` is matched without regard to case and stored as `PayPal`, `Wise`, `bank`, `Stripe` or `other` (the PRD example shows lower case `paypal`).
+- `reference` has control characters (Unicode Cc) and invisible format characters (Cf, such as bidi overrides and zero-width spaces) removed, then trimmed, then must be 1 to 100 characters (counted as code points). Markup is kept as given; escaping is the render's job.
+- `amount_cents` is an integer from 1 to 2,147,483,647 (the column is a 4-byte integer). Zero is refused: marking nothing paid is not a payment. The amount is recorded as given; a difference from the statement total is stored, not corrected (ruling 2).
+- Rate limit: 30 attempts per founder per hour (`MARK_PAID_PER_FOUNDER_PER_HOUR`).
+- The confirmation is written against the newest statement version. A deal in `statement_issued` with no statement row is refused with 409.
+- A second submit (different key) finds the deal already `paid_marked` and answers 409; nothing is written. The creator of the deal gets 403, anyone else 404.
+- The creator notice is E-16, template `payment.marked_paid`, key `E-16:deal:<id>:v<statement version>`. It carries method, amount and statement total, never the reference.
+- The write is one SQL statement (CTE) because the production driver (neon-http) has no interactive transactions. If the pool driver (#139) lands, this can become a transaction with no change in behaviour.
