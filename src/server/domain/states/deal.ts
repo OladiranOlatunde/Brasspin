@@ -6,6 +6,7 @@ export type DealEvent =
   | "confirm"
   | "expire_unconfirmed"
   | "accept_invite"
+  | "decline_invite"
   | "deliverables_finished"
   | "route_to_review"
   | "issue_statement"
@@ -70,6 +71,17 @@ const transitions: readonly Transition<DealStatus, DealEvent, DealGuard>[] = [
     actors: ["creator"],
     guards: [],
     source: "PRD 10.5.3: (invited) --creator accepts--> active (free rebooks only)",
+  },
+  {
+    // US-14 "Creator declines a rebook" and PRD 10.6.2 `decline-invite`. The PRD draws no arrow
+    // for it (QA SM-DEF-01), so the destination is the one state that fits: `cancelled`. An invite
+    // that expires is a different, unspecified case (SM-GAP-06).
+    event: "decline_invite",
+    from: ["invited"],
+    to: "cancelled",
+    actors: ["creator"],
+    guards: [],
+    source: "US-14 'Creator declines a rebook'; PRD 10.6.2 decline-invite",
   },
   {
     event: "deliverables_finished",
