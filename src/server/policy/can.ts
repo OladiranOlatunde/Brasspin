@@ -28,7 +28,7 @@ export type ApplicationAction = "application:create" | "application:read" | "app
 // A deal as the policy sees it: the creator on it and the founder who owns the offer.
 export type DealResource = { creatorUserId: string; founderUserId: string };
 
-export type DealAction = "deal:read" | "deal:confirm";
+export type DealAction = "deal:read" | "deal:confirm" | "deliverable:submit" | "deliverable:review";
 
 export function can(user: PolicyUser | null, action: "offer:create" | StartupAction): boolean;
 export function can(user: PolicyUser | null, action: DealAction, resource: DealResource): boolean;
@@ -49,6 +49,18 @@ export function can(
       // PRD 10.10: a deal is read by its two parties.
       if (user === null || !resource || !("creatorUserId" in resource)) return false;
       return user.id === resource.creatorUserId || user.id === resource.founderUserId;
+    }
+
+    case "deliverable:submit": {
+      // The creator logs drafts and posts (PRD 10.6.2: "Creator").
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId;
+    }
+
+    case "deliverable:review": {
+      // The founder approves drafts and posts and asks for changes or a fix (PRD 10.6.2: "Founder").
+      if (user === null || !resource || !("founderUserId" in resource)) return false;
+      return user.id === resource.founderUserId;
     }
 
     case "deal:confirm": {

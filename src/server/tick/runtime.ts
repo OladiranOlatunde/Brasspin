@@ -2,6 +2,7 @@ import "server-only";
 import { EnvError, readTickEnv } from "@/config/env";
 import { getDatabase } from "@/db/client";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
+import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createTickHandler, type TickHandler } from "@/server/tick/handler";
 import { createDrizzleTickRepository } from "@/server/tick/repository.drizzle";
@@ -21,6 +22,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
         service: createTickService({
           repo: createDrizzleTickRepository(db),
           deals: createDrizzleDealRepository(db),
+          deliverables: createDrizzleDeliverableRepository(db),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },
           newRequestId: () => crypto.randomUUID(),
         }),

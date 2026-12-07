@@ -1,11 +1,14 @@
 import {
   APPLICATION_AUTO_CLOSE_DAYS,
+  DELIVERABLE_FIX_SILENCE_DAYS,
+  DELIVERABLE_REVIEW_SILENCE_DAYS,
   LISTING_EXTENSION_DAYS,
   TICK_BATCH_SIZE,
   TICK_BUDGET_MS,
 } from "@/config/constants";
 import type { DealRepository } from "@/server/deals/repository";
-import { transitionApplication, transitionDeal, transitionOffer } from "@/server/domain/states";
+import type { DeliverableRepository } from "@/server/deliverables/repository";
+import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
 import type { TickRepository } from "@/server/tick/repository";
 
 // The scheduled tick (PRD 10.11). Steps run in order. A step that fails is reported and the next
@@ -13,10 +16,16 @@ import type { TickRepository } from "@/server/tick/repository";
 // two ticks at once are safe too (each step locks its rows with SKIP LOCKED). A step that has not
 // started when the 55-second budget is spent is skipped and runs on the next tick.
 //
-// Built here: T1 (applications), T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
+// Built here: T1 (applications), T5 and T6 (deliverable silence), T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
 // the PRD lists no tick step for it). The other steps are added as their features are built.
 
-export type StepName = "terms_expiry" | "application_auto_close" | "offer_expiry" | "offer_extension";
+export type StepName =
+  | "terms_expiry"
+  | "application_auto_close"
+  | "offer_expiry"
+  | "offer_extension"
+  | "deliverable_approve_on_silence"
+  | "deliverable_reject_on_silence";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -28,6 +37,7 @@ export type TickReport = { started_at: string; steps: StepResult[]; complete: bo
 export type TickDeps = {
   repo: TickRepository;
   deals: DealRepository;
+  deliverables: DeliverableRepository;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -58,6 +68,11 @@ export function createTickService(deps: TickDeps) {
       extensionNotUsed: true,
     });
 
+    const approveVerdict = transitionDeliverable("posted", "approve_on_silence", "tick", { reviewSilenceLimitElapsed: true });
+    const rejectVerdict = transitionDeliverable("fix_requested", "reject_on_silence", "tick", { fixSilenceLimitElapsed: true });
+    // Deliverables move only while the deal is active (the deal machine's confirm target).
+    const activeDeal = transitionDeal("awaiting_confirmation", "confirm", "creator", { withinConfirmationWindow: true });
+
     const plan: { step: StepName; run: () => Promise<number> }[] = [
       {
         step: "application_auto_close",
@@ -67,6 +82,38 @@ export function createTickService(deps: TickDeps) {
             from: closeVerdict.from,
             to: closeVerdict.to,
             cutoff: new Date(now.getTime() - APPLICATION_AUTO_CLOSE_DAYS * DAY_MS),
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        step: "deliverable_approve_on_silence",
+        run: async () => {
+          if (!approveVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no approve_on_silence transition");
+          const ids = await deps.deliverables.approveOnSilence({
+            from: approveVerdict.from,
+            to: approveVerdict.to,
+            cutoff: new Date(now.getTime() - DELIVERABLE_REVIEW_SILENCE_DAYS * DAY_MS),
+            dealStatus: activeDeal.to,
+            now,
+            limit,
+            requestId,
+          });
+          return ids.length;
+        },
+      },
+      {
+        step: "deliverable_reject_on_silence",
+        run: async () => {
+          if (!rejectVerdict.ok || !activeDeal.ok) throw new Error("the deliverable machine has no reject_on_silence transition");
+          const ids = await deps.deliverables.rejectOnSilence({
+            from: rejectVerdict.from,
+            to: rejectVerdict.to,
+            cutoff: new Date(now.getTime() - DELIVERABLE_FIX_SILENCE_DAYS * DAY_MS),
+            dealStatus: activeDeal.to,
             now,
             limit,
             requestId,
