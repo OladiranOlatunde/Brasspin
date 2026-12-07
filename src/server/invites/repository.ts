@@ -1,4 +1,4 @@
-// What the invite workflow reads and writes (ADR-034, proposed). SQL lives in repository.drizzle.ts.
+// What the invite workflow reads and writes (ADR-038, proposed). SQL lives in repository.drizzle.ts.
 
 export type InviteOffer = {
   offerId: string;
@@ -131,6 +131,7 @@ export interface InviteRepository {
   // slot taken, the deal created in the first state, audit rows. Null when any of those fails.
   acceptInvite(change: AcceptInvite): Promise<{ dealId: string } | null>;
   // Tick: pending invites past their expiry become expired. Returns their ids.
+  blankOutboxPayload(idempotencyKey: string): Promise<void>;
   expirePending(input: { now: Date; limit: number; requestId: string }): Promise<string[]>;
   findUserEmail(userId: string): Promise<string | null>;
   findCreatorByUser(userId: string): Promise<{ id: string } | null>;

@@ -1,6 +1,7 @@
 import {
   CAMPAIGN_PASS_MAX_DEALS,
   CAMPAIGN_PASS_PRICE_CENTS,
+  FOUNDING_ANNUAL_MAX_DEALS,
   FOUNDING_ANNUAL_MONTHS,
   FOUNDING_ANNUAL_PRICE_CENTS,
   FOUNDING_ANNUAL_SEATS,
@@ -17,6 +18,7 @@ export type PassConfig = {
   annualPriceCents: number;
   annualSeats: number;
   annualMonths: number;
+  annualMaxDeals: number;
 };
 
 export const PASS_CONFIG: PassConfig = {
@@ -25,6 +27,7 @@ export const PASS_CONFIG: PassConfig = {
   annualPriceCents: FOUNDING_ANNUAL_PRICE_CENTS,
   annualSeats: FOUNDING_ANNUAL_SEATS,
   annualMonths: FOUNDING_ANNUAL_MONTHS,
+  annualMaxDeals: FOUNDING_ANNUAL_MAX_DEALS,
 };
 
 export const priceOf = (kind: PassKind, config: PassConfig = PASS_CONFIG): number =>

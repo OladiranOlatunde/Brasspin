@@ -12,13 +12,13 @@ import { termsSchema, validateOfferTerms } from "@/server/domain/terms";
 import { freezeTerms } from "@/server/domain/terms-hash";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import type { InviteRepository, InviteRow, TokenInvite } from "@/server/invites/repository";
-import { hashInviteeEmail, hashInviteToken, looksLikeInviteToken, maskEmail } from "@/server/invites/token";
+import { hashInviteeEmail, hashInviteToken, looksLikeInviteToken, maskEmail, sealInviteToken } from "@/server/invites/token";
 import { UniqueViolation } from "@/server/offers/repository";
 import { slugify } from "@/server/offers/slug";
 import type { PassService } from "@/server/passes/service";
 import { can } from "@/server/policy/can";
 
-// The invite workflow (ADR-034, proposed; founder decisions of 5 Dec 2026). The founder invites an
+// The invite workflow (ADR-038, proposed; founder decisions of 5 Dec 2026). The founder invites an
 // address to a live offer; the creator opens the link, signs in as that address, and accepts. Only
 // the accept creates a deal, through the same first state as an accepted application (R22: the
 // creator still confirms the terms). An invite that is not accepted never creates a deal.
@@ -85,7 +85,7 @@ const invalid = (field: string, rule: string, message: string): ServiceFailure =
   fail("validation_error", message, [{ field, rule, message } satisfies ValidationDetail]);
 
 // One answer for a token that is unknown, expired, used, declined or revoked, so a visitor cannot
-// tell which (ADR-034 section 2.3).
+// tell which (ADR-038 section 2.3).
 const NOT_OPEN = "This invitation is no longer open.";
 const notOpen = (): ServiceFailure => fail("not_found", NOT_OPEN);
 
@@ -177,13 +177,13 @@ export function createInviteService(deps: InviteServiceDeps) {
       founderNote: input.note,
       now,
       maxPending: INVITE_MAX_PENDING_PER_OFFER,
-      // The email lane sends this. The raw token has to travel to it, so it is in the payload until
-      // the email is sent (listed as a risk in the PR).
+      // The email lane sends this. The token travels to it sealed (AES-256-GCM, see token.ts); the sender
+      // opens it, sends, and blanks the payload. Expiry and revoke blank it too.
       outbox: {
         idempotencyKey: `invite:${id}:send:1`,
         toEmail: email,
         template: "invite.send",
-        payload: { invite_id: id, token, expires_at: expiresAt.toISOString(), startup_name: offer.startupName, offer_title: offer.title, founder_note: input.note },
+        payload: { invite_id: id, token_sealed: sealInviteToken(deps.hashSecret, token), expires_at: expiresAt.toISOString(), startup_name: offer.startupName, offer_title: offer.title, founder_note: input.note },
       },
       audit: { actorUserId: userId, actorKind: "user", action: "invite.create", requestId },
     });
@@ -240,7 +240,7 @@ export function createInviteService(deps: InviteServiceDeps) {
       maxSends: INVITE_MAX_SENDS,
       outbox: {
         template: "invite.send",
-        payload: { invite_id: inviteId, token, expires_at: expiresAt.toISOString(), startup_name: offer.startupName, offer_title: offer.title, founder_note: invite.founderNote },
+        payload: { invite_id: inviteId, token_sealed: sealInviteToken(deps.hashSecret, token), expires_at: expiresAt.toISOString(), startup_name: offer.startupName, offer_title: offer.title, founder_note: invite.founderNote },
       },
       audit: { actorUserId: userId, actorKind: "user", action: "invite.resend", requestId },
     });
@@ -414,7 +414,7 @@ export function createInviteService(deps: InviteServiceDeps) {
     return notOpen();
   }
 
-  // Tick: the invites nobody answered in 14 days become expired. No deal exists to cancel.
+  // Tick: the invites nobody answered in 7 days become expired. No deal exists to cancel.
   async function expirePending(limit: number, requestId: string): Promise<string[]> {
     return repo.expirePending({ now: deps.now(), limit, requestId });
   }

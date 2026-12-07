@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
-import { FOUNDING_ANNUAL_SEATS } from "@/config/constants";
+import { FOUNDING_ANNUAL_MAX_DEALS, FOUNDING_ANNUAL_SEATS } from "@/config/constants";
 import { makeOfferRow, makeStartup, USER_A } from "@/server/offers/fake-repository.test-utils";
 import type { CheckoutClient } from "@/server/passes/checkout-client";
 import { createDrizzlePassRepository } from "@/server/passes/repository.drizzle";
@@ -219,6 +219,9 @@ describe("Founding Annual Pass: seats", () => {
   });
 
   it("the same founder cannot hold two annual passes", async () => {
+    // ADR-039: the deal limit is stored on the annual pass at purchase, so a later config change cannot alter it.
+    const stored = await owner.client.query("select distinct deal_limit from passes where kind = 'founding_annual'");
+    expect(stored.rows).toEqual([{ deal_limit: FOUNDING_ANNUAL_MAX_DEALS }]);
     const again = await serviceFor().startCheckout(founders[0]!.userId, "founding_annual", "again");
     expect(!again.ok && (again.details as { reason: string }).reason).toMatch(/pass_already_open|seats_taken/);
   });
