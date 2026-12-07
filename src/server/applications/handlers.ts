@@ -3,6 +3,8 @@ import { issuesToDetails } from "@/server/domain/offer-input";
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
 import { invalid, json, readJson, readOptionalJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import type { ApplyLimit } from "@/server/applications/apply-limit";
+
 import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import type { ApplicationService, ServiceFailure } from "@/server/applications/service";
 
@@ -14,6 +16,9 @@ export type ApplicationHandlerDeps = {
   // The signed-in user's id, or null. Never throws for "not signed in".
   getUserId: (request: Request) => Promise<string | null>;
   appOrigin: string;
+  // 20 applications per user per day (PRD 11.3). Required, so a caller cannot forget it.
+  applyLimit: ApplyLimit;
+
   // Idempotency-Key (OQ-56). Required on accept: it freezes terms and creates the deal.
   idempotency: IdempotencyRunner;
 };
@@ -61,6 +66,18 @@ export function createApplicationHandlers(deps: ApplicationHandlerDeps) {
       if (!body.ok) return invalid(requestId, [body.detail]);
       const parsed = applyInputSchema.safeParse(body.value);
       if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
+
+      // After validation, so a malformed request does not spend the allowance; before the service,
+      // so a refused request writes nothing.
+      const decision = await deps.applyLimit(who.userId);
+      if (!decision.allowed) {
+        return errorResponse({
+          code: "rate_limited",
+          message: "You have reached today's limit of applications. Try again tomorrow.",
+          headers: { "retry-after": String(decision.retryAfterSeconds) },
+          requestId,
+        });
+      }
 
       const result = await deps.service.applyToOffer(who.userId, offerId, parsed.data, requestId);
       if (!result.ok) return failure(result, requestId);
