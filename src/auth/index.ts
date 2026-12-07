@@ -71,7 +71,8 @@ export const handlers = {
 // The current session, or null when auth is disabled or nobody is signed in.
 export async function getSession() {
   if (!readAuthEnv().enabled) return null;
-  return nextAuth.auth();
+  const session = await nextAuth.auth();
+  return session?.user?.id ? session : null;
 }
 
 export const signOut = nextAuth.signOut;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createRateLimiter } from "@/server/http/rate-limit";
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from "@/config/constants";
 import { createOfferSchema, issuesToDetails } from "@/server/domain/offer-input";
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
@@ -43,6 +44,7 @@ const listQuerySchema = z.strictObject({
 });
 
 export function createOfferHandlers(deps: OfferHandlerDeps) {
+  const limitCreate = createRateLimiter(30, 60_000);
   // Same-origin and JSON content type, for every state-changing request (PRD 10.6.1).
   function refuseUnsafeMutation(request: Request, requestId: string): Response | null {
     const origin = checkSameOrigin(request, deps.appOrigin);
@@ -68,6 +70,8 @@ export function createOfferHandlers(deps: OfferHandlerDeps) {
 
       const userId = await deps.getUserId(request);
       if (userId === null) return notSignedIn(requestId);
+
+      if (!limitCreate(userId)) return errorResponse({ code: "rate_limited", message: "Try again later.", requestId, headers: { "retry-after": "60" } });
 
       if (!hasJsonContentType(request)) {
         return invalid(requestId, [

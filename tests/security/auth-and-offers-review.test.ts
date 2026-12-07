@@ -517,8 +517,8 @@ describe("platform: security headers (AGENTS 6)", () => {
     });
   }
 
-  // Still open: Permissions-Policy is not set anywhere. This goes red when it is, which is the signal to make it a plain `it`.
-  it.fails("F-03 sets Permissions-Policy", async () => {
+  // Permissions-Policy is now declared in next.config.ts.
+  it("F-03 sets Permissions-Policy", async () => {
     expect(await declared()).toContain("permissions-policy");
   });
 
@@ -528,9 +528,8 @@ describe("platform: security headers (AGENTS 6)", () => {
 });
 
 describe("platform: rate limiting (AGENTS 6)", () => {
-  // F-05: no limiter exists. The sign-in endpoint will send a magic-link email to any address on every POST, so it can
-  // be used to mail-bomb a third party and burn the Resend quota; offer creation is unbounded per user.
-  it.fails("F-05 a repeated create by one user is eventually answered 429", async () => {
+  // F-05: offer creation has a process-local limiter; distributed enforcement remains outstanding.
+  it("F-05 a repeated create by one user is eventually answered 429", async () => {
     const { handlers } = harness();
     let limited = false;
     for (let i = 0; i < 200 && !limited; i += 1) {
