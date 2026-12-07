@@ -79,7 +79,7 @@ const ADAPTER_TABLES = ["accounts", "sessions", "verification_tokens"];
 // its Idempotency-Key requirement (OQ-56, approved) needs a store for the keys.
 const RULING_TABLES = ["rate_limit_counters", "idempotency_keys"];
 
-// Invite-first deals (ADR-034, founder decision 1 of 5 Dec).
+// Invite-first deals (ADR-038, founder decision 1 of 5 Dec).
 const INVITE_TABLES = ["deal_invites", "invite_suppressions"];
 
 describe("schema shape", () => {

@@ -5,9 +5,9 @@ import { INVITE_MAX_PENDING_PER_OFFER, INVITE_TTL_DAYS } from "@/config/constant
 import { makeOfferRow, makeStartup, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { createInviteService } from "@/server/invites/service";
-import { hashInviteToken, newInviteToken } from "@/server/invites/token";
+import { hashInviteToken, openSealedInviteToken, newInviteToken } from "@/server/invites/token";
 
-// Real Postgres as bp_app: the invite SQL and service together (ADR-034, proposed).
+// Real Postgres as bp_app: the invite SQL and service together (ADR-038, proposed).
 
 const USER_C = "33333333-3333-4333-8333-333333333333";
 const OFFER = "55555555-5555-4555-8555-555555555555";
@@ -81,6 +81,10 @@ describe("create", () => {
     expect(new Date(row.expires_at).getTime()).toBe(clock.getTime() + INVITE_TTL_DAYS * DAY);
     const outbox = await owner.client.query("select template, to_email from notifications_outbox where idempotency_key = $1", [`invite:${made.id}:send:1`]);
     expect(outbox.rows).toEqual([{ template: "invite.send", to_email: "bea@example.com" }]);
+    // The raw token is never in the outbox: it is sealed, and only this secret opens it.
+    const sealedRow = (await owner.client.query("select payload from notifications_outbox where idempotency_key = $1", [`invite:${made.id}:send:1`])).rows[0];
+    expect(JSON.stringify(sealedRow.payload)).not.toContain(made.token);
+    expect(openSealedInviteToken(SECRET, sealedRow.payload.token_sealed)).toBe(made.token);
     const audits = await owner.client.query("select action from audit_log where entity_id = $1", [made.id]);
     expect(audits.rows.map((r) => r.action)).toContain("invite.create");
     expect((await owner.client.query("select count(*)::int n from deals")).rows[0].n).toBe(0);
@@ -160,6 +164,8 @@ describe("expiry, revoke, decline", () => {
     expect(!tooLate.ok && tooLate.code).toBe("not_found");
     const expired = await service().expirePending(100, "tick");
     expect(expired).toContain(made.id);
+    // Expiry blanks the sealed token in the outbox.
+    expect((await owner.client.query("select payload from notifications_outbox where idempotency_key = $1", [`invite:${made.id}:send:1`])).rows[0].payload).toEqual({});
     expect((await owner.client.query("select status from deal_invites where id=$1", [made.id])).rows[0].status).toBe("expired");
     expect((await owner.client.query("select count(*)::int n from deals")).rows[0].n).toBe(before);
   });
