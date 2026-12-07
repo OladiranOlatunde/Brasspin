@@ -235,6 +235,16 @@ describe("founder and creator views (founder list of 7 Dec)", () => {
     await service().revokeInvite(USER_A, OFFER_2, made.value.invite_id, "req");
   });
 
+  it("refuses a resend to an address that has opted out since the invitation was sent", async () => {
+    const made = await service().createInvite(USER_A, OFFER_2, input("optout@example.com"), "req");
+    if (!made.ok) throw new Error(made.message);
+    await owner.client.query("insert into invite_suppressions (email_hash) select invitee_email_hash from deal_invites where id = $1 on conflict do nothing", [made.value.invite_id]);
+    clock = new Date(clock.getTime() + (INVITE_RESEND_COOLDOWN_MINUTES + 1) * 60_000);
+    const resent = await service().resendInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+    expect(resent.ok).toBe(false);
+    await service().revokeInvite(USER_A, OFFER_2, made.value.invite_id, "req");
+  });
+
   it("an open invite shows the founder, the planned deliverables with due days, usage rights and payment schedule", async () => {
     await owner.client.query("update users set name = 'Fay Founder' where id = $1", [USER_A]);
     const created = await service().createInvite(USER_A, OFFER_2, input("preview@example.com"), "req");
