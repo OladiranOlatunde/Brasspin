@@ -88,11 +88,23 @@ export const DELIVERABLES_COPY = {
   "dv.err.disclosure": "Tick to confirm your post says it's paid.", // unworded
 
   "dv.ev.title": "Your numbers for {item}", // unworded
-  "dv.ev.label.verified": "Verified by YouTube", // unworded
-  "dv.ev.label.reported": "Creator-reported", // unworded
+  "dv.ev.label.live": "Live on YouTube, checked {date}", // unworded, founder decision 3 (5 Dec)
+  "dv.ev.label.reported": "Reported by creator", // unworded
+  "dv.ev.label.pending": "YouTube check pending", // docs/design/pricing-and-invite.md section 7 (evidence.youtube.pending)
+  "dv.ev.label.not_live": "Not live on YouTube, checked {date}", // unworded: the design spec words no not-live verdict
+  "dv.ev.label.unchecked": "We couldn't check this post on YouTube.", // docs/design/pricing-and-invite.md section 7 (evidence.youtube.failed)
+  "dv.ev.other.note": "Creator-reported. We have not independently checked whether this post is live.", // docs/design/pricing-and-invite.md section 7 (evidence.other)
+  "dv.founder.back": "Back to deals", // unworded
+  "dv.founder.due": "Due {date}", // unworded
+  "dv.founder.posts.title": "Posts", // unworded
+  "dv.founder.posts.empty": "No post has been logged yet.", // unworded
+  "dv.founder.posts.posted": "Posted {date}", // unworded
+  "dv.founder.posts.open": "Open this post", // unworded
+  "dv.founder.review": "Review the reported numbers", // unworded
   "dv.ev.views.line": "{views} views", // unworded
   "dv.ev.window_open": "We measure until {date}. Numbers appear here when the window ends.", // unworded
-  "dv.ev.api_verified": "Read from YouTube's public count when the window ended. There's nothing for you to add.", // unworded
+  "dv.ev.api_live": "We checked that this post is live on YouTube. We don't read view counts.", // unworded
+  "dv.ev.api_unchecked": "We have no automatic check for this post, so it counts as reported by you.", // unworded
   "dv.ev.api_retrying": "We couldn't read the views yet. We'll keep trying every hour for {hours} hours. After that you can add your own numbers.", // unworded, after PRD US-09
   "dv.ev.creator_may_add": "We couldn't read the views from the platform. You can add your own numbers instead.", // unworded
   "dv.ev.needs_creator_numbers": "{platform} doesn't share views with us. Enter yours and add up to {max} screenshots.", // unworded

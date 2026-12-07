@@ -94,6 +94,64 @@ export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
 
+// US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
+// fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
+export const DELIVERABLE_REVIEW_SILENCE_DAYS = 3;
+export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
+
+// F-45 (C-54, C-55): a creator may ask once per deliverable for up to 7 more days. A founder who
+// does not answer within 48 hours auto-grants up to 3 days. The 3 is written in F-45's text and has
+// no C-number.
+export const EXTENSION_MAX_DAYS = 7;
+export const EXTENSION_AUTO_GRANT_HOURS = 48;
+export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
+// Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
+// official API. A post is checked while it is younger than 7 days; a check that did not find it
+// live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
+export const LIVE_CHECK_MAX_AGE_DAYS = 7;
+export const LIVE_CHECK_RECHECK_HOURS = 6;
+
 // How long a signed sign-in return path stays valid (R24, ADR-025). The magic link itself lasts
 // C-24 (15 minutes); an hour leaves room for a slow inbox. OQ-61 leaves the value open.
 export const RETURN_TO_TTL_MINUTES = 60;
+
+// Invite-first deals (founder decisions, 5 Dec 2026; ADR-038 proposed). A 256-bit single-use token,
+// stored hashed; valid 7 days from the latest send; at most 10 pending invites per offer. An
+// invite that is not accepted never creates a deal: it becomes `expired`.
+export const INVITE_TOKEN_BYTES = 32;
+export const INVITE_TTL_DAYS = 7;
+export const INVITE_MAX_PENDING_PER_OFFER = 10;
+// The values below follow ADR-038 section 4.3 (proposal values, open decision OQ-68); the founder
+// did not set them.
+export const INVITE_MAX_SENDS = 3;
+export const INVITE_RESEND_COOLDOWN_MINUTES = 60;
+export const INVITES_PER_FOUNDER_PER_DAY = 20;
+export const INVITES_PER_ADDRESS_PER_DAY = 3;
+// Looking up, declining or stopping by token, per address per minute (a guess-the-token limit).
+export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;
+
+// ADR-035 (approved by the founder): two paid passes, no tiers. These constants are the only place
+// the prices and limits appear; copy and tests read them from here. A change needs the founder.
+// The three dormant constants above (FOUNDING_COHORT_SIZE, LISTING_PRICE_CENTS, LISTING_DAYS) are
+// kept, not deleted, and no longer drive publishing.
+// USD cents.
+export const CAMPAIGN_PASS_PRICE_CENTS = 4900;
+// One launch: one offer, at most this many deals.
+export const CAMPAIGN_PASS_MAX_DEALS = 5;
+// USD cents.
+export const FOUNDING_ANNUAL_PRICE_CENTS = 19_900;
+// The first founders to buy it. Seats are numbered 1 to this value.
+export const FOUNDING_ANNUAL_SEATS = 20;
+export const FOUNDING_ANNUAL_MONTHS = 12;
+// Deals one Founding Annual Pass allows in its months (ADR-039, founder rulings: 6 Dec "It is 20 deals", raised to 30 on 7 Dec).
+// Stored on the pass row at purchase, so a later change here does not alter a pass already sold.
+export const FOUNDING_ANNUAL_MAX_DEALS = 30;
+// A seat is held this long while a founder pays, then freed (ADR-035 section 2.6, proposal).
+export const PASS_SEAT_HOLD_MINUTES = 30;
+// A Campaign Pass checkout nobody paid for is failed after this many days (the C-33 value applied to passes).
+export const PASS_PENDING_EXPIRY_DAYS = 7;
+// Webhook timestamps older or newer than this are refused (replay protection).
+export const WEBHOOK_TOLERANCE_SECONDS = 300;
+// Checkout creation per founder, so a script cannot open thousands of checkouts.
+export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;

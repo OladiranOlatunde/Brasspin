@@ -1,8 +1,14 @@
 import "server-only";
-import { EnvError, readTickEnv } from "@/config/env";
+import { EnvError, readRuntimeEnv, readTickEnv, readYoutubeApiKey } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
 import { getDatabase } from "@/db/client";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
+import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
+import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
+import { buildEntitlementService } from "@/server/passes/runtime";
+import { createYoutubeClient } from "@/server/youtube/client";
+import { createDrizzleLiveCheckRepository } from "@/server/youtube/repository.drizzle";
 import { createTickHandler, type TickHandler } from "@/server/tick/handler";
 import { createDrizzleTickRepository } from "@/server/tick/repository.drizzle";
 import { createTickService } from "@/server/tick/service";
@@ -15,12 +21,22 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
     const env = readTickEnv();
     const db = getDatabase(env.databaseUrl);
     const started = Date.now();
+    const youtubeKey = readYoutubeApiKey();
     return await run(
       createTickHandler({
         cronSecret: env.cronSecret,
         service: createTickService({
           repo: createDrizzleTickRepository(db),
           deals: createDrizzleDealRepository(db),
+          deliverables: createDrizzleDeliverableRepository(db),
+          liveCheck: {
+            repo: createDrizzleLiveCheckRepository(db),
+            client: youtubeKey ? createYoutubeClient({ apiKey: youtubeKey }) : null,
+            now: () => new Date(),
+          },
+          invites: createDrizzleInviteRepository(db),
+          applicationsEnabled: () => isFeatureEnabled("applications"),
+          passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },
           newRequestId: () => crypto.randomUUID(),
         }),

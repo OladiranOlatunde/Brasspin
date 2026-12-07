@@ -23,6 +23,7 @@ const columnsOf = () =>
 // docs/architecture/data-model.md section 8 and PRD 10.4.2, 10.4.4. Columns, not jsonb keys.
 const MONEY_COLUMNS = [
   "offer_payments.amount_cents",
+  "passes.amount_cents",
   "conversion_events.value_cents",
   "settlements.base_cents",
   "settlements.bonus_cents",
@@ -79,10 +80,13 @@ const ADAPTER_TABLES = ["accounts", "sessions", "verification_tokens"];
 // its Idempotency-Key requirement (OQ-56, approved) needs a store for the keys.
 const RULING_TABLES = ["rate_limit_counters", "idempotency_keys"];
 
+// Invite-first deals (ADR-038, founder decision 1 of 5 Dec).
+const INVITE_TABLES = ["deal_invites", "invite_suppressions", "passes"];
+
 describe("schema shape", () => {
-  it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 2 tables R15 adds", () => {
+  it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 2 tables R15 adds and the 2 invite tables and the passes table", () => {
     expect(configs.map((config) => config.name).sort()).toEqual(
-      [...EXPECTED_TABLES, ...ADAPTER_TABLES, ...RULING_TABLES].sort(),
+      [...EXPECTED_TABLES, ...ADAPTER_TABLES, ...RULING_TABLES, ...INVITE_TABLES].sort(),
     );
   });
 

@@ -24,6 +24,7 @@ import {
   DELIVERABLE_STATUSES,
   FEEDBACK_ROLES,
   LINK_MODES,
+  POST_LIVE_STATUSES,
   POST_PLATFORMS,
   USES_PRODUCT_ANSWERS,
 } from "@/server/domain/enums";
@@ -171,10 +172,15 @@ export const deliverablePosts = pgTable(
     ownerVerified: boolean("owner_verified").notNull().default(false),
     postedAt: tstz("posted_at").notNull(),
     disclosureAttested: boolean("disclosure_attested").notNull(),
+    // Founder decision (5 Dec 2026): what the YouTube check last found. Null until a YouTube post
+    // has been checked; other platforms stay null (creator-reported).
+    liveCheckedAt: tstz("live_checked_at"),
+    liveStatus: text("live_status"),
   },
   (t) => [
     unique("deliverable_posts_deliverable_url_unique").on(t.deliverableId, t.url),
     check("deliverable_posts_platform_check", inList(t.platform, POST_PLATFORMS)),
+    check("deliverable_posts_live_status_check", inList(t.liveStatus, POST_LIVE_STATUSES)),
   ],
 );
 

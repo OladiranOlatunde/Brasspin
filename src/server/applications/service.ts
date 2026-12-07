@@ -1,3 +1,4 @@
+import type { PassService } from "@/server/passes/service";
 import { TERMS_CONFIRM_HOURS } from "@/config/constants";
 import type { AcceptInput, ApplyInput } from "@/server/domain/application-input";
 import type { ApplicationStatus, OfferStatus } from "@/server/domain/enums";
@@ -30,6 +31,8 @@ export type ApplicationServiceDeps = {
   now: () => Date;
   newId: () => string;
   randomSuffix: () => string;
+  // Passes (ADR-035): accepting an application creates a deal, so the founder needs an entitlement now.
+  passes?: Pick<PassService, "checkDeal">;
 };
 
 export type ApplicationView = { application_id: string; status: ApplicationStatus };
@@ -295,6 +298,10 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
     // error (422), reported below, and neither changes anything.
     if (offer.slotsTotal === null) {
       return fail("state_conflict", "This offer is not ready for acceptance.", { allowed: [] });
+    }
+    if (deps.passes) {
+      const entitled = await deps.passes.checkDeal({ startupId: startup.id, offerId: offer.id, slotsTotal: offer.slotsTotal, slotsFilled: offer.slotsFilled });
+      if (!entitled.ok) return entitled;
     }
     if (offer.slotsFilled >= offer.slotsTotal) return fail("state_conflict", "All spots are filled.", { allowed: [] });
     if (offerStatus !== "live") return fail("state_conflict", "This offer is not open for new creators.", { allowed: [] });

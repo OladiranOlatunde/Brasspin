@@ -1,4 +1,5 @@
 import { SHELL_COPY } from "@/components/copy/shell";
+import { isPathEnabled, type FeatureFlags } from "@/config/feature-flags";
 
 export type Role = "creator" | "founder";
 
@@ -36,4 +37,10 @@ export const NAV_ITEMS: Record<Role, readonly NavItem[]> = {
 
 export function isActivePath(pathname: string, item: NavItem): boolean {
   return item.matchPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+// The items a role sees under the current feature flags (founder decision 2, 5 Dec). While the board
+// is off, creators lose "Browse" because /offers answers 404. Pass the flags in; do not read them here.
+export function navItemsFor(role: Role, flags: FeatureFlags): readonly NavItem[] {
+  return NAV_ITEMS[role].filter((item) => isPathEnabled(item.href, flags));
 }

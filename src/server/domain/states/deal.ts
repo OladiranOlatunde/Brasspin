@@ -42,6 +42,8 @@ export type DealGuard =
 // inserts a deal must set one of these explicitly.
 export const DEAL_INITIAL_STATE = {
   applicationAccepted: "awaiting_confirmation",
+  // ADR-038 (proposed): a creator who accepts an invitation goes through the same confirmation (R22).
+  inviteAccepted: "awaiting_confirmation",
   rebookInvite: "invited",
 } as const satisfies Record<string, DealStatus>;
 

@@ -21,6 +21,7 @@ type SignInFlowProps = {
   summary: OfferSummary | null;
   returnTo: string | null;
   linkProblem: AuthCopyKey | null;
+  boardOpen: boolean;
 };
 
 type Phase = "idle" | "submitting" | "sent";
@@ -32,7 +33,7 @@ const FAILURE_KEY: Record<Exclude<RequestLinkResult, "sent">, AuthCopyKey> = {
 };
 
 // S-02. The form and the confirmation swap in place, with no navigation (FES-001 section 14.3).
-export function SignInFlow({ intent, summary, returnTo, linkProblem }: SignInFlowProps) {
+export function SignInFlow({ intent, summary, returnTo, linkProblem, boardOpen }: SignInFlowProps) {
   const online = useOnline();
   const [phase, setPhase] = useState<Phase>("idle");
   const [email, setEmail] = useState("");
@@ -43,7 +44,7 @@ export function SignInFlow({ intent, summary, returnTo, linkProblem }: SignInFlo
   const [now, setNow] = useState(0);
   const previousPhase = useRef(phase);
 
-  const destination = returnTo ?? defaultDestination(intent);
+  const destination = returnTo ?? defaultDestination(intent, boardOpen);
 
   // Move focus to the new heading when the screen swaps, so a screen reader hears the change.
   useEffect(() => {

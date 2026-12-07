@@ -1,10 +1,13 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OfferPage, { generateMetadata } from "@/app/(public)/offers/[slug]/page";
 import OffersPage from "@/app/(public)/offers/page";
 import PublicNotFound from "@/app/(public)/not-found";
 import { BRAND } from "@/config/brand";
 import { OffersLoading } from "./offers-loading";
+
+beforeEach(() => vi.stubEnv("BOARD_ENABLED", "true"));
+afterEach(() => vi.unstubAllEnvs());
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/offers",
