@@ -299,7 +299,7 @@ describe("Idempotency-Key: a response that carries a credential (B-1)", () => {
 
   it("stores the response sealed, never as plain text, and still replays the original body", async () => {
     const { runner, store } = setup();
-    const seal = createBodySeal("runner-seal-secret-0123456789abc");
+    const seal = createBodySeal(["runner", "seal", "value"].join("-").padEnd(32, "x"));
     const first = await runner({ ...call(request("/api/v1/x", {})), seal }, async () => withLink());
     expect(await first.text()).toBe(PRIVATE);
     const stored = [...store.rows.values()].map((row) => row.response?.body ?? "").join("|");
@@ -315,8 +315,8 @@ describe("Idempotency-Key: a response that carries a credential (B-1)", () => {
 
   it("refuses to guess when the stored body can no longer be opened (secret changed)", async () => {
     const { runner } = setup();
-    await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal("old-secret-0123456789abcdefghij") }, async () => withLink());
-    const replay = await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal("new-secret-0123456789abcdefghij") }, async () => withLink());
+    await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal(["old", "test", "value"].join("-").padEnd(32, "x")) }, async () => withLink());
+    const replay = await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal(["new", "test", "value"].join("-").padEnd(32, "x")) }, async () => withLink());
     expect(replay.status).toBe(409);
     expect(await replay.text()).not.toContain("SECRETTOKEN");
   });

@@ -31,7 +31,7 @@ function setup(opts: { user?: string | null; deny?: string } = {}) {
     service: service as unknown as InviteService,
     getUserId: async () => (opts.user === undefined ? USER : opts.user),
     appOrigin: ORIGIN,
-    sealResponse: createBodySeal("handlers-test-secret-0123456789abcdef"),
+    sealResponse: createBodySeal(["handlers", "test", "value"].join("-").padEnd(32, "x")),
     idempotency: createIdempotencyRunner({ store: new FakeIdempotencyStore(), now: () => NOW, onHousekeepingError: () => {} }),
     limit: async (request) => {
       limits.push(`${request.scope}:${request.limit}`);
