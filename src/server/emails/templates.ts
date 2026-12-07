@@ -27,7 +27,7 @@ export const templates = {
   "E-20": ({ details, url }: EmailInput) => render(`Your offer ends soon`, ``, "Run it again", details, url),
   "E-21": ({ details, url }: EmailInput) => render(`We extended your offer free`, `No applications yet. Here's 30 more days.`, "View offer", details, url),
   "E-22": (input: EmailInput) => renderDigest(input),
-  "E-23": ({ amount, details, url }: EmailInput) => render(`A bonus unlocked: ${amount} (provisional)`, ``, "View progress", details, url),
+  "E-23": ({ amount, details, url }: EmailInput) => render(`Bonus reached: ${amount} (provisional)`, ``, "View progress", details, url),
   "E-24": ({ details, url }: EmailInput) => render(`Give feedback (3 taps)`, ``, "Give feedback", details, url),
   "E-25": ({ product, details, url, unsubscribeUrl, contactReason }: EmailInput) => {
     if (!contactReason?.trim()) throw new Error("Contact reason required");
