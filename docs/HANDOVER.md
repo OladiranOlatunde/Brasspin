@@ -398,3 +398,23 @@ Founder decision 3: only YouTube posts are verified automatically, through the o
 **Needs another lane:** ops to set `YOUTUBE_API_KEY` (a restricted key, YouTube Data API only) and add it to `.env.example`; frontend copy: "Checked on YouTube" for YouTube posts, "Reported by the creator" for every other platform.
 
 **Update (founder decision, 5 Dec):** migration `0008_post_live_check` adds nullable `live_checked_at` and `live_status` (`live`, `not_live`, `unknown`, checked by a constraint) to `deliverable_posts`. The check now writes them in the same statement as the audit row, and the tick lists a post again only while `live_status` is not `live` and `live_checked_at` is older than 6 hours. This closes the data-model gap above; the founder's screen can read `live_status` and `live_checked_at` from the post. Other platforms stay null (creator-reported).
+## 5 December — Designer / Content: pricing and invite-first
+
+Added `docs/design/pricing-and-invite.md`: founder decisions 1–6, pricing and checkout, mobile creator invite, founder send, state matrix, final editorial copy, pilot outreach and accessibility acceptance. No runtime changes. ADR-034 mechanics proposed; seller/refund/entitlement and checkout approval remain open. Local checks unavailable through connector; CI pending. Frontend, Backend, Architect, QA and counsel handoffs are in §9. No email sent.
+
+## 6 December — Designer / Content: PR #119 S1–S5 and invite-first copy refresh
+
+- Merged current main into the draft PR branch without force/rebase; maintained all existing handover entries. The work is documentation/content only.
+- Revised `docs/design/pricing-and-invite.md`: $16.34 upward illustrative per-deal display with explicit note that conventional half-up on $49 / 3 gives $16.33; adopted proposed ADR-034 masked-email states and proposed ADR-035 constant identifiers; annual up to 10 active deals per offer and 20 founder seats pending founder confirmation; material frozen terms fully visible above Accept; YouTube official API label and non-YouTube creator-reported label; founder-gated seller/refund/renewal placeholders.
+- Replaced the board-first homepage draft in `docs/launch/landing-page-copy.md` with a flag-aware invite-first hero and one CTA; replaced old founder FAQ content with a link to the updated version. Added `docs/launch/invite-first-copy-119.md`: initial, reminder and final invite email drafts, founder FAQ, and missed-delivery explainer; no delivery or automation claimed.
+- Targeted string inspection of the four modified documents: prohibited substring `funded` was absent; prohibited source-code terms were absent; obsolete “unlimited” claim absent. QA review note posted on #119 about false positives caused by a common refund-status word and the rounding discrepancy. No automated repo test ran.
+- Attempted `HOME=/tmp/agent-home pnpm install --frozen-lockfile` in the available container, but it failed with exit 127: `pnpm: command not found`. No authenticated local repository checkout is mounted. No lint/typecheck/unit test was run; use observed GitHub CI only.
+- **Open:** founder/counsel must approve actual refund terms, seller identity and renewal terms; founder must confirm whether the 20 limit refers to seats rather than deals and approve ADR-034/035 mechanics; QA must resolve the arithmetic illustration inconsistency and test the live feature flags, full terms, masked email, evidence labels, emails, privacy and accessibility after implementation.
+
+## 7 December — Designer/Content founder follow-up for PR #119
+
+- Accepted founder ruling: wrapper-links ADR retains 034; invite-first is ADR-038. Updated the design specification and invitation copy references to ADR-038; Backend owns separate changes on #124 and code comments.
+- Corrected the Campaign Pass 3-deal illustration to **$16.33 half-up** and removed the prior upward-ceiling illustration from the active copy documents.
+- Specified **256-bit** random invitation token, **seven days from latest send**, separately from the **15-minute sign-in link**. Documented founder-approved Backend outbox handling: encrypt token-bearing payloads with AES-256-GCM using a key derived from `INVITE_HASH_SECRET`; sender decrypts and blanks payload; purge blanked payloads at expiry. No new secret or dependency.
+- Files: `docs/design/pricing-and-invite.md`, `docs/launch/invite-first-copy-119.md`, `docs/launch/landing-page-copy.md`, this handover. Merged latest main into the branch; no changes to main, no force push, no code execution or email send.
+- QA needs to align tests with the corrected cent rounding, token strength and expiry, encrypted outbox lifecycle. No new automated tests were run locally. Runtime implementation is not claimed.
