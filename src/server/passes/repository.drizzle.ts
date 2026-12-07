@@ -276,12 +276,24 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
 
     async refund(pass, facts: RefundFacts) {
       const result = await db.execute(sql`
-        with changed as (
+        with old_seat as (
+          select founding_seat_number as n from passes where id = ${pass.id}::uuid
+        ), changed as (
           update passes
           set status = 'refunded', refunded_at = ${iso(facts.now)}::timestamptz, founding_seat_number = null,
               polar_order_id = coalesce(polar_order_id, ${facts.orderId})
+          -- Only the order that paid for the pass can take it back; a refunded duplicate payment cannot.
           where id = ${pass.id}::uuid and status <> 'refunded'
+            and (polar_order_id is null or polar_order_id = ${facts.orderId})
           returning id, kind, startup_id, offer_id
+        ), badge as (
+          -- The freed seat can be sold again; the startup must not keep its number.
+          update startups set founding_partner_number = null
+          from changed
+          where startups.id = changed.startup_id
+            and startups.founding_partner_number is not null
+            and startups.founding_partner_number = (select n from old_seat)
+          returning startups.id
         ), paused as (
           update offers set status = ${facts.offerTo}
           from changed
@@ -295,6 +307,12 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
           select null, 'system', 'pass.refunded', 'pass', changed.id, ${JSON.stringify({ status: pass.status })}::jsonb,
                  jsonb_build_object('status', 'refunded', 'offers_paused', (select count(*)::int from paused)), ${facts.audit.requestId}
           from changed
+        ), offers_logged as (
+          insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
+          select null, 'system', 'offer.transition', 'offer', paused.id,
+                 jsonb_build_object('status', ${facts.offerFrom}::text),
+                 jsonb_build_object('status', ${facts.offerTo}::text, 'reason', 'pass_refunded', 'pass_id', ${pass.id}::text), ${facts.audit.requestId}
+          from paused
         )
         select id from changed
       `);
