@@ -1,6 +1,7 @@
 import "server-only";
 import { getSession } from "@/auth";
 import { EnvError, readRuntimeEnv } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
 import { getDatabase } from "@/db/client";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
@@ -24,6 +25,7 @@ export async function withOfferHandlers(run: (handlers: OfferHandlers) => Promis
         newId: () => crypto.randomUUID(),
         randomSuffix: () => randomSlugSuffix(),
         passes: buildEntitlementService(getDatabase(env.databaseUrl), env.appOrigin),
+        boardEnabled: () => isFeatureEnabled("board"),
       }),
       getUserId: async () => {
         const session = await getSession();

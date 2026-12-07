@@ -53,6 +53,10 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
+  // on a founder, so T1 (auto-close of unanswered applications) does nothing and closes none that
+  // were left behind. Left out, the step runs as before.
+  applicationsEnabled?: () => boolean;
   // Milliseconds since an arbitrary start. Injected so the budget can be tested.
   clock: { now: () => Date; elapsedMs: () => number };
   newRequestId: () => string;
@@ -94,6 +98,7 @@ export function createTickService(deps: TickDeps) {
         step: "application_auto_close",
         run: async () => {
           if (!closeVerdict.ok) throw new Error("the application machine has no auto_close transition");
+          if (deps.applicationsEnabled && !deps.applicationsEnabled()) return 0;
           const ids = await deps.repo.autoCloseApplications({
             from: closeVerdict.from,
             to: closeVerdict.to,

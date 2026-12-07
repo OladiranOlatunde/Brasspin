@@ -12,6 +12,7 @@ function build(
   overrides: Partial<TickRepository> = {},
   elapsed: () => number = () => 0,
   deliverables: FakeDeliverableRepository = new FakeDeliverableRepository(),
+  applicationsEnabled?: () => boolean,
   passes?: { reconcile: () => Promise<{ released: number; failed: number; ended: number }> },
 ) {
   const calls: string[] = [];
@@ -48,6 +49,7 @@ function build(
     passes,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
+    applicationsEnabled,
     budgetMs: 1000,
     batchSize: 50,
   });
@@ -55,6 +57,19 @@ function build(
 }
 
 describe("tick service", () => {
+  it("T1: while APPLICATIONS_ENABLED is off the step runs, closes nothing and reports 0", async () => {
+    const { service, calls } = build({}, () => 0, new FakeDeliverableRepository(), () => false);
+    const report = await service.run();
+    expect(calls).not.toContain("application_auto_close");
+    expect(report.steps.find((step) => step.step === "application_auto_close")).toEqual({ step: "application_auto_close", status: "done", count: 0 });
+  });
+
+  it("T1: with the flag on, applications are auto-closed as before", async () => {
+    const { service, calls } = build({}, () => 0, new FakeDeliverableRepository(), () => true);
+    await service.run();
+    expect(calls).toContain("application_auto_close");
+  });
+
   it("runs the steps in order and reports each count", async () => {
     const { service, calls } = build();
     const report = await service.run();
@@ -159,7 +174,7 @@ describe("tick: pass_reconcile", () => {
   it("counts released holds, failed checkouts and ended passes together, and does nothing without the pass service", async () => {
     const base = build();
     expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
-    const withPasses = build({}, () => 0, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
+    const withPasses = build({}, () => 0, undefined, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
     expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
   });
 });

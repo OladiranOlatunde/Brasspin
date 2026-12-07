@@ -1,5 +1,6 @@
 import "server-only";
 import { EnvError, readRuntimeEnv, readTickEnv, readYoutubeApiKey } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
 import { getDatabase } from "@/db/client";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
 import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
@@ -34,6 +35,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
             now: () => new Date(),
           },
           invites: createDrizzleInviteRepository(db),
+          applicationsEnabled: () => isFeatureEnabled("applications"),
           passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },
           newRequestId: () => crypto.randomUUID(),

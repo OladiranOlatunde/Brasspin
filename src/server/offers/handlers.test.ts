@@ -68,6 +68,16 @@ const seedLive = (repo: FakeOfferRepository, count: number, change: (i: number) 
 };
 
 describe("POST /api/v1/offers", () => {
+  it("a retry with the same Idempotency-Key replays the first 201 and creates one draft (route audit)", async () => {
+    const { handlers, repo } = setup();
+    const first = await handlers.create(post("/api/v1/offers", validCreateBody(), { "idempotency-key": "create-1" }));
+    const again = await handlers.create(post("/api/v1/offers", validCreateBody(), { "idempotency-key": "create-1" }));
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(201);
+    expect(again.headers.get("idempotent-replayed")).toBe("true");
+    expect(repo.offers.size).toBe(1);
+  });
+
   it("creates a draft and answers 201 with the PRD response", async () => {
     const { handlers, repo } = setup();
     const response = await handlers.create(post("/api/v1/offers", validCreateBody()));

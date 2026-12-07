@@ -155,6 +155,21 @@ export function readReturnToEnv(source: Source = process.env): ReturnToEnv {
   return { secret: parsed.data.RETURN_TO_SECRET };
 }
 
+export type OperatorEnv = { operatorSecret: string; databaseUrl: string };
+
+const operatorSchema = z.object({ OPERATOR_SECRET: z.string().min(32), DATABASE_URL: z.url() });
+
+// The bearer secret for POST /api/v1/operator/passes (the comp pass) and the database. Read per request,
+// never at import. Names the variable, never its value. Not the same secret as CRON_SECRET.
+export function readOperatorEnv(source: Source = process.env): OperatorEnv {
+  const parsed = operatorSchema.safeParse({ OPERATOR_SECRET: source.OPERATOR_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { operatorSecret: parsed.data.OPERATOR_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
 export type InviteEnv = { hashSecret: string; databaseUrl: string };
 
 const inviteSchema = z.object({ INVITE_HASH_SECRET: z.string().min(32), DATABASE_URL: z.url() });
