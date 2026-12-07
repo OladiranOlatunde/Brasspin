@@ -99,6 +99,8 @@ export const deals = pgTable(
     status: text("status").notNull().default("awaiting_confirmation"),
     termsSnapshot: jsonb("terms_snapshot").$type<Record<string, unknown>>().notNull(),
     termsHash: text("terms_hash").notNull(),
+    // OQ-62: the canonical JSON rules version that produced terms_hash. Verify with this, not the current one.
+    canonVersion: smallint("canon_version").notNull().default(1),
     // Null until the founder decides.
     founderDecisionAcceptReported: boolean("founder_decision_accept_reported"),
     measurementDays: smallint("measurement_days").notNull(),

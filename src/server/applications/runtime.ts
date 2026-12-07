@@ -7,6 +7,8 @@ import { createApplicationHandlers, type ApplicationHandlers } from "@/server/ap
 import { createDrizzleApplicationRepository } from "@/server/applications/repository.drizzle";
 import { createApplicationService } from "@/server/applications/service";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
+import { createIdempotencyRunner } from "@/server/idempotency/runner";
+import { createIdempotencyStore } from "@/server/idempotency/store.drizzle";
 import { randomSlugSuffix } from "@/server/offers/slug";
 import { createRateLimitStore } from "@/server/rate-limit/repository.drizzle";
 
@@ -34,6 +36,14 @@ export async function withApplicationHandlers(
       applyLimit: createApplyLimit({
         store: createRateLimitStore(getDatabase(rateLimit.databaseUrl)),
         secret: rateLimit.secret,
+
+      idempotency: createIdempotencyRunner({
+        store: createIdempotencyStore(getDatabase(env.databaseUrl)),
+        now: () => new Date(),
+        onHousekeepingError: (error) => {
+          const { name, code } = (error ?? {}) as { name?: string; code?: string };
+          console.error(JSON.stringify({ event: "idempotency.housekeeping_failed", name, code }));
+        },
       }),
     });
     return await run(handlers);

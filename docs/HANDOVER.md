@@ -1,3 +1,12 @@
+# Handover
+
+## frontend/a11y-pass (B5)
+
+- Fixed UX-A11Y-01: public not-found EmptyState can render as the page's `h1`; apply not-found inherits the fixed page.
+- Fixed UX-A11Y-02: empty Card headings default to `h2` under dashboard page `h1`s. The public offers results section opts into `h3` because its parent section is `h2`.
+- Updated component render assertions for page-level EmptyState and Card heading levels.
+- Needs another lane: QA should rerun the pinned 12 dashboard scenarios and flip UX-A11Y-01 and UX-A11Y-02 if their checks pass. Full checklist keyboard, screen reader, zoom/reflow, contrast and axe passes remain QA-owned.
+
 # Handover log
 
 Newest entry last. One entry per meaningful piece of work (CLAUDE.md section 7).
@@ -39,6 +48,29 @@ Each test file creates its own database, applies every migration in journal orde
 
 **Next steps.** B2 apply-fields, B3 wrapper-redirect, B4 idempotency, B5 canon-version, B6 confirm-terms, B7 security-remainder, B8 tick, B9 PRD order.
 
+## 5 Dec 2026: Backend round 3, B2 to B6 (Claude Code, Backend Engineer)
+
+| Task | PR | Stacked on | Status |
+|---|---|---|---|
+| B2 apply fields (US-04, `angle_index`, migration 0005) | #88 | #85 | merged into `backend/db-tests` |
+| B3 wrapper link 302 to `/try/[code]/link` (ADR-034) | #90 | #85 | open, draft |
+| B4 `Idempotency-Key` (OQ-56, migration 0006) | #91 | #88 | open, draft. QA's `tests/security/auth-and-offers-review.test.ts` fails: it needs an `idempotency` dep |
+| B5 `canon_version` (OQ-62, migration 0007) | #92 | #91 | open, draft |
+| B6 creator confirms terms (R22, ADR-018, ADR-023) | see PR list | #92 and #90 | open, draft |
+
+**B6 built.** `POST /api/v1/deals/{id}/confirm`, creator only (R22). One SQL statement moves `awaiting_confirmation` to `active`, writes one deliverable and one tracking link per `deliverablesTotal`, and an audit row. It applies only while `confirm_by` has not passed (inclusive). The frozen terms are verified under the stored `canon_version` first (INV-13). A repeat returns 200 with the same links. `expireUnconfirmed` (service and SQL) expires overdue deals and frees one slot each with a system audit row and no reliability event; B8 calls it from the tick. Link codes use `makeLinkCode([handle, offer slug], suffix)` and retry on a collision.
+
+**Defaults taken, for the founder (not in the PRD):**
+1. **Deliverable due dates (OQ-14).** The offer's `deliverable_schedule` is validated and discarded, and `offers` has no column for it. Deliverable N is due N x `DELIVERABLE_SPACING_DAYS` (7) days after the creator confirms. Titles are "Deliverable N". A stored schedule needs a data-model change, which needs approval.
+2. **Reopening a `filled` offer.** Expiry frees the slot (`slots_filled - 1`), but the offer machine has no `filled` to `live` transition, so a filled offer stays `filled` and takes no new applications. Needs a `reopen` row in `states/offer.ts` (state machine, needs approval).
+3. **Application status after expiry.** The PRD says the application becomes "expired_unconfirmed", but `APPLICATION_STATUSES` has no such value. The application stays `accepted`; the deal carries `expired_unconfirmed`. Adding the status is a data-model change.
+4. **Confirm and idempotency.** The key is optional on confirm (it is not in the R15 required list), enforced when sent.
+
+**Verification (B6, local Postgres 16.15).** 18 handler tests and 8 DB tests. Mutation check: removing the `confirm_by` gate from the SQL fails the window test, and the SQL was restored. Not verified: the GitHub `db` job, the Neon driver, Playwright.
+
+**Needs another lane.** QA: `tests/security/auth-and-offers-review.test.ts` (idempotency dep). Frontend: a "Confirm these terms" action on `/deals/{id}`, which calls the endpoint above and reads `tracking_url` from the response. Architect: PRD API table lists no confirm route; `POST /deals/{id}/confirm` is my choice. Architect: index row for ADR-034.
+
+**Next.** B7 security-remainder, B8 tick, B9 in PRD order.
 # Handover
 
 ## 2026-12-05 — PR #75 apply form completion (US-04, R21–R23)
@@ -134,3 +166,135 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Confirmed the creator draft and post forms are routable at `/creator/deals/[dealId]/deliverables/[n]`; the existing deliverables render tests cover both forms.
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
+
+# Frontend and ops handover
+
+## A6 — PR #63 environment example
+
+- Audited environment reads on `origin/main` and open Backend PR refs #81, #82, #83, #85, #88, #90, #91 and #92. The added Backend variables are `RETURN_TO_SECRET` and `RATE_LIMIT_SECRET`; both are present in `.env.example`. `DATABASE_MIGRATION_URL` and `DATABASE_URL` are read by Drizzle/runtime configuration and are present.
+- Added the operator step for provisioning `bp_app` as a login in each environment after applying the role-grant migration. The password placeholder is explicitly set out of band; no real value is included. The file directs operators to keep local, preview, staging and production settings and secrets separate.
+- `.env.example` also labels the Auth.js, tracking, CI, seed and k6 variables as required or optional for their use case. The seed and k6 variables are placeholders for their respective ops tasks and are not read by current application code on main.
+- Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped in wrapper install with `ERR_PNPM_IGNORED_BUILDS` for esbuild. Direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code; direct Vitest passed (83 files, 4,032 passed, 16 expected-fail, 55 todo). No build run.
+- Needs another lane: none for this `.env.example` change. Backend owns the role-grant migration and actual database provisioning.
+
+## frontend/statements-ui (B1)
+
+- Added founder and creator statement routes under their deal pages.
+- Includes itemised lines, total, calculation details, revision history, founder revisions with a required reason and cent-valued adjustment, and creator acknowledgement.
+- Founder revision controls close immediately after creator acknowledgement; statement versions remain visible in the session.
+- Sample UI only. Backend statement reads/writes, durable versioning, real settlement data, actual due date/payment handshake, and persistence across roles are not implemented here.
+- OQ-59 remains undecided; no integrity-correction UI was added.
+- Needs another lane: Backend APIs and persistence for statements, revisions, acknowledgements, roles and audit history; QA coverage (tests/ is outside this lane).
+
+### PR #93 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `ec458b2`; resolved only the `docs/HANDOVER.md` add/add conflict by retaining both histories.
+- `pnpm lint` with `HOME=/tmp/agent-home` and `PNPM_HOME=/tmp/agent-home/.local/share/pnpm` still stops during dependency setup on `ERR_PNPM_IGNORED_BUILDS` for esbuild. `gh run view --log-failed` was attempted for the previous CI run but GitHub returned HTTP 403 for its signed log archive.
+- Direct equivalent checks on installed project binaries: ESLint passed; TypeScript passed; Vitest passed (101 files, 4,777 passed, 16 expected failures, 55 todo).
+- Fixed lint findings: replaced statement float formatting and dollar conversion with integer-cent helpers; routed product name through `BRAND.name`; replaced direct cents addition with `addCents`.
+- Added `addCents`, `parseUsdInput`, and `formatUsdInput` in a standalone money-helper commit (`572f3af`) with unit tests (8 passed). The UI fix and safe-indexing type fix are in the following task commit.
+
+## frontend/dispute-ui (B2)
+
+- Added founder and creator disputed-deal views with the ADR-010/ADR-027 exit copy, resolution reasons, receipt preview and sample state transitions.
+- Sample UI only; persistent dispute endpoints and actual receipt generation remain backend work.
+- No control is added to alter financial terms. Real transition authorization and audit state are not implemented in the frontend sample.
+- Needs another lane: Backend dispute transition APIs, durable receipts, authorization and audit rows; QA tests for all disputed exits.
+
+## PR #94 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main` in merge commit `feadd2d`; preserved the main handover log and appended the dispute entry.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,774 passed, 16 expected failures, 55 todo).
+- The original full test run found a hard-coded product name in `src/components/disputes/dispute-resolution.tsx`; it now imports `BRAND.name`. The full suite passed after the fix.
+- pnpm wrapper check commands are being run with HOME and PNPM_HOME under `/tmp`; install currently stops at `ERR_PNPM_IGNORED_BUILDS` for esbuild. GitHub Actions log archive access returns HTTP 403; refreshed check status is pending after push.
+
+## frontend/pwa (B4)
+
+- Added the installable manifest, icons, service worker, offline fallback and update notice. Static assets are cached; API, authentication, try, checkout and token routes bypass the cache.
+- No `next.config.ts` changes. Offline behavior is opt-in for private data and does not queue consequential actions.
+- Needs another lane: QA for install, cache-bypass and offline behavior on supported browsers/devices; architecture/QA for production service-worker and cache review.
+
+## PR #96 verification refresh — 5 Dec 2026
+
+- Merged current `origin/main`; the only merge conflict was the add/add handover file, which now keeps both histories.
+- Direct ESLint passed; direct TypeScript passed; full Vitest passed (101 files, 4,775 passed, 16 expected failures, 55 todo).
+- Fixed the lint issue by using `Link` on the offline page. Fixed the remaining guard failures by moving PWA theme metadata colors out of the app layout into named config values and removing product-name text from service-worker cache namespaces.
+- No service-worker route or `next.config.ts` change was added.
+
+## frontend/creator-profile (B7.1)
+
+- Added the creator quick profile editor at `/creator/profile` with main platform, handle, and up to three content formats; profile edits validate required values.
+- Added noindex public Proof Record route `/c/[handle]` with confirmed-receipt counts, verified signup count, earned level thresholds, and average cost per signup only at three or more receipts.
+- Sample profile data is visibly labelled as illustrative in the preview. It is not a real creator record and is not indexed.
+- No profile read/write or receipt-list API exists on main; save is explicitly a preview and does not claim to persist to the account.
+- Needs another lane: Backend profile CRUD/public opt-in and receipt aggregates; QA coverage (tests/ outside this lane).
+
+## frontend/results-page (B7.2)
+
+- Replaced the founder results first-run screen with a six-level campaign view: Content, Engagement, Traffic, Acquisition, Commercial and Repeatability.
+- Shows source labels and lower-bound marker, rates only when both adjacent steps have at least 50 events, sample leak finding, creator/angle comparison (cost per outcome only at 3+ customers), winner selection with rights reminder, copy-link action and 500-character founder notes.
+- All metrics and creators are explicitly labelled as illustrative sample data; winner and notes are local UI state only.
+- Needs another lane: Backend results aggregates, source freshness/provenance, persistent winner/notes and authorization; QA verifies 50-event rate thresholds and cost privacy; rebook route is in the subsequent B7 task.
+
+## frontend/payment-handshake (B7.3)
+
+- Added founder and creator payment-handshake routes with sample state selection for statement issued, paid marked, partial amount, completed, completed unacknowledged and disputed.
+- Founder enters method, reference and amount in USD; amount is converted to integer cents. Creator sees an exact amount mismatch and can acknowledge or choose a dispute reason within the stated seven-day window.
+- Copy distinguishes “marked as paid” from creator-confirmed receipt. Completed states link to the receipt screen. Disputed states link to the ADR-010/027 resolution UI.
+- Transitions are local sample state only; no email, deadline enforcement, database state or cross-party synchronization occurs in this Frontend PR.
+- Needs another lane: Backend payment confirmation/state APIs, email, due-date/window enforcement, audit rows and signed receipt; QA interaction and timing tests (tests/ outside this lane).
+
+## frontend/receipts (B7.4)
+
+- Added creator/founder private receipt routes and public `/r/[id]` route. The public route hides the receipt unless the sample publication state is selected and is always noindex.
+- Receipt card contains parties, dates, approved deliverables, views/clicks/signups/customers/revenue, source labels, payment timeliness, amount visibility, confirmation, short hash and the limitation copy.
+- Creator public toggle and founder spend toggle default off; image hide-amount setting defaults off in private creator view and on for public sharing. Share tools include copy link, SVG image download, X and LinkedIn links. Feedback is yes/no only; public count appears only on the public receipt sample.
+- All values are sample/local UI state; there is no API, signed hash, persistence, public consent enforcement or founder/creator synchronization.
+- Needs another lane: Backend receipt reads, signing, privacy permissions, aggregates and persisted feedback; QA image/privacy/share tests (tests/ outside this lane). Rebook page is in the next B7 task.
+
+## frontend/rebook (B7.5)
+
+- Requirement: F-20 / US-14 rebook, FES-001 §17.9. Added founder route `/founder/deals/[dealId]/rebook` and creator invitation route `/creator/invitations/[inviteId]`.
+- Founder sample starts from a prior deal, shows a pre-assigned creator, prior terms and a carried sample learning note, and lets the founder edit deliverable count, date and integer-cent pay before inviting. It states the invitation is private and free.
+- Creator sample sees the fresh terms and can accept or decline; decline copy states no reliability event is logged. The sample screens do not exchange private terms through browser storage. Founder and creator decisions are in-memory demonstrations only; they are not durable deal state or delivery.
+- OQ-46 remains open and is explicitly marked as blocking in the PR: it does not define which offer is cloned or how rebooks interact with offer slots. The backend must resolve this before durable deal creation. The sample UI does not assume a data-model answer.
+- Needs another lane: Backend for completed-deal eligibility, removed/disputed creator guards, term cloning and draft creation, private invitation delivery, audited accept/decline transitions, cancellation reason, and durable note/invitation persistence. QA for transition, authorization and reliability-event tests.
+
+## frontend/creator-kit (B7.6)
+
+- Requirement: F-26 / US-07 Creator Kit, PRD §7.6.1 and US-07 Creator Kit scenario; FES-001 §12.1 workspace tabs and §17.3.
+- Added a reachable sample creator kit from the creator deals dashboard. The kit renders the nine required blocks, each with a copy control, and formats brief and template blocks deterministically from the existing Pocketbook CLI mock offer.
+- No selected founder angle, Proof Vault links, promo code or CTA exists in this fixture, so those blocks say that the values are absent. The sample link is labelled as a placeholder. The page says the kit is sample data and includes the guardrail: “Use your own voice. This is a guardrail, not a script.”
+- Needs another lane: Backend for authenticated deal kit API, deterministic generation from accepted terms, link/code, source-version updates and Kit updated state. Creator workspace tab navigation is not wired to real deal data. QA for copy-action behavior, access control and kit determinism; Designer for UI review.
+
+## frontend/alert-preferences (B7.7)
+
+- Requirements: US-03 alerts signup / F-07; US-15 edge case allowing founders to unsubscribe from results emails while transactional statement and payment emails continue; FES-001 §17.12.
+- Founder `/founder/settings` presents the Day 7/14 results-email toggle separately from always-on deal/account email categories. Creator `/creator/settings/alerts` is linked from `/creator/profile`, uses unchecked-by-default consent and an email field, and explains the double-opt-in requirement.
+- Both screens are frontend samples only. They do not call the alert subscription API, save settings, send confirmation mail or persist email addresses. The UI reports that no service action occurred.
+- Needs another lane: Backend for account preference storage and update API, creator double-opt-in subscription/confirm/unsubscribe wiring, and durable email preference enforcement in the outbox. QA for consent state, no enumeration, double opt-in, unsubscribe, and preserving transactional email after results opt-out.
+
+## QA: 5 Dec 2026 founder-decision queue (A to F)
+
+What changed: tests and reports only; no app code. Details and evidence are in each PR.
+
+- **A, idempotency dependency for #91/#92.** Already fixed by Backend's recovery PRs #111 and #115. Their trees are byte-identical (tree `f54fd9d`), so one is redundant and should be closed. I verified the fix on that tree (lint 0, typecheck 0, full suite with Postgres) and did not open a duplicate PR.
+- **B, #84/#86/#87.** #84 already targets `main`. All three are 0 commits behind `main`, so merging `main` is a no-op; CI on each head SHA is green (checks, db, secret-scan).
+- **C, migrations on real Postgres 16.15, on the `backend/canon-version` tree (`main` stops at `0005`).** `0000` to `0007` applied in order with `ON_ERROR_STOP`, 0 errors, 37 public tables, `idempotency_keys` and `canon_version` present. DB suites: 6 files, 81 passed, 1 expected fail.
+- **Flake found and fixed (#120).** `tuple concurrently updated` on `ALTER ROLE bp_app`: the harness took its "cluster-wide" lock inside each test's own database, and advisory locks are per database. Failed 2 of 7 full runs before; 15 of 15 pass after.
+- **E (#121).** Flag tests (both states, route manifest), YouTube-only provenance, invite and pass acceptance matrix (todos only: no invite or pass code exists).
+- **F (this PR).** `tests/a11y/reports/pricing-invite-design-review.md` and `tests/a11y/pricing-invite-contrast.test.ts`.
+
+Defects found (all pinned as expected failures, none fixed by QA): board, apply, nav "Browse" and marketing "Browse offers" ignore the flags; `EvidencePanel` prints "Verified by YouTube" for any platform in state `api_verified`; dark-theme `field-edge` on `brand-tint` is 2.89:1; the copy gate's substring match rejects "refunded"; the paywall in #95 contradicts founder decision 4.
+
+Not done, and why:
+
+- k6: no `k6` binary in this environment, so nothing was measured (release gate H-02 stays open).
+- Conversion forgery, signature and replay tests (S-02, S-03): there is no event-ingest route on `main`, so there is nothing to test.
+- Rendered accessibility review of the three new screens: they do not exist yet.
+- `pnpm build`, Playwright, axe, Lighthouse: not run.
+- The "earlier prompt" queue list was not available to this session; D was worked from the names in the release gate (`docs/architecture/release-gate.md`, PR #118).
+
+Decisions needed from the founder: which of #111 and #115 to close; whether "Verified by YouTube" may label view counts or only liveness; the Designer/ADR conflicts S1 to S5 in the design review.
+
+Next steps: Backend implements the invite and pass code against the todos in `tests/entitlements/`; Frontend adds page and nav flag guards and the `EvidencePanel` platform check, then QA flips the `it.fails` pins; Frontend reworks #95; QA reviews the built screens against the spec.

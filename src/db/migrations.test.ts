@@ -18,7 +18,16 @@ const APPEND_ONLY = ["audit_log", "settlements", "payment_confirmations", "recei
 const tablesCreated = [...all.matchAll(/CREATE TABLE "([a-z_]+)"/g)].map((match) => match[1] as string);
 
 // The text of one statement, from its keyword to the next breakpoint.
-const grants = sql(files.find((name) => name.includes("app_role_grants")) ?? "");
+const grantsFile = files.find((name) => name.includes("app_role_grants")) ?? "";
+const grants = sql(grantsFile);
+// A table created after the grants migration is granted by its own migration, in the same file.
+const laterOrdinary = files
+  .filter((name) => name > grantsFile)
+  .flatMap((name) =>
+    [...sql(name).matchAll(/^GRANT SELECT, INSERT, UPDATE, DELETE ON ([a-z_, ]+) TO bp_app;/gm)].flatMap((match) =>
+      (match[1] ?? "").split(",").map((table) => table.trim()),
+    ),
+  );
 const statement = (pattern: RegExp) => {
   const found = grants.split("--> statement-breakpoint").find((part) => pattern.test(part));
   if (!found) throw new Error(`no statement matches ${pattern}`);
@@ -50,7 +59,7 @@ describe("migration files", () => {
 
 describe("R15 grants (ADR-016)", () => {
   const appendOnly = namesIn(statement(/GRANT SELECT, INSERT ON audit_log/));
-  const ordinary = namesIn(statement(/GRANT SELECT, INSERT, UPDATE, DELETE ON/));
+  const ordinary = [...namesIn(statement(/GRANT SELECT, INSERT, UPDATE, DELETE ON/)), ...laterOrdinary];
 
   it("name the six append-only tables for read and insert only", () => {
     expect([...appendOnly].sort()).toEqual([...APPEND_ONLY].sort());

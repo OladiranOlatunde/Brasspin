@@ -1,0 +1,18 @@
+export const ALERT_PREFERENCES_COPY = {
+  sample: "Sample settings only. Changes are not saved or sent to an email service.",
+  founderTitle: "Founder email preferences",
+  creatorTitle: "New offer email alerts",
+  resultsLabel: "Day 7 and day 14 results emails",
+  resultsHelp: "Choose whether to receive performance summaries for your deals.",
+  requiredTitle: "Deal and account emails",
+  requiredBody: "Statements, payment updates, disputes, integrity notices and account messages remain on.",
+  founderSave: "Save sample preference",
+  founderSaved: "Sample preference changed in this browser session only.",
+  creatorEmail: "Email address",
+  creatorConsent: "I agree to receive offer alerts by email. I can unsubscribe any time.",
+  creatorSubmit: "Request offer alerts",
+  creatorNeedsConsent: "Check the consent box to request offer alerts.",
+  creatorConfirm: "Sample only. No confirmation email was sent. The real signup must use double opt-in.",
+  profileLink: "Email alert preferences",
+  signedOut: "Offer alerts can be requested without an account. We email a link to confirm your address (double opt-in) before any alert is sent.",
+} as const;
