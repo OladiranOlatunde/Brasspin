@@ -244,6 +244,13 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - No selected founder angle, Proof Vault links, promo code or CTA exists in this fixture, so those blocks say that the values are absent. The sample link is labelled as a placeholder. The page says the kit is sample data and includes the guardrail: “Use your own voice. This is a guardrail, not a script.”
 - Needs another lane: Backend for authenticated deal kit API, deterministic generation from accepted terms, link/code, source-version updates and Kit updated state. Creator workspace tab navigation is not wired to real deal data. QA for copy-action behavior, access control and kit determinism; Designer for UI review.
 
+## frontend/alert-preferences (B7.7)
+
+- Requirements: US-03 alerts signup / F-07; US-15 edge case allowing founders to unsubscribe from results emails while transactional statement and payment emails continue; FES-001 §17.12.
+- Founder `/founder/settings` presents the Day 7/14 results-email toggle separately from always-on deal/account email categories. Creator `/creator/settings/alerts` is linked from `/creator/profile`, uses unchecked-by-default consent and an email field, and explains the double-opt-in requirement.
+- Both screens are frontend samples only. They do not call the alert subscription API, save settings, send confirmation mail or persist email addresses. The UI reports that no service action occurred.
+- Needs another lane: Backend for account preference storage and update API, creator double-opt-in subscription/confirm/unsubscribe wiring, and durable email preference enforcement in the outbox. QA for consent state, no enumeration, double opt-in, unsubscribe, and preserving transactional email after results opt-out.
+
 ## 5 December — Designer / Content: pricing and invite-first
 
 Added `docs/design/pricing-and-invite.md`: founder decisions 1–6, pricing and checkout, mobile creator invite, founder send, state matrix, final editorial copy, pilot outreach and accessibility acceptance. No runtime changes. ADR-034 mechanics proposed; seller/refund/entitlement and checkout approval remain open. Local checks unavailable through connector; CI pending. Frontend, Backend, Architect, QA and counsel handoffs are in §9. No email sent.

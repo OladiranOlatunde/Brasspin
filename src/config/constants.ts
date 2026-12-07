@@ -65,6 +65,13 @@ export const APPLICATION_LIMIT_PER_USER_PER_DAY = 20;
 // The longest window is a day. Older counter rows are dead weight and are deleted.
 export const RATE_LIMIT_RETENTION_HOURS = 48;
 
+// Idempotency-Key (OQ-56, ADR-016 section 2.3). "Repeats within 24 hours return the original result"
+// (PRD 10.6.1). A request still running after IDEMPOTENCY_IN_FLIGHT_SECONDS is treated as dead (the
+// function was killed), so a crash cannot lock a key for a day. Assumed: the PRD gives no figure.
+export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
+export const IDEMPOTENCY_IN_FLIGHT_SECONDS = 60;
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 255;
+
 // The window each limit is counted over. A fixed window aligned to the epoch, per ADR-016.
 export const RATE_LIMIT_SIGNIN_WINDOW_MS = 60 * 60 * 1000;
 export const RATE_LIMIT_API_WINDOW_MS = 60 * 1000;
