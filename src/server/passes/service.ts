@@ -58,6 +58,8 @@ const viewOf = (row: PassRow): PassView => ({
 
 export type WebhookOutcome = "processed" | "duplicate" | "ignored" | "unmatched" | "rejected";
 
+const COMP_REASON_MAX = 200;
+
 // A deal in one of these states has given its slot back (ADR-035 section 2.4), so it is not counted.
 const SLOT_FREEING_DEAL_STATUSES: readonly DealStatus[] = ["cancelled", "expired_unconfirmed", "lapsed"];
 
@@ -137,6 +139,33 @@ export function createPassService(deps: PassDeps) {
     // Someone else's pass is a 404, the same as a missing one.
     if (!row || startupId === null || row.startupId !== startupId) return fail("not_found", "Pass not found.");
     return ok(viewOf(row));
+  }
+
+  // An operator gives a pass for nothing (founder ruling, 7 Dec): active at once, amount 0, one audit row with
+  // actor kind operator and the reason. The same limits as a bought pass: seats, one open annual pass, deal limit.
+  async function grantComp(input: { startupId: string; kind: PassKind; reason: string; requestId: string }): Promise<ServiceResult<PassView>> {
+    const reason = input.reason.trim();
+    if (reason.length < 3 || reason.length > COMP_REASON_MAX) {
+      return fail("validation_error", `Give a reason of 3 to ${COMP_REASON_MAX} characters.`, [{ field: "reason", rule: "length", message: `3 to ${COMP_REASON_MAX} characters.` }]);
+    }
+    const now = deps.now();
+    const annual = input.kind === "founding_annual";
+    const id = deps.newId();
+    const outcome = await repo.grantComp({
+      id,
+      startupId: input.startupId,
+      kind: input.kind,
+      dealLimit: annual ? config.annualMaxDeals : config.campaignMaxDeals,
+      seats: annual ? config.annualSeats : null,
+      now,
+      endsAt: annual ? addMonthsUtc(now, config.annualMonths) : null,
+      reason,
+      requestId: input.requestId,
+    });
+    if (outcome === "seats_taken" || outcome === "seat_race") return fail("state_conflict", "All Founding Annual Pass seats are taken.", { reason: "seats_taken" });
+    if (outcome === "already_open") return fail("state_conflict", "This startup already has a Founding Annual Pass in progress or active.", { reason: "pass_already_open" });
+    const row = await repo.findPass(id);
+    return row ? ok(viewOf(row)) : fail("internal_error", "The pass was granted but could not be read back.");
   }
 
   // Publishing: an active Founding Annual Pass, or a Campaign Pass not yet used for a launch. A
@@ -258,7 +287,7 @@ export function createPassService(deps: PassDeps) {
     });
   }
 
-  return { seats, startCheckout, listPasses, getPass, checkPublish, checkDeal, handleWebhook, reconcile, publishUnderPass };
+  return { seats, startCheckout, listPasses, getPass, grantComp, checkPublish, checkDeal, handleWebhook, reconcile, publishUnderPass };
 }
 
 export type PassService = ReturnType<typeof createPassService>;

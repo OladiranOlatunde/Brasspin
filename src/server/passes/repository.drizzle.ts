@@ -6,6 +6,8 @@ import { uniqueViolationOf } from "@/server/offers/repository.drizzle";
 import type {
   ActivateOutcome,
   Audit,
+  CompGrant,
+  CompOutcome,
   EntitlementSnapshot,
   NewPass,
   NewPassOutcome,
@@ -120,6 +122,44 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
         `);
         if (rowsOf(result).length > 0) return "created";
         return annual ? "seats_taken" : "created";
+      } catch (error) {
+        const violation = uniqueViolationOf(error);
+        if (!violation) throw error;
+        return violation.constraint.includes("one_open_annual") ? "already_open" : "seat_race";
+      }
+    },
+
+    async grantComp(input: CompGrant): Promise<CompOutcome> {
+      const annual = input.kind === "founding_annual";
+      try {
+        const result = await db.execute(sql`
+          with seat as (
+            select n from generate_series(1, ${input.seats ?? 0}::int) as n
+            where ${annual}::boolean and not exists (select 1 from passes where founding_seat_number = n)
+            order by n limit 1
+          ), made as (
+            insert into passes (id, startup_id, kind, status, amount_cents, currency, deal_limit, founding_seat_number, starts_at, ends_at, paid_at, created_at)
+            select ${input.id}::uuid, ${input.startupId}::uuid, ${input.kind}, 'active', 0, 'USD', ${input.dealLimit}::smallint,
+                   (select n from seat), case when ${annual}::boolean then ${iso(input.now)}::timestamptz end, ${isoOrNull(input.endsAt)}::timestamptz,
+                   ${iso(input.now)}::timestamptz, ${iso(input.now)}::timestamptz
+            where not ${annual}::boolean or exists (select 1 from seat)
+            returning id, founding_seat_number
+          ), founder as (
+            update startups set founding_partner_number = made.founding_seat_number
+            from made
+            where startups.id = ${input.startupId}::uuid and made.founding_seat_number is not null and startups.founding_partner_number is null
+            returning startups.id
+          ), logged as (
+            insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
+            select null, 'operator', 'pass.comp_grant', 'pass', made.id, null,
+                   jsonb_build_object('status', 'active', 'kind', ${input.kind}::text, 'amount_cents', 0, 'seat', made.founding_seat_number, 'reason', ${input.reason}::text),
+                   ${input.requestId}
+            from made
+          )
+          select id from made
+        `);
+        if (rowsOf(result).length > 0) return "granted";
+        return annual ? "seats_taken" : "granted";
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (!violation) throw error;

@@ -390,3 +390,44 @@ describe("tick: the pass step (ADR-035 sections 2.6 and 2.7)", () => {
     expect((await serviceFor().reconcile(100, "tick")).released).toBe(0);
   });
 });
+
+describe("operator comp pass", () => {
+  it("a Campaign comp pass is active at amount 0, takes the deal limit, publishes an offer, and leaves one operator audit row", async () => {
+    const founder = await addFounder(600);
+    const granted = await serviceFor().grantComp({ startupId: founder.startupId, kind: "campaign", reason: "Launch partner", requestId: "op-1" });
+    expect(granted.ok).toBe(true);
+    if (!granted.ok) return;
+    expect(granted.value).toMatchObject({ kind: "campaign", status: "active", price_cents: 0, deal_limit: 5, offer_id: null });
+    const audit = (await owner.client.query("select actor_kind, actor_user_id, action, after from audit_log where entity_id = $1", [granted.value.pass_id])).rows;
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ actor_kind: "operator", actor_user_id: null, action: "pass.comp_grant" });
+    expect(audit[0].after).toMatchObject({ amount_cents: 0, reason: "Launch partner", kind: "campaign" });
+    // it is an unbound Campaign Pass, so publishing is allowed
+    const offerId = uuidN(600, "e");
+    await owner.db.insert(offers).values(makeOfferRow({ id: offerId, startupId: founder.startupId, slug: "comp-600", status: "draft", slotsTotal: 3 }));
+    expect((await serviceFor().checkPublish(founder.startupId, { id: offerId, slotsTotal: 3 })).ok).toBe(true);
+  });
+
+  it("a Founding Annual comp pass takes a seat, sets the founding number, ends in 12 months, and counts toward the seats", async () => {
+    const before = await serviceFor().seats();
+    const founder = await addFounder(601);
+    const granted = await serviceFor().grantComp({ startupId: founder.startupId, kind: "founding_annual", reason: "Advisor", requestId: "op-2" });
+    expect(granted.ok).toBe(true);
+    if (!granted.ok) return;
+    expect(granted.value).toMatchObject({ kind: "founding_annual", status: "active", price_cents: 0, deal_limit: FOUNDING_ANNUAL_MAX_DEALS });
+    expect(granted.value.founding_seat_number).not.toBeNull();
+    expect((await serviceFor().seats()).seats_left).toBe(before.seats_left - 1);
+    expect((await owner.client.query("select founding_partner_number n from startups where id=$1", [founder.startupId])).rows[0].n).toBe(granted.value.founding_seat_number);
+    const again = await serviceFor().grantComp({ startupId: founder.startupId, kind: "founding_annual", reason: "Twice", requestId: "op-3" });
+    expect(!again.ok && (again.details as { reason: string }).reason).toBe("pass_already_open");
+  });
+
+  it("refuses an empty or very long reason and writes nothing", async () => {
+    const founder = await addFounder(602);
+    for (const reason of ["", "  ", "x".repeat(201)]) {
+      const result = await serviceFor().grantComp({ startupId: founder.startupId, kind: "campaign", reason, requestId: "op-4" });
+      expect(!result.ok && result.code).toBe("validation_error");
+    }
+    expect((await owner.client.query("select count(*)::int n from passes where startup_id=$1", [founder.startupId])).rows[0].n).toBe(0);
+  });
+});
