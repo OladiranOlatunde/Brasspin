@@ -5,6 +5,7 @@ import { FOUNDING_ANNUAL_MAX_DEALS, FOUNDING_ANNUAL_SEATS } from "@/config/const
 import { makeOfferRow, makeStartup, USER_A } from "@/server/offers/fake-repository.test-utils";
 import type { CheckoutClient } from "@/server/passes/checkout-client";
 import { createDrizzlePassRepository } from "@/server/passes/repository.drizzle";
+import { PASS_CONFIG, type PassConfig } from "@/server/passes/pricing";
 import { createPassService } from "@/server/passes/service";
 
 // Real Postgres as bp_app: seats, entitlement, publishing under a pass, and the webhook paths
@@ -23,11 +24,12 @@ const checkout: CheckoutClient = {
 };
 const uuidN = (n: number, prefix = "a") => `${prefix.repeat(8)}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-const serviceFor = (connection: Connection = app, over: { checkout?: CheckoutClient } = {}) =>
+const serviceFor = (connection: Connection = app, over: { checkout?: CheckoutClient; config?: PassConfig } = {}) =>
   createPassService({
     repo: createDrizzlePassRepository(connection.db),
     checkout: over.checkout ?? checkout,
     products: { campaign: "prod_c", founding: "prod_f" },
+    config: over.config,
     appOrigin: "https://app.example.com",
     now: () => clock,
     newId,
@@ -113,6 +115,12 @@ describe("Campaign Pass: buy, pay, publish, five deals", () => {
     expect((await owner.client.query("select count(*)::int n from audit_log where entity_id=$1 and action='pass.duplicate_payment'", [passId])).rows[0].n).toBe(1);
   });
 
+  it("a refund of a rejected duplicate payment leaves the pass the first order paid for", async () => {
+    expect(await serviceFor().handleWebhook("evt-dup-refund", orderRefunded(passId, "ord-2"), "req")).toBe("processed");
+    expect((await statusOf(passId)).status).toBe("active");
+    expect((await owner.client.query("select count(*)::int n from audit_log where entity_id=$1 and action='pass.refund_other_order_ignored'", [passId])).rows[0].n).toBe(1);
+  });
+
   it("an offer with more spots than the pass allows is refused at publish; 5 or fewer binds the pass", async () => {
     const service = serviceFor();
     const tooMany = await service.checkPublish(makeStartup().id, { id: uuidN(6, "d"), slotsTotal: 6 });
@@ -173,6 +181,9 @@ describe("Campaign Pass: buy, pay, publish, five deals", () => {
     expect(await service.handleWebhook("evt-late", orderPaid(passId, "ord-1", 4900), "req")).toBe("processed");
     expect((await statusOf(passId)).status).toBe("refunded");
     expect((await owner.client.query("select action from audit_log where entity_id=$1", [passId])).rows.map((r) => r.action)).toContain("pass.paid_after_refund_ignored");
+    // the pause is written against the offer too, not only against the pass
+    const paused = (await owner.client.query("select after from audit_log where entity_id=$1 and action='offer.transition'", [uuidN(1, "d")])).rows;
+    expect(paused.some((r) => r.after.reason === "pass_refunded" && r.after.pass_id === passId)).toBe(true);
   });
 
   it("a refund that arrives BEFORE the payment leaves the pass refunded", async () => {
@@ -262,6 +273,9 @@ describe("Founding Annual Pass: seats", () => {
     clock = new Date(clock.getTime() + 366 * 86_400_000);
     expect(await serviceFor().reconcile(100, "tick")).toMatchObject({ ended: 1 });
     expect((await statusOf(mine.id)).status).toBe("ended");
+    // a refund frees the seat, and the startup gives up its number so the next buyer can have it
+    expect(await serviceFor().handleWebhook("evt-annual-refund", orderRefunded(mine.id, "ord-annual"), "req")).toBe("processed");
+    expect((await owner.client.query("select founding_partner_number n from startups where id=$1", [mine.startup_id])).rows[0].n).toBeNull();
     const blocked = await serviceFor().checkDeal({ startupId: mine.startup_id, offerId: uuidN(5, "d"), slotsTotal: 10, slotsFilled: 0 });
     expect(!blocked.ok && blocked.code).toBe("payment_required");
     expect((await owner.client.query("select action from audit_log where entity_id=$1", [mine.id])).rows.map((r) => r.action)).toEqual(expect.arrayContaining(["pass.grant", "pass.expire"]));
@@ -276,5 +290,156 @@ describe("checkout failure", () => {
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/boom|secret|polar/i);
     expect((await owner.client.query("select status from passes where startup_id=$1", [founder.startupId])).rows[0].status).toBe("failed");
+  });
+});
+
+describe("Founding Annual Pass: the deal cap (ADR-039)", () => {
+  const DAY_MS = 86_400_000;
+  let creatorId = "";
+  let sequence = 0;
+
+  async function activeAnnual(n: number, config?: PassConfig): Promise<{ startupId: string; userId: string; passId: string; offerId: string }> {
+    const founder = await addFounder(n);
+    const started = await serviceFor(app, { config }).startCheckout(founder.userId, "founding_annual", `cap-${n}`);
+    if (!started.ok) throw new Error(started.message);
+    const passId = started.value.pass.pass_id;
+    expect(await serviceFor().handleWebhook(`evt-cap-${n}`, orderPaid(passId, `ord-cap-${n}`, 19_900), "req")).toBe("processed");
+    const offerId = uuidN(n, "e");
+    await owner.db.insert(offers).values(makeOfferRow({ id: offerId, startupId: founder.startupId, slug: `cap-${n}`, status: "live", slotsTotal: 10 }));
+    return { startupId: founder.startupId, userId: founder.userId, passId, offerId };
+  }
+
+  async function addDeals(startupId: string, offerId: string, count: number, status = "active"): Promise<string[]> {
+    if (creatorId === "") {
+      creatorId = uuidN(1, "f");
+      await owner.db.insert(users).values({ id: uuidN(1, "9"), email: "creator-cap@example.com" });
+      await owner.client.query("insert into creators (id, user_id, handle, display_name) values ($1, $2, 'cap-creator', 'Cap Creator')", [creatorId, uuidN(1, "9")]);
+    }
+    const made: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const id = uuidN(++sequence, "7");
+      await owner.client.query(
+        `insert into deals (id, offer_id, startup_id, creator_id, status, terms_snapshot, terms_hash, measurement_days, attribution_days, link_mode, created_at)
+         values ($1, $2, $3, $4, $5, '{}'::jsonb, 'hash', 14, 14, 'wrapper', $6)`,
+        [id, offerId, startupId, creatorId, status, clock],
+      );
+      made.push(id);
+    }
+    return made;
+  }
+
+  const check = (startupId: string, offerId: string, config?: PassConfig) =>
+    serviceFor(app, { config }).checkDeal({ startupId, offerId, slotsTotal: 10, slotsFilled: 0 });
+
+  it("stores 30 on the pass; the 31st deal is a 402 pass_deals_used with the options", async () => {
+    expect(FOUNDING_ANNUAL_MAX_DEALS).toBe(30);
+    const { startupId, passId, offerId } = await activeAnnual(400);
+    expect((await owner.client.query("select deal_limit from passes where id=$1", [passId])).rows[0].deal_limit).toBe(30);
+    await addDeals(startupId, offerId, 29);
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await addDeals(startupId, offerId, 1);
+    const refused = await check(startupId, offerId);
+    expect(!refused.ok && refused.code).toBe("payment_required");
+    if (!refused.ok) {
+      const details = refused.details as { reason: string; options: Array<{ kind: string }> };
+      expect(details.reason).toBe("pass_deals_used");
+      expect(details.options.map((o) => o.kind)).toEqual(["campaign", "founding_annual"]);
+    }
+  });
+
+  it("a deal that gave its slot back (cancelled, expired_unconfirmed, lapsed) is not counted", async () => {
+    const { startupId, offerId } = await activeAnnual(401);
+    await addDeals(startupId, offerId, 27);
+    await addDeals(startupId, offerId, 1, "cancelled");
+    await addDeals(startupId, offerId, 1, "expired_unconfirmed");
+    await addDeals(startupId, offerId, 1, "lapsed");
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await addDeals(startupId, offerId, 3);
+    expect((await check(startupId, offerId)).ok).toBe(false);
+  });
+
+  it("an invite waiting for an answer holds a place, and another founder's deals are not counted", async () => {
+    const { startupId, userId, offerId } = await activeAnnual(402);
+    const other = await activeAnnual(403);
+    await addDeals(other.startupId, other.offerId, 30);
+    await addDeals(startupId, offerId, 29);
+    expect((await check(startupId, offerId)).ok).toBe(true);
+    await owner.client.query(
+      `insert into deal_invites (offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at, terms_snapshot, terms_hash, last_sent_at, created_at)
+       values ($1, $4, $5, 'wait@example.com', 'h', 'tok', 'pending', $2, '{}'::jsonb, 'th', $3, $3)`,
+      [offerId, new Date(clock.getTime() + 7 * DAY_MS), clock, startupId, userId],
+    );
+    expect((await check(startupId, offerId)).ok).toBe(false);
+  });
+
+  it("the stored limit survives a config change, in both directions", async () => {
+    const small: PassConfig = { ...PASS_CONFIG, annualMaxDeals: 2 };
+    const bigger = await activeAnnual(404);
+    await addDeals(bigger.startupId, bigger.offerId, 5);
+    // The config now says 2, but this pass was sold with 30.
+    expect((await check(bigger.startupId, bigger.offerId, small)).ok).toBe(true);
+
+    const smaller = await activeAnnual(405, small);
+    expect((await owner.client.query("select deal_limit from passes where id=$1", [smaller.passId])).rows[0].deal_limit).toBe(2);
+    await addDeals(smaller.startupId, smaller.offerId, 2);
+    // The config is back to 30, but this pass was sold with 2.
+    const refused = await check(smaller.startupId, smaller.offerId);
+    expect(!refused.ok && refused.code).toBe("payment_required");
+  });
+});
+
+describe("tick: the pass step (ADR-035 sections 2.6 and 2.7)", () => {
+  it("releases a lapsed seat hold on its own, without anyone buying, and counts it", async () => {
+    const founder = await addFounder(500);
+    const started = await serviceFor().startCheckout(founder.userId, "founding_annual", "hold-500");
+    if (!started.ok) throw new Error(started.message);
+    const id = started.value.pass.pass_id;
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(0);
+    expect((await statusOf(id)).status).toBe("pending_payment");
+    clock = new Date(clock.getTime() + 31 * 60_000);
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(1);
+    expect(await statusOf(id)).toMatchObject({ status: "failed", founding_seat_number: null });
+    expect((await serviceFor().reconcile(100, "tick")).released).toBe(0);
+  });
+});
+
+describe("operator comp pass", () => {
+  it("a Campaign comp pass is active at amount 0, takes the deal limit, publishes an offer, and leaves one operator audit row", async () => {
+    const founder = await addFounder(600);
+    const granted = await serviceFor().grantComp({ startupId: founder.startupId, kind: "campaign", reason: "Launch partner", requestId: "op-1" });
+    expect(granted.ok).toBe(true);
+    if (!granted.ok) return;
+    expect(granted.value).toMatchObject({ kind: "campaign", status: "active", price_cents: 0, deal_limit: 5, offer_id: null });
+    const audit = (await owner.client.query("select actor_kind, actor_user_id, action, after from audit_log where entity_id = $1", [granted.value.pass_id])).rows;
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ actor_kind: "operator", actor_user_id: null, action: "pass.comp_grant" });
+    expect(audit[0].after).toMatchObject({ amount_cents: 0, reason: "Launch partner", kind: "campaign" });
+    // it is an unbound Campaign Pass, so publishing is allowed
+    const offerId = uuidN(600, "e");
+    await owner.db.insert(offers).values(makeOfferRow({ id: offerId, startupId: founder.startupId, slug: "comp-600", status: "draft", slotsTotal: 3 }));
+    expect((await serviceFor().checkPublish(founder.startupId, { id: offerId, slotsTotal: 3 })).ok).toBe(true);
+  });
+
+  it("a Founding Annual comp pass takes a seat, sets the founding number, ends in 12 months, and counts toward the seats", async () => {
+    const before = await serviceFor().seats();
+    const founder = await addFounder(601);
+    const granted = await serviceFor().grantComp({ startupId: founder.startupId, kind: "founding_annual", reason: "Advisor", requestId: "op-2" });
+    expect(granted.ok).toBe(true);
+    if (!granted.ok) return;
+    expect(granted.value).toMatchObject({ kind: "founding_annual", status: "active", price_cents: 0, deal_limit: FOUNDING_ANNUAL_MAX_DEALS });
+    expect(granted.value.founding_seat_number).not.toBeNull();
+    expect((await serviceFor().seats()).seats_left).toBe(before.seats_left - 1);
+    expect((await owner.client.query("select founding_partner_number n from startups where id=$1", [founder.startupId])).rows[0].n).toBe(granted.value.founding_seat_number);
+    const again = await serviceFor().grantComp({ startupId: founder.startupId, kind: "founding_annual", reason: "Twice", requestId: "op-3" });
+    expect(!again.ok && (again.details as { reason: string }).reason).toBe("pass_already_open");
+  });
+
+  it("refuses an empty or very long reason and writes nothing", async () => {
+    const founder = await addFounder(602);
+    for (const reason of ["", "  ", "x".repeat(201)]) {
+      const result = await serviceFor().grantComp({ startupId: founder.startupId, kind: "campaign", reason, requestId: "op-4" });
+      expect(!result.ok && result.code).toBe("validation_error");
+    }
+    expect((await owner.client.query("select count(*)::int n from passes where startup_id=$1", [founder.startupId])).rows[0].n).toBe(0);
   });
 });

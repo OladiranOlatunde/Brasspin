@@ -12,6 +12,7 @@ import { termsSchema, validateOfferTerms } from "@/server/domain/terms";
 import { freezeTerms } from "@/server/domain/terms-hash";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import type { InviteRepository, InviteRow, TokenInvite } from "@/server/invites/repository";
+import { plannedDeliverables } from "@/server/domain/deliverable-plan";
 import { hashInviteeEmail, hashInviteToken, looksLikeInviteToken, maskEmail, sealInviteToken } from "@/server/invites/token";
 import { UniqueViolation } from "@/server/offers/repository";
 import { slugify } from "@/server/offers/slug";
@@ -53,10 +54,38 @@ export type InviteView = {
   send_count: number;
   max_sends: number;
   created_at: string;
+  // Whether the email was handed to the sender: "pending", "sent", "failed", "not_sent" (suppressed or
+  // withdrawn before sending) or "unknown" (no record). "Sent" means submitted, never "read" or "delivered".
+  delivery_state: DeliveryState;
+  // The deal this invite became, once the creator accepted.
+  accepted_deal_id: string | null;
 };
 
-export type TokenView = {
+export type AcceptedInviteView = {
+  state: "accepted";
   startup_name: string;
+  offer_title: string | null;
+  accepted_deal_id: string;
+};
+
+export type DeliveryState = "pending" | "sent" | "failed" | "not_sent" | "unknown";
+
+// Only the response to creating or resending an invite carries the link, once: the token is stored hashed,
+// so it cannot be shown again. The path is private; never log it, put it in analytics or a referrer.
+export type InviteWithLink = InviteView & { private_link_path: string };
+
+export type TokenView = {
+  state: "open";
+  startup_name: string;
+  // The founder's name as their account has it; null when none is set.
+  founder_name: string | null;
+  // One entry per deliverable in the frozen terms. Due dates start when the creator confirms the terms, so they
+  // are given as days after that, never as a calendar date.
+  deliverables: { seq: number; title: string; due_in_days: number }[];
+  // The offer's usage rights as the offer reads now (the frozen terms hold the money terms only).
+  usage_rights: Record<string, unknown> | null;
+  // When the creator is paid, as the offer reads now ("on_completion" or a batch schedule). The founder pays the creator directly.
+  payment_schedule: string;
   offer_title: string | null;
   founder_note: string | null;
   terms_hash: string;
@@ -94,6 +123,8 @@ function handleCandidate(displayName: string, attempt: number, suffix: string): 
   return attempt === 0 && base.length >= 3 ? base : `${base}-${suffix}`;
 }
 
+const DELIVERY_STATES: Record<string, DeliveryState> = { queued: "pending", sent: "sent", failed: "failed", suppressed: "not_sent" };
+
 const viewOf = (row: InviteRow): InviteView => ({
   invite_id: row.id,
   status: row.status,
@@ -102,6 +133,8 @@ const viewOf = (row: InviteRow): InviteView => ({
   send_count: row.sendCount,
   max_sends: INVITE_MAX_SENDS,
   created_at: row.createdAt.toISOString(),
+  delivery_state: row.deliveryStatus === null ? "unknown" : (DELIVERY_STATES[row.deliveryStatus] ?? "unknown"),
+  accepted_deal_id: row.acceptedDealId,
 });
 
 export function createInviteService(deps: InviteServiceDeps) {
@@ -116,7 +149,7 @@ export function createInviteService(deps: InviteServiceDeps) {
     return offer;
   }
 
-  async function createInvite(userId: string, offerId: string, input: CreateInviteInput, requestId: string): Promise<ServiceResult<InviteView>> {
+  async function createInvite(userId: string, offerId: string, input: CreateInviteInput, requestId: string): Promise<ServiceResult<InviteWithLink>> {
     const offer = await ownedOffer(userId, offerId);
     if (!offer) return fail("not_found", "Offer not found.");
     if (offer.status !== "live") {
@@ -201,6 +234,9 @@ export function createInviteService(deps: InviteServiceDeps) {
       send_count: 1,
       max_sends: INVITE_MAX_SENDS,
       created_at: now.toISOString(),
+      delivery_state: "pending",
+      accepted_deal_id: null,
+      private_link_path: `/invite/${token}`,
     });
   }
 
@@ -210,7 +246,7 @@ export function createInviteService(deps: InviteServiceDeps) {
     return ok({ items: (await repo.listInvites(offerId)).map(viewOf) });
   }
 
-  async function resendInvite(userId: string, offerId: string, inviteId: string, requestId: string): Promise<ServiceResult<InviteView>> {
+  async function resendInvite(userId: string, offerId: string, inviteId: string, requestId: string): Promise<ServiceResult<InviteWithLink>> {
     const offer = await ownedOffer(userId, offerId);
     if (!offer) return fail("not_found", "Offer not found.");
     const invite = await repo.findInvite(offerId, inviteId);
@@ -227,6 +263,10 @@ export function createInviteService(deps: InviteServiceDeps) {
       return fail("rate_limited", `You can send this again in ${Math.ceil((readyAt.getTime() - now.getTime()) / MINUTE_MS)} minutes.`, undefined, {
         retry_after_seconds: Math.ceil((readyAt.getTime() - now.getTime()) / 1000),
       });
+    }
+    // The address may have opted out through another founder's invitation since this one was sent.
+    if (invite.inviteeEmail && (await repo.isSuppressed(emailHash(invite.inviteeEmail.trim().toLowerCase())))) {
+      return fail("state_conflict", "This address can't receive invitations. Revoke this one.", undefined, { allowed: ["revoke"] });
     }
     const token = deps.newToken();
     const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * DAY_MS);
@@ -245,7 +285,7 @@ export function createInviteService(deps: InviteServiceDeps) {
       audit: { actorUserId: userId, actorKind: "user", action: "invite.resend", requestId },
     });
     if (!moved) return fail("state_conflict", "The invitation changed while it was being sent. Check its status and try again.", undefined, { allowed: [] });
-    return ok(viewOf(moved));
+    return ok({ ...viewOf(moved), private_link_path: `/invite/${token}` });
   }
 
   async function revokeInvite(userId: string, offerId: string, inviteId: string, requestId: string): Promise<ServiceResult<InviteView>> {
@@ -277,10 +317,24 @@ export function createInviteService(deps: InviteServiceDeps) {
     return invite;
   }
 
-  async function viewInvite(token: string): Promise<ServiceResult<TokenView>> {
+  // The creator's preview. Open invites show the work and the terms. An accepted invite shows only a pointer to
+  // the deal, and only to the signed-in creator who accepted it; everyone else gets the same "not open" answer.
+  async function viewInvite(token: string, viewerUserId: string | null = null): Promise<ServiceResult<TokenView | AcceptedInviteView>> {
+    if (viewerUserId !== null && looksLikeInviteToken(token)) {
+      const found = await repo.findByTokenHash(hashInviteToken(token));
+      if (found && found.status === "accepted" && found.acceptedDealId !== null && found.acceptedByUserId === viewerUserId) {
+        return ok({ state: "accepted", startup_name: found.startupName, offer_title: found.offerTitle, accepted_deal_id: found.acceptedDealId });
+      }
+    }
     const invite = await openInvite(token);
     if (!invite) return notOpen();
+    const total = Number((invite.termsSnapshot as { deliverablesTotal?: unknown }).deliverablesTotal);
     return ok({
+      state: "open",
+      founder_name: invite.founderName,
+      deliverables: Number.isSafeInteger(total) && total > 0 ? plannedDeliverables(total).map((d) => ({ seq: d.seq, title: d.title, due_in_days: d.dueInDays })) : [],
+      usage_rights: invite.usageRights,
+      payment_schedule: invite.paymentSchedule,
       startup_name: invite.startupName,
       offer_title: invite.offerTitle,
       founder_note: invite.founderNote,

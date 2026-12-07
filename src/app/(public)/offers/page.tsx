@@ -10,6 +10,11 @@ import { MOCK_OFFERS } from "@/components/offers/mock-offers";
 import { OfferCard } from "@/components/offers/offer-card";
 import { formatsOf, listBoard, parseFilters, payRange } from "@/components/offers/offer-filters";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { isFeatureEnabled } from "@/config/feature-flags";
+import { notFound } from "next/navigation";
+
+// BOARD_ENABLED is read per request: with the board off this page is a 404, not a built page.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: SHELL_COPY["nav.creator.browse"] };
 
@@ -20,6 +25,7 @@ type OffersPageProps = {
 // S-03. Reads sample offers until the /api/v1 read endpoints exist. Filters are the URL, so the page is
 // server-rendered per query rather than FES-001's ISR plus client filtering (nuqs is not installed).
 export default async function OffersPage({ searchParams }: OffersPageProps) {
+  if (!isFeatureEnabled("board")) notFound();
   const params = await searchParams;
   const filters = parseFilters(params, formatsOf(MOCK_OFFERS));
   const list = listBoard(MOCK_OFFERS, filters);

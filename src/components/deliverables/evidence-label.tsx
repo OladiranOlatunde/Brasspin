@@ -1,11 +1,26 @@
 import { DELIVERABLES_COPY as copy } from "@/components/copy/deliverables";
+import { fillCopy } from "@/components/copy/fill-copy";
 import { InfoIcon } from "@/components/icons/info-icon";
-import { StatusBadge } from "@/components/kit/status-badge";
+import { StatusIcon } from "@/components/status/status-icon";
+import { STATUS_TONES } from "@/components/status/status-tones";
+import { formatDay } from "@/components/offers/format-day";
 
-// Every number says where it came from (PRD 9.3.1). Verified is a status (icon, label, colour); creator-reported is
-// plain, because it is the creator's own number and is never shown as verified.
-export function EvidenceLabel({ kind }: { kind: "verified" | "reported" }) {
-  if (kind === "verified") return <StatusBadge tone="verified" label={copy["dv.ev.label.verified"]} />;
+type EvidenceLabelProps = { kind: "live"; checkedOn: string } | { kind: "reported" };
+
+// Every fact says where it came from (PRD 9.3.1). "Live on YouTube" is a status (icon, label, colour) and only ever
+// belongs to a YouTube post with a live-check verdict; it never says anything about views. Anything else is plain
+// "Reported by creator", because it is the creator's own word.
+export function EvidenceLabel(props: EvidenceLabelProps) {
+  if (props.kind === "live") {
+    // Not StatusBadge: its chip rule caps labels at three words and this one carries a date (FES-001 9.3).
+    const spec = STATUS_TONES.verified;
+    return (
+      <span className={`inline-flex min-h-6 items-center gap-1 rounded-full px-2 text-micro ${spec.chipClass}`}>
+        <StatusIcon name={spec.icon} size={16} />
+        {fillCopy(copy["dv.ev.label.live"], { date: formatDay(props.checkedOn) })}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex min-h-6 items-center gap-1 rounded-full bg-sunken px-2 text-micro text-ink-soft">
       <InfoIcon size={16} />

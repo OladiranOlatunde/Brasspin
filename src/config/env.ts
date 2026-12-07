@@ -140,13 +140,6 @@ export function readTickEnv(source: Source = process.env): TickEnv {
   return { cronSecret: parsed.data.CRON_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
-// The YouTube Data API key for the post-live check (founder decision 3). Optional: without it no
-// post is checked and every post stays creator-reported. Never logged.
-export function readYoutubeApiKey(source: Source = process.env): string | null {
-  const key = source.YOUTUBE_API_KEY?.trim();
-  return key ? key : null;
-}
-
 export type ReturnToEnv = { secret: string };
 
 const returnToSchema = z.object({ RETURN_TO_SECRET: z.string().min(32) });
@@ -160,6 +153,21 @@ export function readReturnToEnv(source: Source = process.env): ReturnToEnv {
     throw new EnvError("RETURN_TO_SECRET is missing or invalid.", ["RETURN_TO_SECRET"]);
   }
   return { secret: parsed.data.RETURN_TO_SECRET };
+}
+
+export type OperatorEnv = { operatorSecret: string; databaseUrl: string };
+
+const operatorSchema = z.object({ OPERATOR_SECRET: z.string().min(32), DATABASE_URL: z.url() });
+
+// The bearer secret for POST /api/v1/operator/passes (the comp pass) and the database. Read per request,
+// never at import. Names the variable, never its value. Not the same secret as CRON_SECRET.
+export function readOperatorEnv(source: Source = process.env): OperatorEnv {
+  const parsed = operatorSchema.safeParse({ OPERATOR_SECRET: source.OPERATOR_SECRET, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { operatorSecret: parsed.data.OPERATOR_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
 export type InviteEnv = { hashSecret: string; databaseUrl: string };
@@ -216,4 +224,11 @@ export function readWebhookEnv(source: Source = process.env): WebhookEnv {
     throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
   }
   return { secret: parsed.data.POLAR_WEBHOOK_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
+// The YouTube Data API key for the post-live check (founder decision 3). Optional: without it no
+// post is checked and every post stays creator-reported. Never logged.
+export function readYoutubeApiKey(source: Source = process.env): string | null {
+  const key = source.YOUTUBE_API_KEY?.trim();
+  return key ? key : null;
 }

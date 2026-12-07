@@ -8,7 +8,7 @@ describe("pass configuration (ADR-035 section 2.3)", () => {
   });
 
   it("matches the founder's numbers: $49, 5 deals, $199, 20 seats, 12 months", () => {
-    expect(PASS_CONFIG).toEqual({ campaignPriceCents: 4900, campaignMaxDeals: 5, annualPriceCents: 19_900, annualSeats: 20, annualMonths: 12, annualMaxDeals: 20 });
+    expect(PASS_CONFIG).toEqual({ campaignPriceCents: 4900, campaignMaxDeals: 5, annualPriceCents: 19_900, annualSeats: 20, annualMonths: 12, annualMaxDeals: 30 });
   });
 
   it("break-even is 5 launches and 21 deals today", () => {
