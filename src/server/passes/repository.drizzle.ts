@@ -19,8 +19,8 @@ import type {
   WebhookEventStatus,
 } from "@/server/passes/repository";
 
-// The only module that writes SQL for passes. Each change is one statement, so it is atomic on the
-// neon-http driver. Statuses that mean "paid and usable" are named in the service; the literals in
+// The only module that writes SQL for passes. Each change is one statement, so it is atomic on its
+// own (node-postgres pool, ADR-041). Statuses that mean "paid and usable" are named in the service; the literals in
 // the SQL below are the pass lifecycle of ADR-035 (pending_payment, active, failed, ended, refunded),
 // which has no state machine file because a pass has no actor-driven transitions.
 

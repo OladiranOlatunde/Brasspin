@@ -9,10 +9,8 @@ import * as schema from "@/db/schema";
 // DATABASE_URL is set (the CI "db" job). Each test file gets its own freshly created database, so
 // files can run in parallel and leave nothing behind.
 //
-// This is test code. It uses drizzle-orm/node-postgres; the application keeps its Neon client.
-// The application repositories call `db.batch`, which exists only on the Neon driver, so the
-// harness adds a `batch` that runs the same statements in one transaction on one connection.
-// That is what Neon's batch is, so the SQL under test is the SQL that runs in production.
+// This is test code. It uses drizzle-orm/node-postgres, the driver the application uses (ADR-041), on one
+// connection per handle, so the SQL and the transactions under test are the ones that run in production.
 
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle");
 const APP_ROLE_PASSWORD = "bp_app_test_only";
@@ -57,26 +55,12 @@ export type Connection = {
   close: () => Promise<void>;
 };
 
-// One connection, one drizzle handle. `batch` is a transaction over the given statements.
+// One connection, one drizzle handle: the same driver and the same transactions as the application.
 export async function connect(url: string): Promise<Connection> {
   const client = new Client({ connectionString: url });
   await client.connect();
   const db = drizzle(client, { schema });
-  const withBatch = Object.assign(db, {
-    async batch(queries: PromiseLike<unknown>[]): Promise<unknown[]> {
-      await client.query("begin");
-      try {
-        const results: unknown[] = [];
-        for (const query of queries) results.push(await query);
-        await client.query("commit");
-        return results;
-      } catch (error) {
-        await client.query("rollback");
-        throw error;
-      }
-    },
-  });
-  return { client, db: withBatch as unknown as Database, close: () => client.end() };
+  return { client, db: db as unknown as Database, close: () => client.end() };
 }
 
 export type TestDatabase = {
@@ -85,6 +69,9 @@ export type TestDatabase = {
   owner: () => Promise<Connection>;
   // bp_app, the runtime role (ADR-016). Cannot UPDATE or DELETE the append-only tables.
   app: () => Promise<Connection>;
+  // Connection strings for code that builds its own pool (the application's getDatabase, the middleware).
+  ownerUrl: string;
+  appUrl: string;
   applyMigrations: (from: number, to: number) => Promise<void>;
   drop: () => Promise<void>;
 };
@@ -135,6 +122,8 @@ export async function createTestDatabase(options: { migrate: boolean } = { migra
 
   return {
     name,
+    ownerUrl,
+    appUrl: urlFor(name, "bp_app", APP_ROLE_PASSWORD),
     owner: () => connect(ownerUrl),
     app: () => connect(urlFor(name, "bp_app", APP_ROLE_PASSWORD)),
     applyMigrations,

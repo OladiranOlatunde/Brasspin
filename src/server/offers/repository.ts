@@ -27,14 +27,6 @@ export type ListFilters = {
   beginner?: boolean;
 };
 
-export type PublishChange = {
-  offerId: string;
-  listingStartsAt: Date;
-  listingEndsAt: Date;
-  isFoundingListing: boolean;
-  audit: AuditEntry;
-};
-
 export class UniqueViolation extends Error {
   readonly constraint: string;
 
@@ -55,11 +47,4 @@ export interface OfferRepository {
   // Live offers only, newest first. Returns up to `limit` rows.
   listLiveOffers(filters: ListFilters, cursor: Cursor | null, limit: number): Promise<OfferWithStartup[]>;
   isPixelVerified(startupId: string): Promise<boolean>;
-  hasFoundingListing(startupId: string): Promise<boolean>;
-  // Gives the startup the next founding number if the cohort has room. Returns the number,
-  // or null when the cohort is full.
-  claimFoundingNumber(startupId: string, cohortSize: number): Promise<number | null>;
-  // draft -> live in one transaction with its audit row. Returns null when the offer is no
-  // longer a draft (someone else changed it first); then nothing is written.
-  publishOffer(change: PublishChange): Promise<OfferRow | null>;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { INVITES_PER_ADDRESS_PER_DAY, INVITES_PER_FOUNDER_PER_DAY, INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE } from "@/config/constants";
 import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
+import { createBodySeal } from "@/server/idempotency/body-seal";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createInviteHandlers } from "@/server/invites/handlers";
 import type { InviteService } from "@/server/invites/service";
@@ -30,12 +31,15 @@ function setup(opts: { user?: string | null; deny?: string } = {}) {
     service: service as unknown as InviteService,
     getUserId: async () => (opts.user === undefined ? USER : opts.user),
     appOrigin: ORIGIN,
+    sealResponse: createBodySeal(["handlers", "test", "value"].join("-").padEnd(32, "x")),
     idempotency: createIdempotencyRunner({ store: new FakeIdempotencyStore(), now: () => NOW, onHousekeepingError: () => {} }),
     limit: async (request) => {
       limits.push(`${request.scope}:${request.limit}`);
       return opts.deny === request.scope ? { allowed: false, retryAfterSeconds: 42 } : { allowed: true, remaining: 1 };
     },
     hashAddress: (email) => `h(${email})`,
+    sendSignInLink: async () => {},
+    defer: () => {},
   });
   return { service, handlers, limits };
 }
