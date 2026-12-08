@@ -12,7 +12,7 @@ type SignInPageProps = {
 };
 
 // Pages behind or around sign-in are not indexed (PRD SEO rules).
-export const metadata: Metadata = { title: copy["auth.title.generic"], robots: { index: false } };
+export const metadata: Metadata = { title: copy["auth.title.generic"], robots: { index: false }, referrer: "no-referrer" };
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
