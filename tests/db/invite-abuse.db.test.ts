@@ -88,6 +88,8 @@ function build(connection: Connection) {
       ),
     hashAddress: (email) => hashInviteeEmail(SECRET, email),
     sealResponse: createBodySeal(SECRET),
+    sendSignInLink: async () => {},
+    defer: () => {},
   });
   return { service, handlers };
 }
