@@ -36,6 +36,8 @@ const PRICING_STATES = ["pilot", "ready", "annual-sold-out", "owned", "loading",
 const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "sign-in-sent", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "loading"];
 const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"];
 
+const MONEY_STATES = ["founder-statement-issued", "founder-statement-empty", "founder-statement-acknowledged", "founder-payment-issued", "founder-payment-marked", "founder-payment-completed", "founder-payment-unacknowledged", "founder-payment-disputed", "founder-dispute-disputed", "creator-statement-revised", "creator-statement-empty", "creator-payment-issued", "creator-payment-marked", "creator-payment-mismatch", "creator-payment-completed", "creator-payment-unacknowledged", "creator-payment-disputed", "creator-dispute-marked", "creator-dispute-disputed", "creator-payment-loading", "creator-payment-error", "creator-payment-permission", "creator-payment-expired"];
+
 export const SAMPLE_PAGES: SamplePage[] = [
   { name: "marketing home", path: "/" },
   { name: "board", path: "/offers" },
@@ -53,6 +55,7 @@ export const SAMPLE_PAGES: SamplePage[] = [
   ...PRICING_STATES.map((state) => ({ name: `pricing preview, ${state}`, path: `/preview/pricing/${state}` })),
   ...ACCEPT_STATES.map((state) => ({ name: `invite preview, ${state}`, path: `/preview/invite/${state}` })),
   ...FOUNDER_INVITE_STATES.map((state) => ({ name: `founder invite preview, ${state}`, path: `/preview/founder-invite/${state}` })),
+  ...MONEY_STATES.map((state) => ({ name: `payment handshake preview, ${state}`, path: `/preview/money/${state}` })),
   { name: "founder deliverable, live YouTube post", path: "/founder/deals/sample/deliverables/11" },
   { name: "founder review of reported numbers", path: "/founder/deals/sample/deliverables/15/review" },
   ...DASHBOARDS.flatMap((path) => SCENARIOS.map((sample) => ({ name: `${path}, ${sample}`, path: `${path}?sample=${sample}` }))),
