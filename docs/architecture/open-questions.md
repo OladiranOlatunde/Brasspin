@@ -753,3 +753,17 @@ Recorded 3 December 2026 while writing ADR-002 to ADR-017. Each names the ruling
 ## Founder rulings and logged defaults, 7 December 2026
 
 See `docs/architecture/founder-rulings-2026-12-07-b9.md`. Logged defaults: `reference` 1 to 100 characters, required; ingest body 64 KB, 600 per minute per startup; no receipt on silence; no mark-paid correction; RLS built before launch (OQ-49 resolved as "build"); k6 target p95 ≤ 300 ms for invite lookup and statement read (no PRD figure).
+
+## Statement run (T8, T9) defaults, 7 December 2026 (Backend 1)
+
+Logged in `docs/handover/2026-12-07-backend-1-statement-run.md`. Founder: overrule any of these.
+
+- **OQ-S1. Nothing yet moves a deal to `measuring` or sets `settle_after`.** The deal machine has `active -> measuring` (`deliverables_finished`) and `deals.settle_after` exists, but no code writes either. The statement run only reads deals already `measuring` with a `settle_after`; until the step that does is built, no deal reaches it in production. *Default:* none taken; not in this slice. Recommendation: build it next (end of the last measurement window, PRD 10.7.4 rule 1).
+- **OQ-S2. Which metric snapshot counts.** *Default:* per post, the latest `metric_snapshots` row taken no later than its deliverable's window end plus the 48-hour grace (C-52). Posts with no snapshot add nothing.
+- **OQ-S3. Which conversions count.** *Default:* events of the terms' conversion type, on tracking links of **approved** deliverables only, with `excluded_reason` null, `occurred_at` inside that deliverable's window (start inclusive, end exclusive) and `received_at` no later than window end plus 48 hours. `evidence_class = creator_reported` counts as creator-reported; everything else counts as verified.
+- **OQ-S4. Customer and revenue ladders read 0.** No verified or founder-signed source table exists yet (Stripe sync is not built), so `paidCustomers` and `netRevenueCents` are not passed and those ladders pay 0 (consistent with PRD example K). A deal with such a ladder will settle low until a source exists. Recommendation: block those deals from statement until the source lands, or have the founder sign the numbers.
+- **OQ-S5. Silence at the review deadline stores the decision.** On T9 with `founder_decision_accept_reported` null, the run writes `false` so the decision is explicit in the data. If the founder had already stored a decision, it is used.
+- **OQ-S6. Blocked deals.** INV-13 mismatch, unparseable terms and metrics the engine refuses leave the deal where it is and raise one open `integrity_flags` row (rule `INV-13`, or `US-10` for the other two; severity `high`) plus an audit row `statement.blocked`. The deal is retried on every tick, so fixing the cause (or clearing the flag) lets it issue. No operator email exists yet; the flag is the alert.
+- **OQ-S7. Notice templates and keys.** E-14 (founder, on routing) and E-15 (founder and creator, on issue) are queued in `notifications_outbox` with keys `E-14:deal:<id>:v1` and `E-15:deal:<id>:v1:<founder|creator>`; payloads hold ids only (no amounts). The email sender (Backend 2) must map these templates; the E-12 and E-13 mails are not part of this slice.
+- **OQ-S8. Constants.** `LATE_EVENT_GRACE_HOURS = 48` (C-52) and `STATEMENT_REVIEW_DAYS = 3` are in `src/config/constants.ts`.
+- **OQ-S9. `settlements.canon_version`** is written from the deal's `canon_version`; the engine's `inputs_hash` uses canonical JSON v1, the only version that exists.
