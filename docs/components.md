@@ -20,7 +20,9 @@ Copy for these components lives in `src/components/copy` (interim home: the fron
 | Component | Purpose | States | Tests |
 |---|---|---|---|
 | `AcceptView` (client) | The creator's invite screen, phone first. Full terms above one ink Accept button. | loading, valid (signed in, signed out, wrong account), sign-in link sent, accepted, already accepted, declined, closed, expired (founder), revoked (founder), unavailable, changed, error, offline | `accept.render.test.tsx` |
-| `FounderInviteView` (client) | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, ready, no capacity, sending, created, sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx`, `invite-status.test.ts` |
+| `FounderInviteView` (client) | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, not live, could not load, ready, no capacity, needs promo code, sending, created, sent, delivery pending, delivery not sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx`, `invite-status.test.ts` |
+| `FounderInviteScreen` (client) | Binds the founder invite screen to the real invite routes (create, send again, cancel); the private link lives only in the reply that made it. | as `FounderInviteView` | `founder-invite-api.test.ts`, `founder-invite-contract.test.ts`, `load-founder-invite.test.ts`, `page.test.tsx` |
+| `OfferTermsSummary` | The founder's summary of their own offer: base fee, maximum total, deliverables, rights, bonus conditions. States the creator sees the payment schedule. | no bonus, bonus, rights none/some | `founder-invite.render.test.tsx` |
 | `TermsBlock` | All frozen terms in the open: fees, deliverables, dates, rights, payment, every bonus condition. | UGC production (no ladders), no bonus, views, conversions, customers, revenue | `invite-terms.test.ts`, `accept.render.test.tsx` |
 | `AcceptPreview`, `FounderInvitePreview` (client) | Review-aid wrappers with sample actions that change nothing. | n/a | n/a |
 
@@ -33,4 +35,4 @@ Copy for these components lives in `src/components/copy` (interim home: the fron
 
 ## Routes added with them
 
-`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`.
+`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`, and `/founder/offers/[slug]/invite` (founder, live data).
