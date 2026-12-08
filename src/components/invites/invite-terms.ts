@@ -1,6 +1,5 @@
 import { INVITES_COPY as copy } from "@/components/copy/invites";
 import { fillCopy } from "@/components/copy/fill-copy";
-import { formatDay } from "@/components/offers/format-day";
 import type { FounderOfferSummary, InvitePreview, Terms } from "./invite-types";
 import type { TermsBlockData } from "./terms-block";
 

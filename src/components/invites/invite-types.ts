@@ -1,4 +1,3 @@
-import type { OfferDeliverable, UsageRights } from "@/components/offers/offer-types";
 import type { InviteStatus } from "@/server/domain/enums";
 import type { Terms } from "@/server/domain/terms";
 

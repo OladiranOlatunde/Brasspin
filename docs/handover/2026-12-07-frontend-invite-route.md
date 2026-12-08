@@ -33,3 +33,8 @@
 
 ## Next steps
 After each B-9 PR lands: statement, mark-paid, dispute and receipt flows. The exact copy "Marked paid: $X. Statement total: $Y." already exists as `ph.mismatch` in `src/components/copy/payment-handshake.ts`, on the sample screen only.
+
+## Addendum, 8 December: merge of main into #144 (Architect)
+
+Conflicts were in `founder-invite-view.tsx`, `invite-types.ts`, `mock-invites.ts`, `e2e/helpers/sample-pages.ts` and `docs/components.md`. Decisions: the **founder-side offer summary keeps main's live shape** (`deliverablesTotal`, `rights`, `OfferTermsSummary`), because it matches what the founder's server read really returns; `founderTermsData` and its unused imports were removed from `invite-terms.ts`. The **creator side keeps this PR's real route and states** (no `sign-in-sent`: that state belonged to the old screen with a `sendSignInLink` action; Backend 2's sign-in-link endpoint will bring it back). `sample-pages.ts` lists this PR's accept states and main's founder states; `docs/components.md` now has one row per component for the invites folder (the doc test needs that). Also carries the two test fixes from #180 (missing `sealResponse`, stale "best" pin); they are identical, so they merge cleanly.
+**Ran (on the merged tree, local Postgres):** `pnpm lint` (no warnings or errors), `pnpm typecheck` (0 errors), `pnpm vitest run`: 193 files passed, 1 skipped; 8203 tests passed, 9 expected fail, 118 todo. Not run: Playwright structural audit, axe, `pnpm build`.
