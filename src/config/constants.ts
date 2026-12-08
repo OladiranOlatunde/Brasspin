@@ -147,7 +147,7 @@ export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;
 // ADR-035 (approved by the founder): two paid passes, no tiers. These constants are the only place
 // the prices and limits appear; copy and tests read them from here. A change needs the founder.
 // The three dormant constants above (FOUNDING_COHORT_SIZE, LISTING_PRICE_CENTS, LISTING_DAYS) are
-// kept, not deleted, and no longer drive publishing.
+// kept, not deleted, but nothing reads them any more: the free-listing publish path is removed (B-4).
 // USD cents.
 export const CAMPAIGN_PASS_PRICE_CENTS = 4900;
 // One launch: one offer, at most this many deals.
