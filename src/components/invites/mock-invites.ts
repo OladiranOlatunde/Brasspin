@@ -17,10 +17,9 @@ export const SAMPLE_PREVIEW: InvitePreview = {
       views: { mode: "best_deliverable_only", minViewsGate: 1000, tiers: [{ thresholdViews: 5000, amountCents: 5000 }, { thresholdViews: 20000, amountCents: 15000 }] },
     },
   },
-  deliverables: [{ format: "Video", quantity: 1, dueDate: "2026-12-19" }],
-  usageRights: "none",
-  paymentDays: 7,
-  deliverableType: "sponsored_distribution",
+  deliverables: [{ seq: 1, title: "Deliverable 1", dueInDays: 14 }],
+  rights: { organicRepost: true, paidAdsDays: 0, sparkCode: false, crossPost: false, collabPost: false },
+  payment: "on_completion",
   expiresAt: "2026-12-14T09:00:00.000Z",
   invitedAddress: "j***@example.com",
 };
@@ -29,7 +28,6 @@ export const MOCK_ACCEPT_STATES = [
   "signed-in",
   "signed-out",
   "wrong-account",
-  "sign-in-sent",
   "accepted",
   "already-accepted",
   "declined",
@@ -39,6 +37,8 @@ export const MOCK_ACCEPT_STATES = [
   "unavailable",
   "changed",
   "error",
+  "load-failed",
+  "needs-profile",
   "loading",
 ] as const;
 
@@ -51,10 +51,8 @@ export function findMockAccept(state: string): AcceptView | null {
       return { state: "valid", preview, session: "signed_out" };
     case "wrong-account":
       return { state: "valid", preview, session: "wrong_account" };
-    case "sign-in-sent":
-      return { state: "sign_in_sent", preview };
     case "accepted":
-      return { state: "accepted", preview };
+      return { state: "accepted", dealHref: "/creator/deals" };
     case "already-accepted":
       return { state: "already_accepted", dealHref: "/creator/deals" };
     case "declined":
@@ -71,6 +69,10 @@ export function findMockAccept(state: string): AcceptView | null {
       return { state: "changed" };
     case "error":
       return { state: "error", preview };
+    case "load-failed":
+      return { state: "load_failed" };
+    case "needs-profile":
+      return { state: "valid", preview, session: "signed_in" };
     case "loading":
       return { state: "loading" };
     default:
@@ -79,9 +81,18 @@ export function findMockAccept(state: string): AcceptView | null {
 }
 
 export const sampleAcceptActions: AcceptActions = {
-  accept: async () => ({ ok: true }),
+  accept: async () => ({ ok: true, dealHref: "/creator/deals" }),
   decline: async () => ({ ok: true }),
-  sendSignInLink: async () => ({ ok: true }),
+  signInHref: "/sign-in",
+};
+
+// The "needs-profile" sample: the first press asks for a name and the 18+ line, the second goes through.
+export const sampleNeedsProfileActions: AcceptActions = {
+  ...sampleAcceptActions,
+  accept: async (profile) =>
+    profile.displayName === undefined && profile.adultAttested === undefined
+      ? { ok: false, reason: "needs_profile", fields: ["display_name", "adult_attested"] }
+      : { ok: true, dealHref: "/creator/deals" },
 };
 
 const SAMPLE_OFFER: FounderOfferSummary = {
