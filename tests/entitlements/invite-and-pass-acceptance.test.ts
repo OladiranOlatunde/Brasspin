@@ -47,10 +47,15 @@ describe("invite tokens", () => {
     it.todo("the invite page never shows the recipient's email, other invitees, or any other deal's data to an unauthenticated token holder [Designer 5]");
   });
 
+  describe("renewal notices (not built; the Founding Annual Pass copy promises them)", () => {
+    it.todo("a Founding Annual Pass gets one notice 30 days before ends_at and one 7 days before, each sent once, to the founder only [founder note 7 Dec 2026]");
+    it.todo("no notice is sent for a refunded, ended or campaign pass, and a replayed tick does not send a second one");
+  });
+
   describe("hashed at rest", () => {
     it.todo("deal_invites.token_hash is the SHA-256 hex of the token and the raw token appears in no column of any table (db: scan every text column after an invite is created) [ADR-034 2.3]");
     it.todo("token_hash is unique and a lookup is by hash; the plain token is never stored, logged or returned by any list endpoint [ADR-034 2.3, 2.8]");
-    it.todo("the token is 32 CSPRNG bytes, base64url, 43 characters, and 1,000 generated tokens contain no duplicate [ADR-034 2.3]");
+    it.todo("the token is 32 CSPRNG bytes, base64url, 43 characters, and 1,000 generated tokens contain no duplicate [ADR-038 2.3; founder ruling 7 Dec: 256-bit, 7 days; pinned in tests/db/invite-abuse.db.test.ts]");
     it.todo("the token never appears in application logs, Sentry breadcrumbs, analytics events, Referer headers or OG metadata (capture them in a test run and grep) [ADR-034 2.3, 6]");
     it.todo("the invite page sends Cache-Control: no-store, Referrer-Policy: no-referrer, a noindex robots header, sets no cookie, and loads no third-party request [ADR-034 2.3]");
     it.todo("invitee email is stored as a keyed hash, not plain text, for suppression and the address lock [ADR-034 3]");
