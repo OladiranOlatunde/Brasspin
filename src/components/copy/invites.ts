@@ -39,6 +39,18 @@ export const INVITES_COPY = {
   "invite.terms.rights.repost": "The founder can repost your content.", // unworded
   "invite.terms.rights.ads": "The founder can use your content in ads.", // unworded
   "invite.terms.payment.days": "The founder pays you directly, {days} days after the statement.", // unworded
+  "invite.terms.due.after": "{days} days after you confirm the terms", // unworded: due dates start when the creator confirms
+  "invite.terms.rights.organic_repost": "The founder can repost your content on their own accounts.", // unworded
+  "invite.terms.rights.paid_ads": "The founder can run your content as ads for {days} days.", // unworded
+  "invite.terms.rights.spark_code": "The founder can ask you for a TikTok Spark code.", // unworded
+  "invite.terms.rights.cross_post": "The founder can cross-post your content.", // unworded
+  "invite.terms.rights.collab_post": "The founder can ask you to publish it as a collab post.", // unworded
+  "invite.terms.payment.on_completion": "The founder pays you directly, after the deal is complete.", // unworded
+  "invite.terms.payment.batch": "The founder pays you directly, in a batch after the deal is complete.", // unworded
+  "invite.profile.title": "Add your name to accept", // unworded
+  "invite.profile.error": "Check the highlighted fields.", // unworded
+  "invite.load_failed.title": "We couldn't open this invitation", // unworded
+  "invite.load_failed.body": "This is on our side. Try again in a moment.", // unworded
   "invite.terms.note": "A note from {founder}", // unworded
   "invite.expires": "This invitation expires on {date}.", // spec (email wording)
   "invite.loading": "Loading your invite…", // spec
@@ -65,13 +77,9 @@ export const INVITES_COPY = {
   "invite.error.action": "Try again", // spec
   "invite.offline": "You're offline. Reconnect to accept this invite.", // spec
   "invite.changed": "This invite is no longer current. Ask the founder for a new link.", // spec
-  "invite.signin.title": "Confirm your email to accept this invite", // spec (auth.invite.title)
-  "invite.signin.action": "Send me a sign-in link", // spec (auth.invite.cta)
-  "invite.signin.sending": "Sending…", // unworded
-  "invite.signin.hint": "We'll send it to {masked}.", // unworded
-  "invite.signin.sent": "We sent a sign-in link to {masked}. It works for 15 minutes.", // spec
-  "invite.signin.wrong_email": "Wrong email? Ask the founder to send a new invite.", // spec
-  "invite.signin.failed": "We couldn't send the sign-in link. Try again.", // unworded
+  "invite.signin.title": "Sign in to accept this invite", // unworded
+  "invite.signin.action": "Sign in to accept", // unworded: the spec button sends a link, which needs an endpoint the server does not have
+  "invite.signin.hint": "Sign in with the address this invitation was sent to: {masked}.", // unworded
 
   // ---- the founder's screen ----
   "founder.invite.title": "Send an invite", // spec

@@ -84,7 +84,7 @@ function errorText(key: ApplyCopyKey | undefined, startup: string): string | und
   });
 }
 
-type CheckboxProps = {
+export type CheckboxProps = {
   id: string;
   label: string;
   checked: boolean;
@@ -94,7 +94,7 @@ type CheckboxProps = {
   onBlur: () => void;
 };
 
-function Tick({ id, label, checked, error, disabled, onChange, onBlur }: CheckboxProps) {
+export function Tick({ id, label, checked, error, disabled, onChange, onBlur }: CheckboxProps) {
   const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-2">
