@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
 import { INVITE_MAX_SENDS, INVITE_RESEND_COOLDOWN_MINUTES, INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE, INVITE_TTL_DAYS } from "@/config/constants";
+import { createBodySeal } from "@/server/idempotency/body-seal";
 import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createInviteHandlers } from "@/server/invites/handlers";
@@ -79,6 +80,7 @@ function build(connection: Connection) {
     service,
     getUserId: async (request) => request.headers.get("x-test-user"),
     appOrigin: ORIGIN,
+    sealResponse: createBodySeal(SECRET),
     idempotency: createIdempotencyRunner({ store, now: () => clock, onHousekeepingError: () => {} }),
     limit: (request) =>
       consumeLimit(
