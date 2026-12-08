@@ -236,11 +236,15 @@ Built against a proposed contract (`contract.ts`) that Backend has not confirmed
 | `ReceiptScreenClient` | Connects `ReceiptView` to the real sharing and feedback routes. | n/a | `receipt-api.test.ts` |
 | `ReceiptPreview` | Review-aid wrapper with sample actions that change nothing. | n/a | `receipt-states.test.ts` |
 
-## Results (sample data) (`src/components/results`)
+## Results (`src/components/results`)
+
+Built against a PROPOSED contract (`results-contract.ts`, zod) that Backend 2 has not confirmed. The pages call the proposed routes and show the error state until they exist.
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `ResultsScreen` | Results with a repeatability note. Sample data. | winner chosen, copied | none |
+| `ResultsView` | Campaign results (FES-001 17.6): cost per signup first, six levels each with a source line, lower-bound note, leak finder, compare table, Mark winner, notes, rebook link. Only a verified YouTube API count is called a platform number. | ready, winner marked, no signups, measuring (empty), loading, error, denied, expired, offline, saving, save failed | `results.render.test.tsx`, `results-model.test.ts` |
+| `ResultsLive` | Reads results through an injected client (default: the proposed routes) and renders `ResultsView`. | loading, error with retry, denied, expired, ready | `results.render.test.tsx`, `results-api.test.ts` |
+| `ResultsPreview` | Review-aid wrapper with sample actions that change nothing. | n/a | n/a |
 
 ## Statements (sample data) (`src/components/statements`)
 
@@ -258,6 +262,14 @@ Built against a proposed contract (`contract.ts`) that Backend has not confirmed
 | Component | Purpose | States | Tests |
 |---|---|---|---|
 | `FounderOfferList` | The founder's own offers: mine, drafts, published. | empty, populated | none |
+
+## Measurement (`src/components/measurement`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `IngestView` | Measurement setup (FES-001 17.10, PRD S-13): public-key snippet with copy, allowed domains, Check installation / Check again, events counted and events turned away with reasons. | not connected, waiting for first event, verified, verified with dropped events, snippet unavailable, loading, error, denied, expired, offline, checking, check not seen, check seen, check failed | `ingest.render.test.tsx` |
+| `IngestLive` | Reads the measurement status through an injected client and renders `IngestView`. | loading, error with retry, denied, ready | `ingest.render.test.tsx`, `results-api.test.ts` |
+| `IngestPreview` | Review-aid wrapper whose check answers "not seen" once, then "seen". | n/a | n/a |
 
 ## Payment handshake (`src/components/money`)
 
