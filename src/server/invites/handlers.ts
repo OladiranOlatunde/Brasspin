@@ -9,8 +9,10 @@ import { issuesToDetails } from "@/server/domain/offer-input";
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
 import { invalid, json, readJson, readOptionalJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import type { BodySeal } from "@/server/idempotency/body-seal";
 import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import type { InviteService, ServiceFailure } from "@/server/invites/service";
+import { hashInviteToken } from "@/server/invites/token";
 import type { LimitDecision } from "@/server/rate-limit/limiter";
 
 // HTTP layer for the invite endpoints (ADR-038, proposed). Thin: it checks origin, session,
@@ -24,6 +26,8 @@ export type InviteHandlerDeps = {
   getUserId: (request: Request) => Promise<string | null>;
   appOrigin: string;
   idempotency: IdempotencyRunner;
+  // Seals the stored response of create and resend: it carries the private link, which holds the raw token.
+  sealResponse: BodySeal;
   // One fixed-window counter check; the runtime binds it to the database.
   limit: (request: { scope: string; value: string; limit: number; windowMs: number }) => Promise<LimitDecision>;
   // Keyed hash of the invited address, for the per-address counter (the raw address is never a key).
@@ -85,7 +89,7 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
       if (!hasJsonContentType(request)) {
         return invalid(requestId, [{ field: "content-type", rule: "content_type", message: "Send the request as application/json." }]);
       }
-      return deps.idempotency({ userId: who.userId, request, requestId, required: true }, async () => {
+      return deps.idempotency({ userId: who.userId, request, requestId, required: true, seal: deps.sealResponse }, async () => {
         const body = await readJson(request);
         if (!body.ok) return invalid(requestId, [body.detail]);
         const parsed = createInviteSchema.safeParse(body.value);
@@ -122,7 +126,7 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
       const who = await authenticate(request, requestId);
       if (who instanceof Response) return who;
       if (!UUID.test(offerId) || !UUID.test(inviteId)) return errorResponse({ code: "not_found", message: "Invitation not found.", requestId });
-      return deps.idempotency({ userId: who.userId, request, requestId, required: true }, async () => {
+      return deps.idempotency({ userId: who.userId, request, requestId, required: true, seal: deps.sealResponse }, async () => {
         const bad = await noBody(request, requestId);
         if (bad) return bad;
         const founder = await deps.limit({ scope: "invite_founder", value: who.userId, limit: INVITES_PER_FOUNDER_PER_DAY, windowMs: DAY_MS });
@@ -163,7 +167,7 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
       if (who instanceof Response) return who;
       const limited = await limitTokenLookups(request, requestId);
       if (limited) return limited;
-      return deps.idempotency({ userId: who.userId, request, requestId, required: true }, async () => {
+      return deps.idempotency({ userId: who.userId, request, requestId, required: true, routeScope: `/api/v1/invites/accept/${hashInviteToken(token)}` }, async () => {
         const body = await readOptionalJson(request);
         if (!body.ok) return invalid(requestId, [body.detail]);
         const parsed = acceptInviteSchema.safeParse(body.value ?? {});

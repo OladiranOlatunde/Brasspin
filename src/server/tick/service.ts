@@ -15,6 +15,7 @@ import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
 import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
 import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
+import type { StatementRun } from "@/server/statements/run";
 import type { TickRepository } from "@/server/tick/repository";
 
 // The scheduled tick (PRD 10.11). Steps run in order. A step that fails is reported and the next
@@ -22,8 +23,8 @@ import type { TickRepository } from "@/server/tick/repository";
 // two ticks at once are safe too (each step locks its rows with SKIP LOCKED). A step that has not
 // started when the 55-second budget is spent is skipped and runs on the next tick.
 //
-// Built here: T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), and the 72-hour terms expiry (gap G-DEAL-5/OQ-37:
-// the PRD lists no tick step for it). The other steps are added as their features are built.
+// Built here: T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), T8 and T9 (the statement run),
+// and the 72-hour terms expiry (gap G-DEAL-5/OQ-37: the PRD lists no tick step for it). The other steps are added as their features are built.
 
 export type StepName =
   | "terms_expiry"
@@ -35,7 +36,9 @@ export type StepName =
   | "extension_auto_grant"
   | "youtube_live_check"
   | "invite_expiry"
-  | "pass_reconcile";
+  | "pass_reconcile"
+  | "statement_run"
+  | "statement_review_deadline";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -54,6 +57,8 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // The statement run (PRD 10.7.2, T8 and T9). Left out, the two steps do nothing.
+  statements?: StatementRun;
   // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
   // on a founder, so T1 (auto-close of unanswered applications) does nothing and closes none that
   // were left behind. Left out, the step runs as before.
@@ -93,6 +98,9 @@ export function createTickService(deps: TickDeps) {
     const rejectVerdict = transitionDeliverable("fix_requested", "reject_on_silence", "tick", { fixSilenceLimitElapsed: true });
     // Deliverables move only while the deal is active (the deal machine's confirm target).
     const activeDeal = transitionDeal("awaiting_confirmation", "confirm", "creator", { withinConfirmationWindow: true });
+
+    const settleVerdict = transitionDeal("measuring", "issue_statement", "tick", { settleAfterPassed: true, hasApprovedDeliverable: true, noCreatorReportedItemsThatChangeResult: true, termsHashMatches: true });
+    const reviewVerdict = transitionDeal("awaiting_founder_review", "review_deadline_elapsed", "tick", { reviewDeadlinePassed: true, termsHashMatches: true });
 
     const plan: { step: StepName; run: () => Promise<number> }[] = [
       {
@@ -196,6 +204,27 @@ export function createTickService(deps: TickDeps) {
             requestId,
           });
           return ids.length;
+        },
+      },
+      {
+        // T8 (PRD 10.7.2): measuring deals past settle_after plus the C-52 grace lapse, go to founder
+        // review, or get their statement. One settlement function; INV-13 checked before any statement.
+        step: "statement_run",
+        run: async () => {
+          if (!settleVerdict.ok) throw new Error("the deal machine has no issue_statement transition");
+          if (!deps.statements) return 0;
+          const counts = await deps.statements.run(settleVerdict.from, { now, limit, requestId });
+          return counts.lapsed + counts.routed + counts.issued;
+        },
+      },
+      {
+        // T9: a founder review nobody answered in 3 days issues the statement with accept = false.
+        step: "statement_review_deadline",
+        run: async () => {
+          if (!reviewVerdict.ok) throw new Error("the deal machine has no review_deadline_elapsed transition");
+          if (!deps.statements) return 0;
+          const counts = await deps.statements.run(reviewVerdict.from, { now, limit, requestId });
+          return counts.lapsed + counts.routed + counts.issued;
         },
       },
       {
