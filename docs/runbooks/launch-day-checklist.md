@@ -16,9 +16,9 @@
 
 - [ ] Written Polar approval of the exact marketplace model is on file, or an approved fallback (Paddle or another merchant of record) is live. **Founder.** PRD D-29, R28, O-18, Appendix I.
 - [ ] Checkout copy says "secure checkout" and does not name Polar unless that approval is recorded. **Content, Frontend.** PRD O-20, FES-001 §16.3.
-- [ ] If paid checkout is **not** approved: only founding-cohort (free) listings are offered, and no copy presents the $39 listing as purchasable. **Founder, Content.** PRD R28.
+- [ ] While checkout is in the Polar sandbox: no copy presents a pass as purchasable with real money, and the first invited founders receive a complimentary Campaign Pass recorded by an operator. (Replaces the old "founding-cohort free listings, $39 listing" line, superseded 7 Dec 2026.) **Founder, Content.** PRD R28, ADR-035.
 - [ ] Seller-of-record responsibilities are written down (individual seller), and an accountant has been consulted about payouts. **Founder.** PRD K2, O-7, R15.
-- [ ] Founder and creator Terms, Privacy notice, content rules and cookie notice are published, and counsel has reviewed them, or they are clearly marked as templates. **Founder.** PRD O-9, S-21. **[COUNSEL O-21]**
+- [ ] Founder and creator Terms, Privacy notice, content rules and cookie notice are published, and counsel has reviewed them, or they are clearly marked as templates. **Founder.** PRD O-9, S-21. **[COUNSEL O-21]** *(7 Dec 2026: the founder excluded counsel. Drafts adapted from Basecamp's CC BY 4.0 policies are in `docs/legal-drafts/`; they stay marked draft until the founder approves them.)*
 - [ ] Disclosure explainers are reviewed by counsel before launch. Until then any disclosure copy is marked draft. **Founder.** PRD O-21, FES-001 §19.2. **[COUNSEL O-21]**
 - [ ] The Terms state that {{brand}} is not a party to deals, does not promise payment, does not mediate disputes, and that records are informational. **Founder.** PRD §11.5. **[COUNSEL O-21]**
 - [ ] Pixel consent guidance is reviewed and the link page sets no cookies. **Founder, QA.** PRD O-6, Appendix I.
