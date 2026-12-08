@@ -1,7 +1,7 @@
 import { PRICING_COPY as copy } from "@/components/copy/pricing";
 import { fillCopy } from "@/components/copy/fill-copy";
 import { formatDay } from "@/components/offers/format-day";
-import { FOUNDING_ANNUAL_SEATS, MAX_SLOTS_PER_OFFER } from "@/config/constants";
+import { FOUNDING_ANNUAL_SEATS, FOUNDING_ANNUAL_MAX_DEALS } from "@/config/constants";
 import { passOptions } from "@/server/passes/pricing";
 import type { CheckoutPolicy, PassKind, PassOption, PricingView } from "./pricing-types";
 
@@ -27,12 +27,12 @@ export function cardFacts(option: PassOption): CardFacts {
 }
 
 // Open states need the approved seller and refund terms; without them purchases are not open (D-29).
-export function viewFor(input: { options: readonly PassOption[]; policy: CheckoutPolicy | null; maxActiveDealsPerOffer: number; founderSeats: number }): PricingView {
-  const { options, policy, maxActiveDealsPerOffer, founderSeats } = input;
-  if (policy === null) return { state: "pilot", options, maxActiveDealsPerOffer, founderSeats };
+export function viewFor(input: { options: readonly PassOption[]; policy: CheckoutPolicy | null; annualMaxDeals: number; founderSeats: number }): PricingView {
+  const { options, policy, annualMaxDeals, founderSeats } = input;
+  if (policy === null) return { state: "pilot", options, annualMaxDeals, founderSeats };
   const annual = options.find((option) => option.kind === "founding_annual");
   const soldOut = annual !== undefined && annual.seats_left === 0;
-  return { state: soldOut ? "annual_sold_out" : "ready", policy, options, maxActiveDealsPerOffer, founderSeats };
+  return { state: soldOut ? "annual_sold_out" : "ready", policy, options, annualMaxDeals, founderSeats };
 }
 
 export function canContinue(selected: PassKind | null, state: PricingView["state"]): boolean {
@@ -64,7 +64,7 @@ export type PricingInputs = {
 // The one place /pricing decides its state. Prices, limits and the seat total are configuration; the seat count is the
 // server's answer or absent. A founder with an active pass is told so and offered no second purchase.
 export function pricingView({ gate, seats, active }: PricingInputs): PricingView {
-  const common = { maxActiveDealsPerOffer: MAX_SLOTS_PER_OFFER, founderSeats: seats?.total ?? FOUNDING_ANNUAL_SEATS };
+  const common = { annualMaxDeals: FOUNDING_ANNUAL_MAX_DEALS, founderSeats: seats?.total ?? FOUNDING_ANNUAL_SEATS };
   const options = seats ? passOptions(seats.left) : withoutSeatCount(passOptions(FOUNDING_ANNUAL_SEATS));
   if (active) {
     const campaign = active.kind === "campaign";

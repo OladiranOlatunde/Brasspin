@@ -1,5 +1,5 @@
 {
-  "id": "0be642bb-04f1-4e37-b7ba-ef21eb284f85",
+  "id": "8dc0c707-23ee-420f-bcbc-7977b7497b01",
   "prevId": "33cd8fe7-a111-43b1-a760-b48169c3dd87",
   "version": "7",
   "dialect": "postgresql",
@@ -175,6 +175,18 @@
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
+        },
+        "secret_prev_enc": {
+          "name": "secret_prev_enc",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "secret_rotated_at": {
+          "name": "secret_rotated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "verified_at": {
           "name": "verified_at",
@@ -2531,6 +2543,72 @@
       },
       "isRLSEnabled": false
     },
+    "public.ingest_rate_windows": {
+      "name": "ingest_rate_windows",
+      "schema": "",
+      "columns": {
+        "startup_id": {
+          "name": "startup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_count": {
+          "name": "accepted_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "dropped_count": {
+          "name": "dropped_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ingest_rate_windows_startup_id_startups_id_fk": {
+          "name": "ingest_rate_windows_startup_id_startups_id_fk",
+          "tableFrom": "ingest_rate_windows",
+          "tableTo": "startups",
+          "columnsFrom": [
+            "startup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ingest_rate_windows_startup_id_window_start_pk": {
+          "name": "ingest_rate_windows_startup_id_window_start_pk",
+          "columns": [
+            "startup_id",
+            "window_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ingest_rate_windows_counts_check": {
+          "name": "ingest_rate_windows_counts_check",
+          "value": "\"ingest_rate_windows\".\"accepted_count\" >= 0 and \"ingest_rate_windows\".\"dropped_count\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.metric_snapshots": {
       "name": "metric_snapshots",
       "schema": "",
@@ -3959,48 +4037,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "failure_class": {
-          "name": "failure_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "notifications_outbox_due_idx": {
-          "name": "notifications_outbox_due_idx",
-          "columns": [
-            {
-              "expression": "send_after",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notifications_outbox\".\"status\" = 'queued'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "notifications_outbox_sent_at_idx": {
-          "name": "notifications_outbox_sent_at_idx",
-          "columns": [
-            {
-              "expression": "sent_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notifications_outbox\".\"status\" = 'sent'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -4017,10 +4056,6 @@
         "notifications_outbox_status_check": {
           "name": "notifications_outbox_status_check",
           "value": "\"notifications_outbox\".\"status\" in ('queued', 'sent', 'failed', 'suppressed')"
-        },
-        "notifications_outbox_failure_class_check": {
-          "name": "notifications_outbox_failure_class_check",
-          "value": "\"notifications_outbox\".\"failure_class\" is null or \"notifications_outbox\".\"failure_class\" ~ '^[a-z][a-z0-9_]{0,39}$'"
         }
       },
       "isRLSEnabled": false

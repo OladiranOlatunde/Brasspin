@@ -1,6 +1,6 @@
 # Email outbox sender (PR to be filled in)
 
-**Lane:** backend · **Date:** 2026-12-08 · **Branch:** backend2/email-outbox-sender · **Base:** main (contains migration 0011, which is also PR #170 on its own)
+**Lane:** backend · **Date:** 2026-12-08 · **Branch:** backend2/email-outbox-sender · **Base:** main (carries migration 0012 `outbox_failure_class`, identical to PR #170, until #170 merges)
 
 ## What changed and why
 Wave 2 task 5 (F-21, PRD T15). `runOutboxSender` sends due rows of `notifications_outbox` through an injected `EmailTransport` (real Resend adapter, fake in tests). Safe to call from the tick and to run twice at once.
@@ -15,7 +15,7 @@ Wave 2 task 5 (F-21, PRD T15). `runOutboxSender` sends due rows of `notification
 - `getOutboxCounts` gives the founder or operator view: due, deferred, sent today, cap, remaining, failed, suppressed, rows by failure class, oldest due.
 
 ## Files
-`src/server/outbox/{sender,transport,render,backoff,counts,runtime}.ts`, tests `src/server/outbox/outbox.unit.test.ts` and `sender.db.test.ts`; `src/config/constants.ts` (OUTBOX_*), `src/config/env.ts` (`readOutboxEnv`), `.env.example` (`EMAIL_DAILY_CAP`), `src/server/emails/templates.ts` (exported `escapeHtml` and `safeUrl`, nothing else); migration 0011 and its review note (same as PR #170).
+`src/server/outbox/{sender,transport,render,backoff,counts,runtime}.ts`, tests `src/server/outbox/outbox.unit.test.ts` and `sender.db.test.ts`; `src/config/constants.ts` (OUTBOX_*), `src/config/env.ts` (`readOutboxEnv`), `.env.example` (`EMAIL_DAILY_CAP`), `src/server/emails/templates.ts` (exported `escapeHtml` and `safeUrl`, nothing else); migration 0012 `outbox_failure_class` (SQL, snapshot, journal) and `docs/architecture/review-migration-0012-outbox-failure-class.md` (identical to PR #170; once #170 merges, merge main here and these drop out of the diff).
 
 ## What I ran and saw
 See the PR body for counts. Database tests ran against local Postgres 16 as the `bp_app` role. Nothing touched the network.
@@ -30,6 +30,8 @@ See the PR body for counts. Database tests ran against local Postgres 16 as the 
 - A row left `queued` forever by a template nobody writes yet is not possible: unknown kinds fail.
 
 ## Decisions needed
+Founder call (logged here, not yet in open-questions): the outbox follows T15, 3 attempts. The PRD scenario near line 1373 (retries for 24 hours) conflicts with T15; logged as a documented conflict, defaults kept (3 attempts, 30 min then 60 min).
+
 Backoff values and the priority classes are my defaults. Confirm or change them in `src/config/constants.ts`.
 
 ## Next steps
