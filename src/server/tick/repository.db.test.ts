@@ -204,6 +204,6 @@ describe("the whole tick against a real database", () => {
     const status = await owner.client.query("select status from applications where id = $1", [application]);
     expect(status.rows[0].status).toBe("auto_closed");
     const second = await service.run();
-    expect(second.steps.map((step) => (step.status === "done" ? step.count : -1))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(second.steps.map((step) => (step.status === "done" ? step.count : -1))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });

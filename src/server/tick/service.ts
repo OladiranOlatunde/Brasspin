@@ -15,6 +15,7 @@ import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
 import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
 import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
+import type { PaymentReminders } from "@/server/statements/payment-reminders";
 import type { StatementRun } from "@/server/statements/run";
 import type { TickRepository } from "@/server/tick/repository";
 
@@ -38,7 +39,9 @@ export type StepName =
   | "invite_expiry"
   | "pass_reconcile"
   | "statement_run"
-  | "statement_review_deadline";
+  | "statement_review_deadline"
+  | "payment_reminder"
+  | "payment_overdue";
 
 export type StepResult =
   | { step: StepName; status: "done"; count: number }
@@ -59,6 +62,8 @@ export type TickDeps = {
   passes?: Pick<PassService, "reconcile">;
   // The statement run (PRD 10.7.2, T8 and T9). Left out, the two steps do nothing.
   statements?: StatementRun;
+  // Tick T10: payment reminder at 7 days and overdue at 14 days after the statement. Left out, the two steps do nothing.
+  paymentReminders?: PaymentReminders;
   // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
   // on a founder, so T1 (auto-close of unanswered applications) does nothing and closes none that
   // were left behind. Left out, the step runs as before.
@@ -101,6 +106,8 @@ export function createTickService(deps: TickDeps) {
 
     const settleVerdict = transitionDeal("measuring", "issue_statement", "tick", { settleAfterPassed: true, hasApprovedDeliverable: true, noCreatorReportedItemsThatChangeResult: true, termsHashMatches: true });
     const reviewVerdict = transitionDeal("awaiting_founder_review", "review_deadline_elapsed", "tick", { reviewDeadlinePassed: true, termsHashMatches: true });
+
+    const unpaid = transitionDeal("statement_issued", "mark_paid", "founder", {});
 
     const plan: { step: StepName; run: () => Promise<number> }[] = [
       {
@@ -225,6 +232,24 @@ export function createTickService(deps: TickDeps) {
           if (!deps.statements) return 0;
           const counts = await deps.statements.run(reviewVerdict.from, { now, limit, requestId });
           return counts.lapsed + counts.routed + counts.issued;
+        },
+      },
+      {
+        // T10: the founder has not paid 7 days after the statement: one E-17 reminder per statement version.
+        step: "payment_reminder",
+        run: async () => {
+          if (!unpaid.ok) throw new Error("the deal machine has no mark_paid transition");
+          if (!deps.paymentReminders) return 0;
+          return deps.paymentReminders.run("reminder", unpaid.from, { now, limit, requestId });
+        },
+      },
+      {
+        // T10: still unpaid at 14 days: a payment_overdue reliability event, an audit row and an E-17 overdue notice, once.
+        step: "payment_overdue",
+        run: async () => {
+          if (!unpaid.ok) throw new Error("the deal machine has no mark_paid transition");
+          if (!deps.paymentReminders) return 0;
+          return deps.paymentReminders.run("overdue", unpaid.from, { now, limit, requestId });
         },
       },
       {

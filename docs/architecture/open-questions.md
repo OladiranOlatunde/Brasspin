@@ -767,3 +767,13 @@ Logged in `docs/handover/2026-12-07-backend-1-statement-run.md`. Founder: overru
 - **OQ-S7. Notice templates and keys.** E-14 (founder, on routing) and E-15 (founder and creator, on issue) are queued in `notifications_outbox` with keys `E-14:deal:<id>:v1` and `E-15:deal:<id>:v1:<founder|creator>`; payloads hold ids only (no amounts). The email sender (Backend 2) must map these templates; the E-12 and E-13 mails are not part of this slice.
 - **OQ-S8. Constants.** `LATE_EVENT_GRACE_HOURS = 48` (C-52) and `STATEMENT_REVIEW_DAYS = 3` are in `src/config/constants.ts`.
 - **OQ-S9. `settlements.canon_version`** is written from the deal's `canon_version`; the engine's `inputs_hash` uses canonical JSON v1, the only version that exists.
+
+## Payment reminder and overdue (T10) defaults, 8 December 2026 (Backend 1)
+
+Logged in `docs/handover/2026-12-08-backend-1-reminders-overdue.md`. Founder: overrule any of these.
+
+- **OQ-R1. Clock and version.** The clock starts at `issued_at` of the deal's latest `settlements` row, and the notice key carries that version (`E-17:deal:<id>:v<n>:<reminder|overdue>`). A revised statement (v2) therefore gets its own reminder and overdue notice, measured from its own issue time. `payment_overdue` reliability events have no unique column, so the event is inserted only from a notice row that was new; a v2 overdue would write a second event for the deal.
+- **OQ-R2. Subject of the event.** `payment_overdue` is recorded against the founder (`subject_type = founder`, `subject_id` = the startup owner's user id, as `no_response_7d` already does), with `deal_id` set.
+- **OQ-R3. One template.** Both notices use template `E-17` (PRD lists one template for reminder and overdue); the payload carries `stage` (`reminder` or `overdue`) with ids only. The email sender (Backend 2) must map `E-17` and vary the copy on `stage`.
+- **OQ-R4. Late tick.** A deal first seen after 14 days gets both the (late) reminder and the overdue notice in the same tick. Constants `PAYMENT_REMINDER_DAYS = 7`, `PAYMENT_OVERDUE_DAYS = 14` (C-12, C-13) are in `src/config/constants.ts`.
+- **OQ-R5. Founder only.** Notices go to the founder alone; the PRD names the founder as the E-17 recipient.
