@@ -38,6 +38,8 @@ function setup(opts: { user?: string | null; deny?: string } = {}) {
       return opts.deny === request.scope ? { allowed: false, retryAfterSeconds: 42 } : { allowed: true, remaining: 1 };
     },
     hashAddress: (email) => `h(${email})`,
+    sendSignInLink: async () => {},
+    defer: () => {},
   });
   return { service, handlers, limits };
 }

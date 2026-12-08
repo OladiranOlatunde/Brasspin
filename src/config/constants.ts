@@ -143,6 +143,11 @@ export const INVITES_PER_FOUNDER_PER_DAY = 20;
 export const INVITES_PER_ADDRESS_PER_DAY = 3;
 // Looking up, declining or stopping by token, per address per minute (a guess-the-token limit).
 export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;
+// Sign-in link for an invite (ruling 14): at most this many emails per invite token and per client address
+// per hour. A request over either limit still gets the usual 202 and sends nothing. Proposal values; the
+// founder did not set them. The sign-in limit per address (SIGNIN_LIMIT_PER_EMAIL_PER_HOUR) also applies.
+export const INVITE_SIGNIN_LINK_PER_TOKEN_PER_HOUR = 3;
+export const INVITE_SIGNIN_LINK_PER_IP_PER_HOUR = 10;
 
 // ADR-035 (approved by the founder): two paid passes, no tiers. These constants are the only place
 // the prices and limits appear; copy and tests read them from here. A change needs the founder.
