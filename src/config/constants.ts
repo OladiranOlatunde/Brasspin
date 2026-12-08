@@ -169,6 +169,19 @@ export const WEBHOOK_TOLERANCE_SECONDS = 300;
 // Checkout creation per founder, so a script cannot open thousands of checkouts.
 export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;
 
+// ---- Database pool (ADR-041). One pool per process, created on first use.
+// 10 connections: one Node process serving requests plus the tick, well under a small managed Postgres limit (about 97).
+export const DB_POOL_MAX = 10;
+// Idle connections close after 30 seconds, so a quiet instance gives them back.
+export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
+// Waiting for a free connection fails after 5 seconds, so a saturated pool shows as an error and not a hang.
+export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
+// The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
+export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
+export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;
+
 // Acknowledgement and dispute (PRD 10.5.3, 10.5.5; tick T11). After the founder marks a deal paid
 // the creator has 7 days to acknowledge or dispute; after that the tick moves it to
 // completed_unacknowledged with no receipt (founder ruling 1, 7 Dec 2026).
@@ -180,13 +193,3 @@ export const DISPUTE_NOTE_MAX_CHARS = 300;
 export const SUPPORT_EMAIL = `hello@${BRAND.name}.co`;
 // Assumed: the PRD gives no figure. Per creator, per action, per hour.
 export const DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR = 20;
-
-// ---- Database pool (ADR-041). One pool per process, created on first use.
-// 10 connections: one Node process serving requests plus the tick, well under a small managed Postgres limit (about 97).
-export const DB_POOL_MAX = 10;
-// Idle connections close after 30 seconds, so a quiet instance gives them back.
-export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
-// Waiting for a free connection fails after 5 seconds, so a saturated pool shows as an error and not a hang.
-export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
-// The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
-export const DB_STATEMENT_TIMEOUT_MS = 15_000;

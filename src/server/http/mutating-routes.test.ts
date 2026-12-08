@@ -23,6 +23,7 @@ const PROTECTION: Record<string, string> = {
   "v1/deals/[dealId]/acknowledge": "origin+key",
   "v1/deals/[dealId]/confirm": "origin+key?",
   "v1/deals/[dealId]/dispute": "origin+key",
+  "v1/deals/[dealId]/statement/mark-paid": "origin+key",
   "v1/deliverables/[deliverableId]/approve": "origin+key?",
   "v1/deliverables/[deliverableId]/draft": "origin+key?",
   "v1/deliverables/[deliverableId]/draft/approve": "origin+key?",
