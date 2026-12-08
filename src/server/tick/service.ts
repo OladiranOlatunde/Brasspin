@@ -37,6 +37,7 @@ export type StepName =
   | "youtube_live_check"
   | "invite_expiry"
   | "pass_reconcile"
+  | "acknowledgement_window"
   | "statement_run"
   | "statement_review_deadline";
 
@@ -57,6 +58,9 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // T11 (PRD 10.5.3): paid_marked for 7 days becomes completed_unacknowledged, with no receipt.
+  // Left out, the step does nothing.
+  acknowledgementWindow?: (now: Date, requestId: string, limit: number) => Promise<string[]>;
   // The statement run (PRD 10.7.2, T8 and T9). Left out, the two steps do nothing.
   statements?: StatementRun;
   // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
@@ -261,6 +265,13 @@ export function createTickService(deps: TickDeps) {
           }
           const ids = await deps.repo.expireOffers({ from: verdicts.map((verdict) => verdict.from), to, now, limit, requestId });
           return ids.length;
+        },
+      },
+      {
+        step: "acknowledgement_window",
+        run: async () => {
+          if (!deps.acknowledgementWindow) return 0;
+          return (await deps.acknowledgementWindow(now, requestId, limit)).length;
         },
       },
     ];
