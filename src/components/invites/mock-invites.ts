@@ -1,4 +1,4 @@
-import type { AcceptActions, AcceptView, FounderActions, FounderInvite, FounderInviteView, InvitePreview } from "./invite-types";
+import type { AcceptActions, AcceptView, FounderActions, FounderInvite, FounderInviteView, FounderOfferSummary, InvitePreview } from "./invite-types";
 
 // Review aids: the invite screens in every state, on sample data. Every name, address and amount is invented. The
 // sample actions never reach a server, send an email or change anything.
@@ -84,14 +84,13 @@ export const sampleAcceptActions: AcceptActions = {
   sendSignInLink: async () => ({ ok: true }),
 };
 
-const SAMPLE_OFFER = {
+const SAMPLE_OFFER: FounderOfferSummary = {
   offerTitle: "One launch video",
   startupName: SAMPLE_PREVIEW.startupName,
   terms: SAMPLE_PREVIEW.terms,
-  deliverables: SAMPLE_PREVIEW.deliverables,
-  usageRights: SAMPLE_PREVIEW.usageRights,
-  paymentDays: SAMPLE_PREVIEW.paymentDays,
-  deliverableType: SAMPLE_PREVIEW.deliverableType,
+  deliverablesTotal: 1,
+  rights: { organicRepost: true, paidAdsDays: 0, sparkCode: false, crossPost: false, collabPost: false },
+  deliverableType: "sponsored_distribution",
 };
 
 const invite = (over: Partial<FounderInvite> & Pick<FounderInvite, "inviteId" | "status" | "inviteeEmail">): FounderInvite => ({
@@ -102,7 +101,7 @@ const invite = (over: Partial<FounderInvite> & Pick<FounderInvite, "inviteId" | 
   ...over,
 });
 
-export const MOCK_FOUNDER_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"] as const;
+export const MOCK_FOUNDER_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "not-live", "load-failed", "loading", "denied"] as const;
 
 export function findMockFounder(state: string): FounderInviteView | null {
   switch (state) {
@@ -116,7 +115,7 @@ export function findMockFounder(state: string): FounderInviteView | null {
         invites: [
           invite({ inviteId: "inv-1", status: "pending", inviteeEmail: "dana@example.com", link: "https://example.com/invite/sample-link-not-real", delivery: "sent" }),
           invite({ inviteId: "inv-2", status: "pending", inviteeEmail: "lee@example.com", sendCount: 3, delivery: "failed" }),
-          invite({ inviteId: "inv-3", status: "accepted", inviteeEmail: "kim@example.com", dealId: "sample" }),
+          invite({ inviteId: "inv-3", status: "accepted", inviteeEmail: "kim@example.com", dealId: "sample", delivery: "sent" }),
           invite({ inviteId: "inv-4", status: "declined", inviteeEmail: "ora@example.com" }),
           invite({ inviteId: "inv-5", status: "revoked", inviteeEmail: "pat@example.com" }),
           invite({ inviteId: "inv-6", status: "expired", inviteeEmail: "sky@example.com", expiresAt: "2026-12-01T09:00:00.000Z" }),
@@ -126,6 +125,10 @@ export function findMockFounder(state: string): FounderInviteView | null {
       return { state: "ready", offer: SAMPLE_OFFER, invites: [], capacity: "none" };
     case "empty-offer":
       return { state: "empty_offer" };
+    case "not-live":
+      return { state: "not_live" };
+    case "load-failed":
+      return { state: "load_failed" };
     case "loading":
       return { state: "loading" };
     case "denied":
@@ -137,8 +140,9 @@ export function findMockFounder(state: string): FounderInviteView | null {
 
 // The sample create keeps an in-page list only; the address "taken@example.com" shows the duplicate answer.
 export const sampleFounderActions: FounderActions = {
-  create: async ({ email }) => {
+  create: async ({ email, promoCode }) => {
     if (email.toLowerCase() === "taken@example.com") return { ok: false, reason: "duplicate" };
+    if (email.toLowerCase() === "promo@example.com" && promoCode === undefined) return { ok: false, reason: "needs_promo" };
     return { ok: true, invite: invite({ inviteId: `sample-${email}`, status: "pending", inviteeEmail: email, delivery: "pending" }) };
   },
   resend: async (inviteId) => ({ ok: true, invite: invite({ inviteId, status: "pending", inviteeEmail: "dana@example.com", sendCount: 2 }) }),
