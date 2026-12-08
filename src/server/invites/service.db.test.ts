@@ -149,6 +149,24 @@ describe("accept", () => {
     expect(a.ok && b.ok).toBe(true);
     expect((await owner.client.query("select count(*)::int n from deals where creator_id in (select id from creators where user_id=$1)", [USER_C])).rows[0].n).toBe(1);
   });
+
+  it("eight simultaneous first accepts by a user with no creator profile all succeed: one profile, one deal, no 500", async () => {
+    const RACERS = 8;
+    const USER_D = "44444444-4444-4444-8444-444444444444";
+    await owner.db.insert(users).values({ id: USER_D, email: "dee@example.com" });
+    const RACE_OFFER = "55555555-5555-4555-8555-5555555555a7";
+    await owner.db.insert(offers).values(makeOfferRow({ id: RACE_OFFER, slug: "first-accept-abcd", status: "live", slotsTotal: 3 }));
+    const sent = await service().createInvite(USER_A, RACE_OFFER, input("dee@example.com"), "req");
+    if (!sent.ok) throw new Error(sent.message);
+    const made = { token: lastToken };
+    const results = await inParallel(RACERS, (connection, i) => service(connection).acceptInvite(USER_D, made.token, { display_name: "Dee Creator", adult_attested: true }, `race${i}`));
+    const failures = results.filter((r) => !r.ok).map((r) => (r.ok ? "" : `${r.code}:${r.message}`));
+    expect(failures).toEqual([]);
+    expect(results.filter((r) => r.ok && r.value.created)).toHaveLength(1);
+    expect(new Set(results.map((r) => (r.ok ? r.value.deal_id : ""))).size).toBe(1);
+    expect((await owner.client.query("select count(*)::int n from creators where user_id=$1", [USER_D])).rows[0].n).toBe(1);
+    expect((await owner.client.query("select count(*)::int n from deals where creator_id in (select id from creators where user_id=$1)", [USER_D])).rows[0].n).toBe(1);
+  });
 });
 
 describe("expiry, revoke, decline", () => {
