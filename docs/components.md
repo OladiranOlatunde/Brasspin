@@ -212,13 +212,11 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `DisputeResolution` | The resolved-dispute screen. Sample data; wording is typed in the file, not in the copy module. | open, resolved | none |
 
 ## Payment handshake (sample data) (`src/components/payment-handshake`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `PaymentHandshake` | Mark paid and confirm, against a sample statement. Shows "Marked paid: $X. Statement total: $Y." when the amounts differ. | statement issued, paid marked, completed, completed unacknowledged, disputed | `payment-handshake.test.tsx` |
 
 ## Rebook (sample data) (`src/components/rebook`)
 
@@ -248,7 +246,6 @@ Built against a proposed contract (`contract.ts`) that Backend has not confirmed
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `StatementView` | The statement and its revisions. Sample data. | founder, creator, revised, acknowledged | none |
 
 ## PWA (`src/components/pwa`)
 
@@ -261,6 +258,23 @@ Built against a proposed contract (`contract.ts`) that Backend has not confirmed
 | Component | Purpose | States | Tests |
 |---|---|---|---|
 | `FounderOfferList` | The founder's own offers: mine, drafts, published. | empty, populated | none |
+
+## Payment handshake (`src/components/money`)
+
+Replaces the sample-data StatementView, PaymentHandshake and DisputeResolution. Talks to an injected client against the proposed contract in `contract.ts` (Backend has not published `docs/api/` yet).
+
+| Component | Purpose | States | Tests |
+| --- | --- | --- | --- |
+| `HandshakeLive` | Mounted by the six real deal routes (statement, payment, dispute for creator and founder). Builds the client for the deal and renders the screen. | n/a | `handshake-client.test.ts` |
+| `HandshakeScreen` | Owns load, action outcomes and the one help line. Server answers replace on-screen state. | loading, ready, error, permission, expired, changed, offline | `handshake-screen.render.test.tsx` |
+| `StatementPanel` | Lines, total, history of versions, acknowledge and revise (founder). | no statement yet, issued, revised, acknowledged | `handshake-screen.render.test.tsx` |
+| `MarkPaidForm` | Founder marks paid: amount, method, reference, then a review step showing "Marked paid: $X. Statement total: $Y." and requiring the amount typed back. | form, review, mismatch, sending, failed, offline | `handshake-model.test.ts`, `handshake-screen.render.test.tsx` |
+| `DisputeForm` | Reason (not received, wrong amount, other) and a note of at most 300 characters. | idle, invalid, sending, failed | `handshake-screen.render.test.tsx` |
+| `DisputePanel` | Dispute details and the resolve note. Brasspin never decides. | open, resolved | `handshake-screen.render.test.tsx` |
+| `HelpLine` | "Need help? Email" link from one constant (`support.ts`). | n/a | `handshake-screen.render.test.tsx` |
+| `MoneyPreview` | Review-aid wrapper with a sample client that changes nothing. | n/a | n/a |
+
+Silence never produces a receipt: unacknowledged completion is shown as such.
 
 ## Routes and review aids
 
