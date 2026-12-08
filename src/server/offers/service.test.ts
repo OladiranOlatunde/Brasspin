@@ -18,7 +18,7 @@ import type { OfferRow } from "@/server/offers/repository";
 const NOW = new Date("2026-12-02T12:00:00.000Z");
 const OFFER_ID = "33333333-3333-4333-8333-333333333333";
 
-function setup() {
+function setup(boardEnabled?: () => boolean) {
   const repo = new FakeOfferRepository();
   repo.addStartup(makeStartup());
   let counter = 0;
@@ -28,6 +28,7 @@ function setup() {
     now: () => NOW,
     newId: () => `44444444-4444-4444-8444-${String(++counter).padStart(12, "0")}`,
     randomSuffix: () => suffixes[(counter + 100) % suffixes.length] ?? "zzzz",
+    boardEnabled,
   });
   return { repo, service };
 }
@@ -156,6 +157,23 @@ describe("createOffer", () => {
     const second = await service.createOffer(USER_A, input(), "req_2");
     if (!first.ok || !second.ok) throw new Error("expected success");
     expect(first.value.slug).not.toBe(second.value.slug);
+  });
+});
+
+describe("readOffer with the board off (BOARD_ENABLED)", () => {
+  it("a visitor and another signed-in user get 404 for a live offer; the owner still reads it", async () => {
+    const { repo, service } = setup(() => false);
+    repo.addOffer(draft({ status: "live" }));
+    expect(await service.readOffer(null, "make-videos-abcd")).toMatchObject({ ok: false, code: "not_found" });
+    expect(await service.readOffer(USER_B, "make-videos-abcd")).toMatchObject({ ok: false, code: "not_found" });
+    const own = await service.readOffer(USER_A, "make-videos-abcd");
+    expect(own.ok).toBe(true);
+  });
+
+  it("with the board on, a visitor reads a live offer as before", async () => {
+    const { repo, service } = setup(() => true);
+    repo.addOffer(draft({ status: "live" }));
+    expect((await service.readOffer(null, "make-videos-abcd")).ok).toBe(true);
   });
 });
 

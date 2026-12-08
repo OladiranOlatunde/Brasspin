@@ -4,22 +4,24 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SHELL_COPY } from "@/components/copy/shell";
 import { cn } from "@/components/cn";
-import { isActivePath, NAV_ITEMS, type Role } from "./nav-config";
+import { isActivePath, NAV_ITEMS, type NavItem, type Role } from "./nav-config";
 import { NavIcon } from "./nav-icon";
 import { Wordmark } from "./wordmark";
 
 type SidebarProps = {
   role: Role;
+  // Already filtered by the feature flags on the server. Defaults to every item.
+  items?: readonly NavItem[];
 };
 
-export function Sidebar({ role }: SidebarProps) {
+export function Sidebar({ role, items = NAV_ITEMS[role] }: SidebarProps) {
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4 lg:flex">
       <Wordmark />
       <nav aria-label={SHELL_COPY["nav.label"]}>
         <ul className="flex flex-col gap-1">
-          {NAV_ITEMS[role].map((item) => {
+          {items.map((item) => {
             const active = isActivePath(pathname, item);
             return (
               <li key={item.href}>

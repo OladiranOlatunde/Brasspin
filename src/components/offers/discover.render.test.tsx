@@ -1,10 +1,22 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OfferPage, { generateMetadata } from "@/app/(public)/offers/[slug]/page";
 import OffersPage from "@/app/(public)/offers/page";
 import PublicNotFound from "@/app/(public)/not-found";
 import { OffersLoading } from "./offers-loading";
 
+beforeEach(() => vi.stubEnv("BOARD_ENABLED", "true"));
+afterEach(() => vi.unstubAllEnvs());
+
+vi.mock("@/components/offers/load-offer", async () => {
+  const { findMockOffer } = await import("@/components/offers/mock-offers");
+  return {
+    loadOffer: async (slug: string) => {
+      const found = findMockOffer(slug);
+      return found ? { state: "ready", offer: found.offer } : { state: "missing" };
+    },
+  };
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => "/offers",
   notFound: () => {
@@ -79,28 +91,21 @@ describe("board /offers", () => {
 });
 
 describe("offer page /offers/[slug]", () => {
-  it("shows a page heading while the offer is fetched", async () => {
+  it("is rendered on the server: one h1 and the offer in the first response", async () => {
     const html = await detail("northwind-notes-launch-video");
     expect(count(html, "<h1")).toBe(1);
-    expect(html).toContain("Loading offer");
+    expect(html).toContain("Northwind Notes");
   });
 
-  it("does not show mock offer information before the live request completes", async () => {
-    const html = await detail("northwind-notes-launch-video");
-    expect(html).not.toContain("Northwind Notes");
-  });
-
-  it("shows loading state for a full offer until fetched", async () => {
+  it("a full offer loads, with no apply link", async () => {
     const html = await detail("quillstack-editor-demo");
-    expect(html).toContain("Loading offer");
+    expect(html).toContain("Quillstack");
+    expect(html).not.toContain("/apply");
   });
 
-  it("preserves conservative metadata without disclosing mock offer data", async () => {
-    const html = await detail("ferrous-ai-changelog-thread");
-    expect(html).toContain("Loading offer");
-    expect((await generateMetadata({ params: Promise.resolve({ slug: "ferrous-ai-changelog-thread" }) })).robots).toEqual({
-      index: false,
-    });
+  it("an ended offer loads but is not indexed; a live one is", async () => {
+    expect(await detail("ferrous-ai-changelog-thread")).toContain("Ferrous");
+    expect((await generateMetadata({ params: Promise.resolve({ slug: "ferrous-ai-changelog-thread" }) })).robots).toEqual({ index: false });
     expect((await generateMetadata({ params: Promise.resolve({ slug: "northwind-notes-launch-video" }) })).robots).toBeUndefined();
   });
 
@@ -108,9 +113,9 @@ describe("offer page /offers/[slug]", () => {
     expect(await detail("tidepool-dashboard-walkthrough")).toContain('href="/offers"');
   });
 
-  it("shows loading for an unknown slug until the API returns its 404", async () => {
-    expect(await detail("no-such-offer")).toContain("Loading offer");
-    expect(await generateMetadata({ params: Promise.resolve({ slug: "no-such-offer" }) })).toEqual({});
+  it("an unknown slug is a 404 and is not indexed", async () => {
+    await expect(detail("no-such-offer")).rejects.toThrow();
+    expect((await generateMetadata({ params: Promise.resolve({ slug: "no-such-offer" }) })).robots).toEqual({ index: false });
   });
 
   it("offers a next step on the not-found page", () => {

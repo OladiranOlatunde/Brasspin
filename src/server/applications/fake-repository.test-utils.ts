@@ -25,6 +25,7 @@ export type FakeDeal = {
   status: string;
   termsSnapshot: unknown;
   termsHash: string;
+  canonVersion?: number;
   measurementDays: number;
   attributionDays: number;
   promoCode: string | null;
@@ -264,6 +265,7 @@ export class FakeApplicationRepository implements ApplicationRepository {
       status: change.dealStatus,
       termsSnapshot: change.termsSnapshot,
       termsHash: change.termsHash,
+      canonVersion: change.canonVersion,
       measurementDays: change.measurementDays,
       attributionDays: change.attributionDays,
       promoCode: change.promoCode,
@@ -290,6 +292,7 @@ export class FakeApplicationRepository implements ApplicationRepository {
         after: {
           status: change.dealStatus,
           terms_hash: change.termsHash,
+          canon_version: change.canonVersion,
           application_id: change.applicationId,
           offer_id: change.offerId,
         },

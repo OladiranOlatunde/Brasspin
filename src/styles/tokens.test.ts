@@ -163,6 +163,13 @@ describe("tokens.css contrast (FES-001 section 6.3)", () => {
     ["field-edge", "surface", 3],
   ];
 
+  // Selected cards add a 2px brand ring (ring-brand) so selection is not colour-only: the ring must clear 3:1
+  // against the card surface and the page in dark mode (WCAG 1.4.11). Border-only was brand vs field-edge, 2.14:1.
+  it.each(["surface", "paper", "sunken"])("dark: the selected-card ring (brand) on %s meets 3:1", (bg) => {
+    const merged = { ...light, ...dark };
+    expect(contrast(hexOf(merged, "brand"), hexOf(merged, bg))).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(darkPairs)("dark: %s on %s meets %s:1", (fg, bg, minimum) => {
     const merged = { ...light, ...dark };
     expect(contrast(hexOf(merged, fg), hexOf(merged, bg))).toBeGreaterThanOrEqual(minimum);

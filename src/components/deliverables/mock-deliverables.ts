@@ -4,7 +4,7 @@ import type { DealDeliverables, Deliverable, DeliverableEvidence, LoggedPost } f
 // (the dashboards' sample date). The startup and every link are invented. Nothing here is real.
 export const SAMPLE_DEAL_ID = "sample";
 
-const YT: LoggedPost = { url: "https://www.youtube.com/watch?v=sample01", platform: "youtube", postedOn: "2026-11-20" };
+const YT: LoggedPost = { url: "https://www.youtube.com/watch?v=sample01", platform: "youtube", postedOn: "2026-11-20", liveCheck: { status: "live", checkedOn: "2026-12-01" } };
 const TT: LoggedPost = { url: "https://www.tiktok.com/@dana/video/1001", platform: "tiktok", postedOn: "2026-11-24" };
 const X: LoggedPost = { url: "https://x.com/dana/status/2002", platform: "x", postedOn: "2026-11-22" };
 
@@ -69,7 +69,7 @@ export const MOCK_DEAL: DealDeliverables = {
       state: "approved",
       dueOn: "2026-11-18",
       posts: [YT],
-      evidence: evidence({ state: "api_verified", views: 12430, windowEndsOn: "2026-12-01" }),
+      evidence: evidence({ state: "api_verified", windowEndsOn: "2026-12-01" }),
     }),
     item(12, {
       state: "approved",

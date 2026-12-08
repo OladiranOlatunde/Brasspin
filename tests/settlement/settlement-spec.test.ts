@@ -871,6 +871,15 @@ describe.skipIf(engineMissing)("validateTerms and invalid terms at settlement ti
       }),
     ],
     [
+      "descending view tier amounts (R10)",
+      withTerms((t) => {
+        if (t.bonus.views) t.bonus.views.tiers = [
+          { thresholdViews: 100, amountCents: 200 },
+          { thresholdViews: 200, amountCents: 100 },
+        ];
+      }),
+    ],
+    [
       "negative view gate",
       withTerms((t) => {
         if (t.bonus.views) t.bonus.views.minViewsGate = -5;
@@ -918,6 +927,15 @@ describe.skipIf(engineMissing)("validateTerms and invalid terms at settlement ti
       }),
     ],
     [
+      "descending customer tier amounts (R10)",
+      withEscalators((t) => {
+        t.bonus.customers = { tiers: [
+          { threshold: 1, amountCents: 200 },
+          { threshold: 2, amountCents: 100 },
+        ] };
+      }),
+    ],
+    [
       "negative revenue tier amount",
       withEscalators((t) => {
         t.bonus.revenue = { tiers: [{ threshold: 5000, amountCents: -1 }] };
@@ -932,6 +950,29 @@ describe.skipIf(engineMissing)("validateTerms and invalid terms at settlement ti
 
   it("accepts a total cap equal to the base", () => {
     expect(engine().validateTerms(flatTerms(1, 10_000, 10_000))).toEqual([]);
+  });
+
+  it("R19 rejects negative, fractional and NaN metric values before settlement", () => {
+    const invalidMetrics: Array<[string, Metrics]> = [
+      ["negative", metrics([deliverable("d1", true, post("youtube", -1))])],
+      ["fractional", metrics([deliverable("d1", true, post("youtube", 1.5))])],
+      ["NaN", metrics([deliverable("d1", true, post("youtube", Number.NaN))])],
+    ];
+    for (const [label, invalid] of invalidMetrics) {
+      expect(() => engine().computeSettlement(exampleATerms(), invalid, NO_REPORTED), label).toThrow();
+    }
+  });
+
+  // OQ-63 leaves Infinity and out-of-safe-range metric values undecided. Keep the desired
+  // rejection visible as an expected failure until the founder resolves the question.
+  it.fails("OQ-63: the settlement metric policy for Infinity and unsafe integers is undecided", () => {
+    const invalidMetrics = [
+      metrics([deliverable("d1", true, post("youtube", Number.POSITIVE_INFINITY))]),
+      metrics([deliverable("d1", true, post("youtube", Number.MAX_SAFE_INTEGER + 1))]),
+    ];
+    for (const invalid of invalidMetrics) {
+      expect(() => engine().computeSettlement(exampleATerms(), invalid, NO_REPORTED)).not.toThrow();
+    }
   });
 });
 
@@ -1245,11 +1286,11 @@ describe("PRD gaps: no assertion is possible until the founder decides (each is 
   it.todo("GAP-04 are zero-value lines (a configured ladder that earned nothing) shown or omitted on the statement? US-10 says 'itemised lines'; rule 9 only says each reduction is its own line");
   it.todo("GAP-05 do views of a deliverable that is not approved count toward the view bonus? Rule 2 gates base on approval; rules 3 to 7 do not mention approval (Appendix E ignores unapproved)");
   it.todo("GAP-06 which conversion event type feeds Metrics.conversions, and for event = 'purchase' is a purchase counted both as a conversion and as a paid customer (double pay)?");
-  it.todo("GAP-07 descending tier amounts, e.g. 100k views pays $200 and 250k views pays $100: rule 15 (monotonic) requires rejecting them but Appendix E validateTerms only checks thresholds. Section 7.5.2 says 'ascending' for the builder only");
+  // GAP-07 is covered above under founder ruling R10 (ADR-011): tier amounts are non-decreasing.
   it.todo("GAP-08 which layer enforces C-16 MIN_BASE_CENTS (2500), C-17 MAX_TOTAL_CAP_CENTS and C-18 MAX_DELIVERABLES_PER_DEAL, and is baseCents = 0 valid (OQ-26)? data-model.md says validateTerms; Appendix E validateTerms does not");
   it.todo("GAP-09 deliverable_type = ugc_production must disable all ladders (D-34), but Terms carries no deliverable type: where is it enforced and what does the engine do if ladders arrive anyway?");
   it.todo("GAP-10 commercial ladders need a verified source (D-17, offers.commercial_source); Terms has no source field: is the check outside the engine?");
-  it.todo("GAP-11 metric validation: negative, fractional, NaN or unsafe views, conversions, customers or revenue are not covered by validateTerms; should computeSettlement throw?");
+  // GAP-11's negative, fractional and NaN metric cases are covered above under R19 (ADR-020).
   it.todo("GAP-12 minViewsGate above the first tier threshold makes that tier unreachable: allowed, warned or rejected?");
   it.todo("GAP-13 escalatorProgress for views reports current = 0 when the best deliverable is below the gate and ignores unapproved deliverables (Appendix E); rule 16 says only 'current value'. Should the live meter show the real count?");
   it.todo("GAP-14a measurement window (10.7.4 rule 1): start inclusive, end exclusive, at start + measurement_days. No function is specified to apply it");

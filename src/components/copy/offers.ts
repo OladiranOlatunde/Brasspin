@@ -26,6 +26,7 @@ export const OFFERS_COPY = {
   "of.deliverable.line.noDate": "{quantity} × {format}", // unworded
   "of.api.error": "We couldn’t load current offers. Try again.",
   "of.api.retry": "Try again",
+  "of.api.error.title": "Offer unavailable",
   "of.api.timing.unavailable": "Shown in the agreed terms",
   "of.api.loading": "Loading current offers…",
   "of.disclosure": "Posts must say they're paid.", // unworded
