@@ -6,7 +6,7 @@
 Merged main into `content/legal-review` (clean merge, no conflicts) so CI runs on current code. No content change in this commit.
 
 ## What I ran and saw
-`pnpm vitest run tests/invariants src/components/copy` on the merged branch: see result recorded in the PR checks. Full CI not run locally.
+`pnpm vitest run tests/invariants src/components/copy` on the merged branch: 7 files, 2376 passed, 1 expected fail (the pinned pass-terms-draft note, which #152 removes). Full CI not run locally.
 
 ## Open issues and risks
 - The legal drafts describe receipts and ingest, which are not all on main. Not published.
