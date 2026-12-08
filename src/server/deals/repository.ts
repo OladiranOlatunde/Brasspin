@@ -52,6 +52,16 @@ export type ExpireChange = {
   requestId: string;
 };
 
+export type ResolveDisputeChange = {
+  dealId: string;
+  from: string;
+  to: string;
+  actorUserId: string;
+  // Which party resolved. Written into the audit row.
+  resolvedBy: "creator" | "founder";
+  requestId: string;
+};
+
 export interface DealRepository {
   findDealForConfirm(dealId: string): Promise<DealForConfirm | null>;
   // The deliverables and links already made for a deal, in seq order. Empty before confirmation.
@@ -65,4 +75,7 @@ export interface DealRepository {
   // its slot (offers.slots_filled - 1), and each gets an audit row, in one statement. Returns the
   // ids it expired. Running it again finds nothing new.
   expireUnconfirmed(change: ExpireChange): Promise<string[]>;
+  // PRD 10.5.3 `disputed` exits (R9, R26). One atomic change: the deal moves from `from` to `to`
+  // only while it is still `from`, and writes one audit row. Returns false when nothing changed.
+  resolveDispute(change: ResolveDisputeChange): Promise<boolean>;
 }

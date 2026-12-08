@@ -1,4 +1,4 @@
-import { FOUNDING_ANNUAL_SEATS, MAX_SLOTS_PER_OFFER } from "@/config/constants";
+import { FOUNDING_ANNUAL_SEATS, FOUNDING_ANNUAL_MAX_DEALS } from "@/config/constants";
 import { passOptions } from "@/server/passes/pricing";
 import { viewFor } from "./pricing-model";
 import type { PricingView } from "./pricing-types";
@@ -6,7 +6,7 @@ import type { PricingView } from "./pricing-types";
 // Review aid: /pricing in every state on sample data. The prices and seat total are the real configuration; the seller
 // and refund address are samples and say so. Nothing here is a real seller, refund policy or purchase.
 const SAMPLE_POLICY = { sellerName: "Sample seller (not a real seller)", refundHref: "/pricing" };
-const base = { maxActiveDealsPerOffer: MAX_SLOTS_PER_OFFER, founderSeats: FOUNDING_ANNUAL_SEATS };
+const base = { annualMaxDeals: FOUNDING_ANNUAL_MAX_DEALS, founderSeats: FOUNDING_ANNUAL_SEATS };
 
 export const MOCK_PRICING_STATES = [
   "pilot",

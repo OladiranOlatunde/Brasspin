@@ -18,6 +18,7 @@ import {
   makeOfferRow,
   makeStartup,
 } from "@/server/offers/fake-repository.test-utils";
+import { fakePasses } from "@/server/offers/fake-passes.test-utils";
 import { validCreateBody } from "@/server/offers/fixtures.test-utils";
 
 /**
@@ -42,6 +43,7 @@ function harness() {
   repo.addOffer(makeOfferRow({ id: LIVE_ID, slug: "a-live-abcd", status: "live", commercialSource: "stripe", fitAnswers: { secret: "private" } }));
   const service = createOfferService({
     repo,
+    passes: fakePasses(repo).passes,
     now: () => new Date("2026-12-03T10:00:00.000Z"),
     newId: () => crypto.randomUUID(),
     randomSuffix: () => String((counter += 1)).padStart(4, "0"),

@@ -5,7 +5,7 @@ import { auditDocument } from "../../../e2e/helpers/audit-document";
 import PricingPage from "@/app/(marketing)/pricing/page";
 import { loadActivePass, loadSeats } from "./load-pricing";
 import PricingPreviewPage from "@/app/preview/pricing/[state]/page";
-import { CAMPAIGN_PASS_MAX_DEALS, FOUNDING_ANNUAL_MONTHS, FOUNDING_ANNUAL_SEATS, MAX_SLOTS_PER_OFFER } from "@/config/constants";
+import { CAMPAIGN_PASS_MAX_DEALS, FOUNDING_ANNUAL_MONTHS, FOUNDING_ANNUAL_SEATS, FOUNDING_ANNUAL_MAX_DEALS } from "@/config/constants";
 import { findMockPricing, MOCK_PRICING_STATES } from "./mock-pricing";
 import { PricingView } from "./pricing-view";
 import type { PricingView as View, StartCheckout } from "./pricing-types";
@@ -45,7 +45,7 @@ describe("/pricing while purchases are closed (the live page)", () => {
     expect(out).toContain("$49");
     expect(out).toContain("$199");
     expect(out).toContain(`Up to ${CAMPAIGN_PASS_MAX_DEALS} deals.`);
-    expect(out).toContain(`Up to ${MAX_SLOTS_PER_OFFER} active deals per offer for ${FOUNDING_ANNUAL_MONTHS} months.`);
+    expect(out).toContain(`Up to ${FOUNDING_ANNUAL_MAX_DEALS} deals in ${FOUNDING_ANNUAL_MONTHS} months.`);
     expect(out).toContain(`Available to the first ${FOUNDING_ANNUAL_SEATS} founders.`);
   });
 
