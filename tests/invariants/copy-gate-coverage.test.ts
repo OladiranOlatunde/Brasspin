@@ -39,7 +39,6 @@ describe("every copy file under src/components/copy is scanned, found by the tes
   // Copy that breaks the rules today, pinned instead of excused: each entry runs as an expected failure with the reason,
   // and flips to a plain check (remove the entry) when the wording is changed. The gate itself is not loosened.
   const KNOWN: Record<string, string> = {
-    "invites.ts invite.terms.views.best": 'contains the banned word "best" in "Views are counted on your best deliverable only." It states a rule, not a boast; Frontend and Content decide the wording.',
   };
   const check = (text: string) => {
     expect(findBannedWords(text)).toEqual([]);
