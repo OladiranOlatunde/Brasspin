@@ -2,11 +2,15 @@ import "server-only";
 import { EnvError, readRuntimeEnv, readTickEnv, readYoutubeApiKey } from "@/config/env";
 import { isFeatureEnabled } from "@/config/feature-flags";
 import { getDatabase } from "@/db/client";
+import { createDrizzleAcknowledgementRepository } from "@/server/acknowledgement/repository.drizzle";
+import { createAcknowledgementElapse } from "@/server/acknowledgement/service";
 import { createDrizzleDealRepository } from "@/server/deals/repository.drizzle";
 import { createDrizzleDeliverableRepository } from "@/server/deliverables/repository.drizzle";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { buildEntitlementService } from "@/server/passes/runtime";
+import { createDrizzleStatementRunRepository } from "@/server/statements/repository.drizzle";
+import { createStatementRun } from "@/server/statements/run";
 import { createYoutubeClient } from "@/server/youtube/client";
 import { createDrizzleLiveCheckRepository } from "@/server/youtube/repository.drizzle";
 import { createTickHandler, type TickHandler } from "@/server/tick/handler";
@@ -35,6 +39,8 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
             now: () => new Date(),
           },
           invites: createDrizzleInviteRepository(db),
+          acknowledgementWindow: createAcknowledgementElapse({ repo: createDrizzleAcknowledgementRepository(db) }),
+          statements: createStatementRun({ repo: createDrizzleStatementRunRepository(db), newSettlementId: () => crypto.randomUUID() }),
           applicationsEnabled: () => isFeatureEnabled("applications"),
           passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },

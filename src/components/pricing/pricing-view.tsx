@@ -141,7 +141,7 @@ export function PricingView({ view, startCheckout }: PricingViewProps) {
       <PassCard
         key={option.kind}
         option={option}
-        maxActiveDealsPerOffer={view.maxActiveDealsPerOffer}
+        annualMaxDeals={view.annualMaxDeals}
         founderSeats={view.founderSeats}
         idPrefix={`${group}-${option.kind}`}
         choice={

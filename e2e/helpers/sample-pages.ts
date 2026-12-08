@@ -33,10 +33,10 @@ const SCENARIOS = ["busy", "waiting", "quiet", "first"];
 // Review-aid states (src/app/preview): the pricing, creator invite and founder invite screens. They exist only outside
 // production, like the link-page previews.
 const PRICING_STATES = ["pilot", "ready", "annual-sold-out", "owned", "loading", "unknown", "error", "denied"];
-const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "sign-in-sent", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "loading"];
+const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "load-failed", "needs-profile", "loading"];
+const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "not-live", "load-failed", "loading", "denied"];
 const RESULTS_STATES = ["ready", "winner", "no-signups", "measuring", "loading", "error", "denied", "expired"];
 const MEASUREMENT_STATES = ["not-installed", "waiting", "connected", "connected-dropped", "no-snippet", "loading", "error", "denied", "expired"];
-const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"];
 
 export const SAMPLE_PAGES: SamplePage[] = [
   { name: "marketing home", path: "/" },
