@@ -6,14 +6,12 @@ import {
   type OfferRepository,
   type OfferRow,
   type OfferWithStartup,
-  type PublishChange,
   type StartupRow,
 } from "@/server/offers/repository";
 import type { Cursor } from "@/server/offers/cursor";
 
 // An in-memory OfferRepository for tests. It behaves like the Drizzle one where it matters:
-// unique slugs, publish only from draft, one founding listing per startup, founding numbers
-// handed out as max + 1 within the cohort, and an audit row only when a change happened.
+// unique slugs and an audit row only when a change happened.
 
 export const USER_A = "11111111-1111-4111-8111-111111111111";
 export const USER_B = "22222222-2222-4222-8222-222222222222";
@@ -111,8 +109,6 @@ export class FakeOfferRepository implements OfferRepository {
   offers = new Map<string, OfferRow>();
   audit: AuditEntry[] = [];
   verifiedPixels = new Set<string>();
-  // Test hook: make the next publish look like it lost a race.
-  loseNextPublish = false;
   // Test hook: make the next N inserts fail with a slug collision.
   slugCollisions = 0;
 
@@ -180,43 +176,5 @@ export class FakeOfferRepository implements OfferRepository {
 
   async isPixelVerified(startupId: string) {
     return this.verifiedPixels.has(startupId);
-  }
-
-  async hasFoundingListing(startupId: string) {
-    return [...this.offers.values()].some((offer) => offer.startupId === startupId && offer.isFoundingListing);
-  }
-
-  async claimFoundingNumber(startupId: string, cohortSize: number) {
-    const startup = this.startups.get(startupId);
-    if (!startup) return null;
-    if (startup.foundingPartnerNumber !== null) return startup.foundingPartnerNumber;
-    const next = Math.max(0, ...[...this.startups.values()].map((s) => s.foundingPartnerNumber ?? 0)) + 1;
-    if (next > cohortSize) return null;
-    this.startups.set(startupId, { ...startup, foundingPartnerNumber: next });
-    return next;
-  }
-
-  async publishOffer(change: PublishChange): Promise<OfferRow | null> {
-    const offer = this.offers.get(change.offerId);
-    if (this.loseNextPublish) {
-      this.loseNextPublish = false;
-      if (offer) this.offers.set(offer.id, { ...offer, status: "closed" });
-      return null;
-    }
-    if (!offer || offer.status !== "draft") return null;
-    const otherFounding = [...this.offers.values()].some(
-      (other) => other.startupId === offer.startupId && other.isFoundingListing && other.id !== offer.id,
-    );
-    if (change.isFoundingListing && otherFounding) return null;
-    const published: OfferRow = {
-      ...offer,
-      status: "live",
-      listingStartsAt: change.listingStartsAt,
-      listingEndsAt: change.listingEndsAt,
-      isFoundingListing: change.isFoundingListing,
-    };
-    this.offers.set(offer.id, published);
-    this.audit.push(change.audit);
-    return published;
   }
 }

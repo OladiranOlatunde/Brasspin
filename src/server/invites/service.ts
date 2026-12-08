@@ -323,6 +323,16 @@ export function createInviteService(deps: InviteServiceDeps) {
     return invite;
   }
 
+  // The address a sign-in link may go to for this token: the one locked on the invite row, and only while the
+  // invite is open and the address is not suppressed. Null for every other case, which the caller must not tell apart.
+  async function signinTarget(token: string): Promise<string | null> {
+    // Same lookup for a malformed token as for a real one, so the work does not reveal the shape check.
+    const found = await repo.findByTokenHash(hashInviteToken(token));
+    const open = found !== null && looksLikeInviteToken(token) && found.status === "pending" && found.expiresAt.getTime() > deps.now().getTime();
+    if (!open || found.inviteeEmail === null) return null;
+    return (await repo.isSuppressed(found.inviteeEmailHash)) ? null : found.inviteeEmail;
+  }
+
   // The creator's preview. Open invites show the work and the terms. An accepted invite shows only a pointer to
   // the deal, and only to the signed-in creator who accepted it; everyone else gets the same "not open" answer.
   async function viewInvite(token: string, viewerUserId: string | null = null): Promise<ServiceResult<TokenView | AcceptedInviteView>> {
@@ -479,7 +489,7 @@ export function createInviteService(deps: InviteServiceDeps) {
     return repo.expirePending({ now: deps.now(), limit, requestId });
   }
 
-  return { createInvite, listInvites, resendInvite, revokeInvite, viewInvite, declineInvite, stopInvites, acceptInvite, expirePending };
+  return { createInvite, listInvites, resendInvite, revokeInvite, viewInvite, signinTarget, declineInvite, stopInvites, acceptInvite, expirePending };
 }
 
 export type InviteService = ReturnType<typeof createInviteService>;

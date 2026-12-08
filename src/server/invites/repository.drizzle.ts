@@ -122,9 +122,17 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
     },
 
     async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate" | "deals_used"> {
-      const run = async (conn: Pick<Database, "execute">): Promise<"created" | "cap_reached" | "duplicate"> => {
+      // With an annual pass the deal limit is checked inside the same transaction as the insert, under a per-startup
+      // lock, so simultaneous invites at the limit cannot all pass (ADR-039). Without a cap it is skipped.
+      const cap = invite.dealCap;
       try {
-        const result = await conn.execute(sql`
+        // One transaction per offer at a time: the lock is taken first and held to commit, so the cap check
+        // below reads every invite a previous holder committed. Keyed on the offer id only, so other offers
+        // never wait. The first argument of hashtextextended is the offer id as text; the seed is fixed.
+        const inserted = await db.transaction(async (tx) => {
+          if (cap !== null && !(await dealCapHasRoom(tx, cap))) return "deals_used" as const;
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${invite.offerId}::text, 0))`);
+          const result = await tx.execute(sql`
           with made as (
             insert into deal_invites (
               id, offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at,
@@ -153,41 +161,14 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           )
           select id from made
         `);
-        if (rowsOf(result).length === 0) return "cap_reached";
+          return rowsOf(result).length > 0 ? ("created" as const) : ("cap_reached" as const);
+        });
+        return inserted;
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (violation?.constraint.includes("pending_address")) return "duplicate";
         throw violation ?? error;
       }
-
-      // The cap check above read a snapshot, so two simultaneous invites can both pass it. Settle
-      // it by position: the newest invites past the cap are withdrawn, with their email unsent.
-      const ranked = await conn.execute(sql`
-        select count(*)::int as place from deal_invites
-        where offer_id = ${invite.offerId}::uuid and status = 'pending'
-          and (created_at, id) <= (select created_at, id from deal_invites where id = ${invite.id}::uuid)
-      `);
-      if (Number(rowsOf(ranked)[0]?.place ?? 0) <= invite.maxPending) return "created";
-      await conn.execute(sql`
-        with withdrawn as (
-          update deal_invites set status = 'revoked', decided_at = ${iso(invite.now)}::timestamptz, invitee_email = null
-          where id = ${invite.id}::uuid and status = 'pending' returning id
-        ),
-        unsent as (
-          update notifications_outbox set status = 'suppressed' where idempotency_key = ${invite.outbox.idempotencyKey} and status = 'queued'
-        )
-        insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
-        select null, 'system', 'invite.revoke', 'deal_invite', withdrawn.id, jsonb_build_object('status', 'pending'),
-               jsonb_build_object('status', 'revoked', 'reason', 'pending_cap_race'), ${invite.audit.requestId}
-        from withdrawn
-      `);
-      return "cap_reached";
-      };
-      // With an annual pass the deal limit is checked inside the transaction that inserts, under a per-startup
-      // lock, so simultaneous invites at the limit cannot all pass (ADR-039). Without a cap it is the plain statement.
-      const cap = invite.dealCap;
-      if (cap === null) return run(db);
-      return db.transaction(async (tx) => ((await dealCapHasRoom(tx, cap)) ? run(tx) : ("deals_used" as const)));
     },
 
     async resendInvite(change: ResendInvite): Promise<InviteRow | null> {

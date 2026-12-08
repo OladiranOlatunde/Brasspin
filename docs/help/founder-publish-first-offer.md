@@ -1,5 +1,7 @@
 # Publish your first offer
 
+> **SUPERSEDED on 7 December 2026.** This document describes the old "first 30 founders get their first listing free, then $39 per listing" model. The founder replaced it on 5 and 7 December with invite-first deals and two passes (Campaign Pass $49, Founding Annual Pass $199, up to 30 deals, 20 founder seats). Do not use any line below in copy or outreach. Current copy: `docs/launch/pass-offer.md` and `docs/launch/outreach-passes.md`. Kept for the record only; nothing was deleted.
+
 **Status:** draft. Describes the designed flow (PRD US-01, US-02; FES-001 §14.4, §15, §16). Not verified against the product. **[COUNSEL O-21]** marks lines awaiting counsel review.
 
 An offer tells creators what you want made, what you'll pay and by when. Creators see the terms before they apply, so the ones who apply already know the deal.

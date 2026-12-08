@@ -1,3 +1,5 @@
+import { BRAND } from "@/config/brand";
+
 // Mirrors PRD 10.3 (C-xx). Only constants a merged feature needs are here; add the rest
 // as features need them. A value changes only with founder approval (FES-001 ER-09).
 
@@ -110,6 +112,13 @@ export const EXTENSION_MAX_DAYS = 7;
 export const EXTENSION_AUTO_GRANT_HOURS = 48;
 export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
 
+// PRD 10.7.4 rule 3 (C-52): an event that falls inside a measurement window and arrives up to 48 hours
+// after it ends still counts, so the statement run (tick T8) waits that long past settle_after.
+export const LATE_EVENT_GRACE_HOURS = 48;
+// PRD 10.5.3 and 10.7.2: the founder has 3 days to accept or exclude creator-reported numbers; on
+// silence the decision is "exclude" (tick T9). The PRD gives the 3 no C-number.
+export const STATEMENT_REVIEW_DAYS = 3;
+
 // Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
 // official API. A post is checked while it is younger than 7 days; a check that did not find it
 // live (or could not ask) is repeated after 6 hours. Neither number is in the PRD.
@@ -134,11 +143,16 @@ export const INVITES_PER_FOUNDER_PER_DAY = 20;
 export const INVITES_PER_ADDRESS_PER_DAY = 3;
 // Looking up, declining or stopping by token, per address per minute (a guess-the-token limit).
 export const INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE = 30;
+// Sign-in link for an invite (ruling 14): at most this many emails per invite token and per client address
+// per hour. A request over either limit still gets the usual 202 and sends nothing. Proposal values; the
+// founder did not set them. The sign-in limit per address (SIGNIN_LIMIT_PER_EMAIL_PER_HOUR) also applies.
+export const INVITE_SIGNIN_LINK_PER_TOKEN_PER_HOUR = 3;
+export const INVITE_SIGNIN_LINK_PER_IP_PER_HOUR = 10;
 
 // ADR-035 (approved by the founder): two paid passes, no tiers. These constants are the only place
 // the prices and limits appear; copy and tests read them from here. A change needs the founder.
 // The three dormant constants above (FOUNDING_COHORT_SIZE, LISTING_PRICE_CENTS, LISTING_DAYS) are
-// kept, not deleted, and no longer drive publishing.
+// kept, not deleted, but nothing reads them any more: the free-listing publish path is removed (B-4).
 // USD cents.
 export const CAMPAIGN_PASS_PRICE_CENTS = 4900;
 // One launch: one offer, at most this many deals.
@@ -172,3 +186,18 @@ export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
 export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 // The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
 export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
+export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;
+
+// Acknowledgement and dispute (PRD 10.5.3, 10.5.5; tick T11). After the founder marks a deal paid
+// the creator has 7 days to acknowledge or dispute; after that the tick moves it to
+// completed_unacknowledged with no receipt (founder ruling 1, 7 Dec 2026).
+export const ACKNOWLEDGEMENT_WINDOW_DAYS = 7;
+// "note <= 300" (backend-1 slice 7). Counted in characters after trimming and stripping controls.
+export const DISPUTE_NOTE_MAX_CHARS = 300;
+// Dispute notices go here as well as to both parties (founder ruling 11, 7 Dec 2026). The support
+// address is `hello@` plus the product name and `.co` (ruling 9); the name comes from BRAND.
+export const SUPPORT_EMAIL = `hello@${BRAND.name}.co`;
+// Assumed: the PRD gives no figure. Per creator, per action, per hour.
+export const DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR = 20;

@@ -5,7 +5,7 @@ import { auditDocument } from "../../../e2e/helpers/audit-document";
 import InvitePreviewPage from "@/app/preview/invite/[state]/page";
 import { AcceptView } from "./accept-view";
 import { findMockAccept, MOCK_ACCEPT_STATES, SAMPLE_PREVIEW } from "./mock-invites";
-import type { AcceptActions, AcceptView as View } from "./invite-types";
+import type { AcceptActions, AcceptResult, AcceptView as View } from "./invite-types";
 
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -15,9 +15,9 @@ vi.mock("next/navigation", () => ({
 
 const view = (state: string): View => findMockAccept(state)!;
 const actions = (over: Partial<AcceptActions> = {}): AcceptActions => ({
-  accept: vi.fn(async () => ({ ok: true as const })),
+  accept: vi.fn(async (): Promise<AcceptResult> => ({ ok: true, dealHref: "/creator/deals/deal-1" })),
   decline: vi.fn(async () => ({ ok: true as const })),
-  sendSignInLink: vi.fn(async () => ({ ok: true as const })),
+  signInHref: "/sign-in?returnTo=%2Finvite%2Fsample",
   ...over,
 });
 const html = (state: string) => renderToStaticMarkup(<AcceptView view={view(state)} actions={actions()} />);
@@ -34,9 +34,14 @@ describe("the terms come before Accept, in full", () => {
   const out = html("signed-in");
 
   it("shows base fee, maximum total, deliverables, due date, rights, payment and every bonus condition", () => {
-    for (const text of ["Base fee", "$350", "Maximum total", "$500", "What you&#x27;ll make", "1 × Video", "Sat 19 Dec 2026", "Usage rights", "Payment", "7 days after the statement", "Bonus conditions", "Bonus on views starts at 1,000 views.", "5,000 views", "$50", "20,000 views", "$150", "capped at"]) {
+    for (const text of ["Base fee", "$350", "Maximum total", "$500", "What you&#x27;ll make", "Deliverable 1", "14 days after you confirm the terms", "Usage rights", "The founder can repost your content on their own accounts.", "Payment", "The founder pays you directly, after the deal is complete.", "Bonus conditions", "Bonus on views starts at 1,000 views.", "5,000 views", "$50", "20,000 views", "$150", "capped at"]) {
       expect(out, text).toContain(text);
     }
+  });
+
+  it("states how views count without the banned word 'best' (ruling 12)", () => {
+    expect(out).toContain("Only your highest-viewed deliverable counts toward views.");
+    expect(out).not.toMatch(/\bbest\b/i);
   });
 
   it("puts the terms above the Accept button in the document, and states no fee and direct payment", () => {
@@ -59,11 +64,25 @@ describe("the terms come before Accept, in full", () => {
     expect(out).not.toMatch(/pitch|apply/i);
   });
 
-  it("states the base fee is never gated on views for UGC production", () => {
-    const ugc: View = { state: "valid", session: "signed_in", preview: { ...SAMPLE_PREVIEW, deliverableType: "ugc_production" } };
-    const out2 = renderToStaticMarkup(<AcceptView view={ugc} actions={actions()} />);
-    expect(out2).toContain("Views and results never change the base fee.");
-    expect(out2).not.toContain("Bonus on views");
+  it("with no bonus ladders, says the base fee is the whole payment; with no rights, says there are none", () => {
+    const bare: View = {
+      state: "valid",
+      session: "signed_in",
+      preview: { ...SAMPLE_PREVIEW, terms: { ...SAMPLE_PREVIEW.terms, bonus: { capCents: 0 } }, rights: { organicRepost: false, paidAdsDays: 0, sparkCode: false, crossPost: false, collabPost: false } },
+    };
+    const out2 = renderToStaticMarkup(<AcceptView view={bare} actions={actions()} />);
+    expect(out2).toContain("There are no bonus conditions. The base fee is the whole payment.");
+    expect(out2).toContain("The founder gets no usage rights.");
+  });
+
+  it("lists every right the offer grants, with the ad days, and a batch payment schedule", () => {
+    const rich: View = {
+      state: "valid",
+      session: "signed_in",
+      preview: { ...SAMPLE_PREVIEW, payment: "batch", rights: { organicRepost: true, paidAdsDays: 30, sparkCode: true, crossPost: true, collabPost: true } },
+    };
+    const out2 = renderToStaticMarkup(<AcceptView view={rich} actions={actions()} />);
+    for (const text of ["repost your content", "as ads for 30 days", "Spark code", "cross-post", "collab post", "in a batch after the deal is complete"]) expect(out2, text).toContain(text);
   });
 
   it("never discloses the full invited address", () => {
@@ -79,17 +98,17 @@ describe("accepting", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Invite accepted. Confirm the terms before you start work." })).toBeTruthy();
     expect(a.accept).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(document.activeElement?.id).toBe("invite-heading"));
-    expect(screen.getByRole("link", { name: "Review and confirm terms" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review and confirm terms" }).getAttribute("href")).toBe("/creator/deals/deal-1");
   });
 
   it("ignores a double press while the first is in flight", async () => {
-    let finish: (value: { ok: true }) => void = () => {};
-    const a = actions({ accept: vi.fn(() => new Promise<{ ok: true }>((resolve) => (finish = resolve))) });
+    let finish: (value: AcceptResult) => void = () => {};
+    const a = actions({ accept: vi.fn(() => new Promise<AcceptResult>((resolve) => (finish = resolve))) });
     render(<AcceptView view={view("signed-in")} actions={a} />);
     fireEvent.click(button(/Accept invite/));
     fireEvent.click(button(/Accept invite/));
     expect(a.accept).toHaveBeenCalledTimes(1);
-    finish({ ok: true });
+    finish({ ok: true, dealHref: "/creator/deals/deal-1" });
     await screen.findByRole("heading", { level: 1 });
   });
 
@@ -119,16 +138,14 @@ describe("accepting", () => {
 });
 
 describe("signed out and wrong account", () => {
-  it("signed out: the one button sends a sign-in link, there is no email field, and nothing is accepted", async () => {
+  it("signed out: one link to sign in and come back, no email field, no accept, nothing sent", () => {
     const a = actions();
     render(<AcceptView view={view("signed-out")} actions={a} />);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Accept invite/ })).toBeNull();
-    expect(screen.getByText("We'll send it to j***@example.com.")).toBeTruthy();
-    fireEvent.click(button(/Send me a sign-in link/));
-    expect(await screen.findByRole("heading", { level: 1, name: "We sent a sign-in link to j***@example.com. It works for 15 minutes." })).toBeTruthy();
+    expect(screen.getByText("Sign in with the address this invitation was sent to: j***@example.com.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in to accept" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Finvite%2Fsample");
     expect(a.accept).not.toHaveBeenCalled();
-    expect(screen.getByText("Wrong email? Ask the founder to send a new invite.")).toBeTruthy();
   });
 
   it("wrong account: names the masked address only, offers Switch account, no override", () => {
@@ -136,6 +153,55 @@ describe("signed out and wrong account", () => {
     expect(screen.getByText("This invitation was sent to j***@example.com. You're signed in with another account.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Switch account" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Accept invite/ })).toBeNull();
+  });
+});
+
+describe("a creator with no profile yet", () => {
+  const needs = (fields: readonly ("display_name" | "adult_attested")[]): AcceptResult => ({ ok: false, reason: "needs_profile", fields });
+
+  it("is asked for a name and the 18+ line only after the server says so, then accepts with them", async () => {
+    const accept = vi.fn().mockResolvedValueOnce(needs(["display_name", "adult_attested"])).mockResolvedValueOnce({ ok: true, dealHref: "/creator/deals/deal-1" });
+    render(<AcceptView view={view("signed-in")} actions={actions({ accept })} />);
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    fireEvent.click(button("Accept invite"));
+    const name = await screen.findByLabelText("Your name");
+    fireEvent.click(button("Accept invite"));
+    expect(accept).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Check the highlighted fields.")).toBeTruthy();
+    fireEvent.change(name, { target: { value: "Dana Lee" } });
+    fireEvent.click(screen.getByLabelText("I'm 18 or older."));
+    fireEvent.click(button("Accept invite"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Invite accepted. Confirm the terms before you start work." })).toBeTruthy();
+    expect(accept).toHaveBeenLastCalledWith({ displayName: "Dana Lee", adultAttested: true });
+  });
+
+  it("asks only for the field the server named", async () => {
+    render(<AcceptView view={view("signed-in")} actions={actions({ accept: async () => needs(["adult_attested"]) })} />);
+    fireEvent.click(button("Accept invite"));
+    expect(await screen.findByLabelText("I'm 18 or older.")).toBeTruthy();
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+  });
+});
+
+describe("answers that arrive after the press", () => {
+  it("wrong account shows the masked address and Switch account, with no accept", async () => {
+    render(<AcceptView view={view("signed-in")} actions={actions({ accept: async () => ({ ok: false, reason: "wrong_account" }) })} />);
+    fireEvent.click(button("Accept invite"));
+    expect(await screen.findByText("This invitation was sent to j***@example.com. You're signed in with another account.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Accept invite/ })).toBeNull();
+  });
+
+  it("an offer that cannot take another creator shows the unavailable screen", async () => {
+    render(<AcceptView view={view("signed-in")} actions={actions({ accept: async () => ({ ok: false, reason: "unavailable" }) })} />);
+    fireEvent.click(button("Accept invite"));
+    expect(await screen.findByText("This deal isn't available to accept right now.")).toBeTruthy();
+  });
+
+  it("a lost connection says so, keeps the terms and the button", async () => {
+    render(<AcceptView view={view("signed-in")} actions={actions({ accept: async () => ({ ok: false, reason: "network" }) })} />);
+    fireEvent.click(button("Accept invite"));
+    expect((await screen.findByRole("alert")).textContent).toContain("We couldn't accept your invite.");
+    expect(button("Accept invite").disabled).toBe(false);
   });
 });
 
@@ -185,6 +251,13 @@ describe("every other state", () => {
     const out = html("unavailable");
     expect(out).toContain("This deal isn&#x27;t available to accept right now.");
     expect(out).toContain("Try again");
+  });
+
+  it("load failed: says it is on our side, offers Try again, shows no terms", () => {
+    const out = html("load-failed");
+    expect(out).toContain("We couldn&#x27;t open this invitation");
+    expect(out).toContain("Try again");
+    expect(out).not.toContain("Base fee");
   });
 
   it("loading: busy, no amounts guessed", () => {

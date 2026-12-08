@@ -188,3 +188,52 @@ describe("expiry of unconfirmed deals (SQL as bp_app)", () => {
     expect(state.rows[0]).toEqual(expiredThis ? { status: "expired_unconfirmed", slots_filled: 0 } : { status: "active", slots_filled: 1 });
   });
 });
+
+describe("dispute exits (SQL as bp_app)", () => {
+  const FOUNDER_USER = USER_A;
+  const run = async (status: string, userId: string, role: "creator" | "founder", to: string) => {
+    const { dealId } = await seedDeal({ confirmBy: NOW, status });
+    const service = createDealService({ repo: createDrizzleDealRepository(app.db), now: () => NOW, newId: () => crypto.randomUUID(), randomSuffix: () => "x" });
+    const result = await service.resolveDispute(userId, dealId, `req-${role}`);
+    const state = await owner.client.query(
+      "select d.status, (select count(*)::int from audit_log where entity_id = d.id and action = 'deal.resolve_dispute') as audits from deals d where d.id = $1",
+      [dealId],
+    );
+    return { result, state: state.rows[0], dealId, to };
+  };
+
+  it("the creator resolving a disputed deal gives completed and one audit row", async () => {
+    const { result, state } = await run("disputed", CREATOR_USER, "creator", "completed");
+    expect(result).toMatchObject({ ok: true, value: { status: "completed" } });
+    expect(state).toEqual({ status: "completed", audits: 1 });
+  });
+
+  it("the founder resolving a disputed deal gives completed_unacknowledged and one audit row", async () => {
+    const { result, state, dealId } = await run("disputed", FOUNDER_USER, "founder", "completed_unacknowledged");
+    expect(result).toMatchObject({ ok: true, value: { status: "completed_unacknowledged" } });
+    expect(state).toEqual({ status: "completed_unacknowledged", audits: 1 });
+    const audit = await owner.client.query("select actor_kind, actor_user_id, before, after from audit_log where entity_id = $1 and action = 'deal.resolve_dispute'", [dealId]);
+    expect(audit.rows[0]).toMatchObject({ actor_kind: "user", actor_user_id: FOUNDER_USER, before: { status: "disputed" }, after: { status: "completed_unacknowledged", resolved_by: "founder" } });
+  });
+
+  it("a deal that is not disputed is refused and writes nothing", async () => {
+    const { result, state } = await run("paid_marked", CREATOR_USER, "creator", "completed");
+    expect(result).toMatchObject({ ok: false, code: "state_conflict" });
+    expect(state).toEqual({ status: "paid_marked", audits: 0 });
+  });
+
+  it("a stranger gets not_found and nothing changes", async () => {
+    const { result, state } = await run("disputed", "99999999-9999-4999-8999-999999999990", "creator", "completed");
+    expect(result).toMatchObject({ ok: false, code: "not_found" });
+    expect(state).toEqual({ status: "disputed", audits: 0 });
+  });
+
+  it("two resolutions racing: exactly one applies, one audit row", async () => {
+    const { dealId } = await seedDeal({ confirmBy: NOW, status: "disputed" });
+    const service = createDealService({ repo: createDrizzleDealRepository(app.db), now: () => NOW, newId: () => crypto.randomUUID(), randomSuffix: () => "x" });
+    const results = await Promise.all([service.resolveDispute(CREATOR_USER, dealId, "r1"), service.resolveDispute(FOUNDER_USER, dealId, "r2")]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    const audits = await owner.client.query("select count(*)::int as n from audit_log where entity_id = $1 and action = 'deal.resolve_dispute'", [dealId]);
+    expect(audits.rows[0].n).toBe(1);
+  });
+});
