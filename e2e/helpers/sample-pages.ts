@@ -37,6 +37,25 @@ const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "accepted", "
 const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "not-live", "load-failed", "loading", "denied"];
 
 const MONEY_STATES = ["founder-statement-issued", "founder-statement-empty", "founder-statement-acknowledged", "founder-payment-issued", "founder-payment-marked", "founder-payment-completed", "founder-payment-unacknowledged", "founder-payment-disputed", "founder-dispute-disputed", "creator-statement-revised", "creator-statement-empty", "creator-payment-issued", "creator-payment-marked", "creator-payment-mismatch", "creator-payment-completed", "creator-payment-unacknowledged", "creator-payment-disputed", "creator-dispute-marked", "creator-dispute-disputed", "creator-payment-loading", "creator-payment-error", "creator-payment-permission", "creator-payment-expired"];
+// The receipt screens (src/components/receipts/mock-receipts.ts keeps the matching list; a test holds them together).
+export const RECEIPT_STATES = [
+  "creator",
+  "creator-public",
+  "founder",
+  "founder-spend",
+  "none-unacknowledged",
+  "none-disputed",
+  "none-not-settled",
+  "public",
+  "public-no-amount",
+  "public-unnamed",
+  "withdrawn",
+  "not-found",
+  "signed-out",
+  "not-yours",
+  "error",
+  "loading",
+];
 
 export const SAMPLE_PAGES: SamplePage[] = [
   { name: "marketing home", path: "/" },
@@ -56,6 +75,7 @@ export const SAMPLE_PAGES: SamplePage[] = [
   ...ACCEPT_STATES.map((state) => ({ name: `invite preview, ${state}`, path: `/preview/invite/${state}` })),
   ...FOUNDER_INVITE_STATES.map((state) => ({ name: `founder invite preview, ${state}`, path: `/preview/founder-invite/${state}` })),
   ...MONEY_STATES.map((state) => ({ name: `payment handshake preview, ${state}`, path: `/preview/money/${state}` })),
+  ...RECEIPT_STATES.map((state) => ({ name: `receipt preview, ${state}`, path: `/preview/receipt/${state}` })),
   { name: "founder deliverable, live YouTube post", path: "/founder/deals/sample/deliverables/11" },
   { name: "founder review of reported numbers", path: "/founder/deals/sample/deliverables/15/review" },
   ...DASHBOARDS.flatMap((path) => SCENARIOS.map((sample) => ({ name: `${path}, ${sample}`, path: `${path}?sample=${sample}` }))),

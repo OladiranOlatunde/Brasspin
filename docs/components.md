@@ -225,11 +225,16 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 | `FounderRebookFlow` | The founder's rebook form. Sample data. | form, invalid, sent | `rebook-flow.test.tsx` |
 | `CreatorRebookInvitation` | The creator's answer to a rebook invitation. Sample data. | invited, accepted, declined | `rebook-flow.test.tsx` |
 
-## Receipts (sample data) (`src/components/receipts`)
+## Receipts (`src/components/receipts`)
+
+Built against a proposed contract (`contract.ts`) that Backend has not confirmed. Until the routes exist the real pages show the error state.
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `ReceiptView` | The receipt, private and public. Sample data. | founder, creator, public, not published | `receipt-view.test.tsx` |
+| `ReceiptView` | One screen for the private founder and creator receipts and the public `/r/[id]` page. Receipt card, share tools, sharing toggles, feedback. | loading, issued (creator, creator public, founder, founder showing spend), no receipt (unacknowledged, disputed, not settled), public (with amount, without, creator unnamed), withdrawn, not found, signed out, not yours, error, offline | `receipt.render.test.tsx`, `receipt-model.test.ts`, `receipt-api.test.ts` |
+| `ReceiptCard` | The receipt itself: parties, dates, itemised results with their sources, payment record, confirmation, hash line, limitation. No controls. | with and without amount, with and without results, creator named or not, paid on time, late or unknown | `receipt.render.test.tsx` |
+| `ReceiptScreenClient` | Connects `ReceiptView` to the real sharing and feedback routes. | n/a | `receipt-api.test.ts` |
+| `ReceiptPreview` | Review-aid wrapper with sample actions that change nothing. | n/a | `receipt-states.test.ts` |
 
 ## Results (sample data) (`src/components/results`)
 
