@@ -20,7 +20,7 @@ export const RETURN_TO_PREFIX = "bp_ret_";
 // The same sections the frontend allows (src/components/flows/auth/return-to.ts). This is the
 // gate: `signReturnTo` refuses anything else, so a token can only ever name an allowed path.
 // Frontend should import this list and delete its copy; see the PR.
-export const RETURN_TO_SECTIONS = ["offers", "founder", "creator", "invite"] as const;
+export const RETURN_TO_SECTIONS = ["offers", "founder", "creator"] as const;
 
 const MAX_PATH_LENGTH = 300;
 const MAX_TOKEN_LENGTH = 1024;

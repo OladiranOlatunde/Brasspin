@@ -4,6 +4,7 @@ import { INGEST_MAX_BODY_BYTES, INGEST_RATE_LIMIT_PER_MINUTE } from "@/config/co
 import { offers, pixelSites, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
 import { makeOfferRow, makeStartup, STARTUP_A, STARTUP_B, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
+import { countCustomers } from "@/server/ingest/customers";
 import { createIngestHandler } from "@/server/ingest/handler";
 import { createDrizzleIngestRepository } from "@/server/ingest/repository.drizzle";
 import { sealSiteSecret } from "@/server/ingest/secret-box";
@@ -60,6 +61,14 @@ const event = (overrides: Record<string, unknown> = {}) => ({ site: SITE, ref: T
 const pixel = (overrides: Record<string, unknown> = {}, options: Options = {}) => request(event(overrides), { origin: ORIGIN, ...options });
 const server = (overrides: Record<string, unknown> = {}, options: Options = {}) => request(event(overrides), { signature: "sign", ...options });
 
+const extraTokens = async (count: number) => {
+  for (let i = 1; i <= count; i++) {
+    await owner.client.query(
+      "insert into click_events (link_id, occurred_at, ip_hash, ua_class, is_unique, kind, click_token) values ($1, $2, 'h', 'browser', true, 'outbound_click', $3) on conflict do nothing",
+      [LINK, FIRST_CLICK, `tok_extra_${i}`],
+    );
+  }
+};
 const statusOf = async (response: Response) => ((await response.json()) as { status: string }).status;
 const rows = async () => (await owner.client.query("select * from conversion_events order by id")).rows;
 
@@ -300,6 +309,20 @@ describe("dedupe and replay (IR-06)", () => {
     expect(await rows()).toHaveLength(2);
   });
 
+  it("ruling (c) vs IR-06: a second purchase by the same user under a new event id is a duplicate, per the PRD", async () => {
+    await extraTokens(2);
+    expect(await statusOf(await handler()(server({ type: "purchase", user_ref: "u_p", ref: "tok_extra_1", value_cents: 1000 })))).toBe("counted");
+    expect(await statusOf(await handler()(server({ type: "purchase", user_ref: "u_p", ref: "tok_extra_2", value_cents: 2000 })))).toBe("duplicate");
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("the same event id twice is a duplicate", async () => {
+    const payload = event({ type: "purchase", event_id: "evt-same", user_ref: "u_s", value_cents: 500 });
+    expect(await statusOf(await handler()(request(payload, { signature: "sign" })))).toBe("counted");
+    expect(await statusOf(await handler()(request(payload, { signature: "sign" })))).toBe("duplicate");
+    expect(await rows()).toHaveLength(1);
+  });
+
   it("twenty concurrent copies of one event store exactly one row", async () => {
     const payload = event({ event_id: "race-1", user_ref: "u_race" });
     const results = await Promise.all(Array.from({ length: 20 }, () => handler()(request(payload, { origin: ORIGIN })).then(statusOf)));
@@ -494,5 +517,34 @@ describe("hygiene", () => {
     for (const secret of [SECRET, NEW_SECRET, KEY, signature, sign(NEW_SECRET, UNIX, raw), "u_private_marker", "evt-private-marker", "origin-marker", TOKEN, SITE]) {
       expect(logged, secret).not.toContain(secret);
     }
+  });
+});
+
+describe("countCustomers (distinct user_ref across counted events)", () => {
+  const window = { startupId: STARTUP_A, eventType: "purchase", from: new Date("2026-12-08T00:00:00Z"), to: new Date("2026-12-09T00:00:00Z") };
+
+  it("counts distinct user_ref over counted purchases only", async () => {
+    await extraTokens(4);
+    for (const [i, user] of ["u_a", "u_b", "u_a", "u_c"].entries()) {
+      await handler()(server({ type: "purchase", user_ref: user, ref: `tok_extra_${i + 1}`, value_cents: 100 }));
+    }
+    // An excluded purchase (test) and a purchase without user_ref do not add customers.
+    await handler()(server({ type: "purchase", user_ref: "u_test", ref: "tok_extra_4", test: true }));
+    await handler()(server({ type: "purchase", ref: "tok_extra_4" }));
+    expect(await countCustomers(app.db, window)).toBe(3);
+    expect(await countCustomers(app.db, { ...window, siteId: SITE_B })).toBe(0);
+    expect(await countCustomers(app.db, { ...window, from: new Date("2026-12-09T00:00:00Z"), to: new Date("2026-12-10T00:00:00Z") })).toBe(0);
+  });
+
+  it("counts a user once when repeat purchases were stored under different event ids", async () => {
+    const insert = (id: string, token: string) =>
+      owner.client.query(
+        "insert into conversion_events (site_id, startup_id, event_id, event_type, occurred_at, source, user_ref, value_cents, click_token, link_id) values ($1,$2,$3,'purchase',$4,'server','u_repeat',100,$5,$6)",
+        [SITE, STARTUP_A, id, NOW, token, LINK],
+      );
+    await extraTokens(2);
+    await insert("e1", "tok_extra_1");
+    await insert("e2", "tok_extra_2");
+    expect(await countCustomers(app.db, window)).toBe(1);
   });
 });

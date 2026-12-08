@@ -38,10 +38,7 @@ describe("sealed token for the outbox", () => {
     const sealed = sealInviteToken(SECRET, token);
     expect(openSealedInviteToken("t".repeat(40), sealed)).toBeNull();
     const parts = sealed.split(".");
-    // Flip a ciphertext byte so tampering is guaranteed, regardless of random output.
-    const body = Buffer.from(parts[3] as string, "base64url");
-    body[0] = (body[0] as number) ^ 1;
-    parts[3] = body.toString("base64url");
+    parts[3] = `${parts[3]?.slice(0, -2)}AA`;
     expect(openSealedInviteToken(SECRET, parts.join("."))).toBeNull();
     expect(openSealedInviteToken(SECRET, undefined)).toBeNull();
     expect(openSealedInviteToken(SECRET, "")).toBeNull();

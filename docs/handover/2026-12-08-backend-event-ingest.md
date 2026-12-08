@@ -26,5 +26,13 @@ See the PR body for the exact counts. Not measured: p95 <= 200 ms (no load run).
 3. A `verify` or `ping` event is stored as `stored_excluded / not_a_conversion`.
 4. Pixel-path `occurred_at` is the time of receipt; the browser's clock is ignored.
 
+## Founder ruling log (2026-12-08)
+- (a) 600 events per minute per startup: already implemented (`INGEST_RATE_LIMIT_PER_MINUTE`), tests unchanged.
+- (b) `text/plain` accepted on ingest: kept; test "rejects the wrong content type (415) and accepts text/plain" in `handler.db.test.ts`.
+- (c) Purchases dedupe on event id; customers = distinct `user_ref`. NOT APPLIED as asked, because it conflicts with the PRD, which wins: PRD 10.9 IR-06 (docs/Brasspin_PRD.md line 3232) says "Duplicate `event_id` **or same `(site, user_ref, type)`**: return duplicate; count once", and section 10.4.5 (line 2819) defines `conversion_dedupe` on `(link_id, click_token, event_type)`, i.e. one purchase per click. The code follows both, so a repeat purchase by the same user is a `duplicate`, and revenue does not add up across repeat purchases. PRD 7.5.1 (line 1549) says repeat payments do not add customers, which agrees with IR-06 for the customer count.
+  - Done: `countCustomers(db, {startupId, siteId?, linkId?, eventType, from, to})` in `src/server/ingest/customers.ts` (read-only): count of distinct `user_ref` over counted events (`excluded_reason is null`, `user_ref` not null) in `[from, to)`. Slice 3 can read it.
+  - To honour the ruling the founder must first amend PRD IR-06 (the PRD is not editable by this lane). Code change after that: drop the `(site, user_ref, type)` advisory-lock check for `purchase` in `repository.drizzle.ts`. Schema change (separate tiny schema-only PR, not in #173): replace `conversion_dedupe` with a form that does not cap purchases per click, e.g. a partial unique index `(link_id, click_token, event_type) where click_token is not null and event_type <> 'purchase'` (drop and recreate the index; the `(site_id, event_id)` unique constraint already gives event-id dedupe). Settlement counting by distinct `user_ref` would then use `countCustomers`.
+  - Tests: second purchase same user, new event id -> `duplicate` (PRD behaviour, test "ruling (c) vs IR-06"); same event id twice -> `duplicate`; `countCustomers` tests (distinct user_ref, excluded and null user_ref ignored, window and site filters, repeat purchases stored under different event ids count one customer).
+
 ## Next steps
 Merge #169 then this PR; slice 3 consumes the labels; the pixel PR (`backend2/pixel-script`) is independent.

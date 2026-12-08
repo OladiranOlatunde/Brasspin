@@ -44,8 +44,6 @@ const handlers = () =>
     idempotency: createIdempotencyRunner({ store: createIdempotencyStore(app.db), now: () => clock, onHousekeepingError: (error) => { throw error; } }),
     limit: async () => ({ allowed: true, remaining: 99 }),
     hashAddress: (email) => hashInviteeEmail(SECRET, email),
-    sendSignInLink: async () => {},
-    defer: () => {},
   });
 
 const post = (path: string, key: string, body?: unknown) =>

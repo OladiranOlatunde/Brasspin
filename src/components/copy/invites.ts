@@ -22,7 +22,7 @@ export const INVITES_COPY = {
   "invite.terms.bonus.none": "There are no bonus conditions. The base fee is the whole payment.", // unworded
   "invite.terms.bonus.cap": "All bonuses together are capped at {cap}.", // unworded
   "invite.terms.views.gate": "Bonus on views starts at {gate} views.", // unworded
-  "invite.terms.views.best": "Only your highest-viewed deliverable counts toward views.", // unworded
+  "invite.terms.views.best": "Views are counted on your best deliverable only.", // unworded
   "invite.terms.views.each": "Views are counted on each deliverable.", // unworded
   "invite.terms.views.tier": "{threshold} views: {amount}", // unworded
   "invite.terms.conversions": "{amount} for each {event}, up to {max} paid.", // unworded
@@ -39,18 +39,6 @@ export const INVITES_COPY = {
   "invite.terms.rights.repost": "The founder can repost your content.", // unworded
   "invite.terms.rights.ads": "The founder can use your content in ads.", // unworded
   "invite.terms.payment.days": "The founder pays you directly, {days} days after the statement.", // unworded
-  "invite.terms.due.after": "{days} days after you confirm the terms", // unworded: due dates start when the creator confirms
-  "invite.terms.rights.organic_repost": "The founder can repost your content on their own accounts.", // unworded
-  "invite.terms.rights.paid_ads": "The founder can run your content as ads for {days} days.", // unworded
-  "invite.terms.rights.spark_code": "The founder can ask you for a TikTok Spark code.", // unworded
-  "invite.terms.rights.cross_post": "The founder can cross-post your content.", // unworded
-  "invite.terms.rights.collab_post": "The founder can ask you to publish it as a collab post.", // unworded
-  "invite.terms.payment.on_completion": "The founder pays you directly, after the deal is complete.", // unworded
-  "invite.terms.payment.batch": "The founder pays you directly, in a batch after the deal is complete.", // unworded
-  "invite.profile.title": "Add your name to accept", // unworded
-  "invite.profile.error": "Check the highlighted fields.", // unworded
-  "invite.load_failed.title": "We couldn't open this invitation", // unworded
-  "invite.load_failed.body": "This is on our side. Try again in a moment.", // unworded
   "invite.terms.note": "A note from {founder}", // unworded
   "invite.expires": "This invitation expires on {date}.", // spec (email wording)
   "invite.loading": "Loading your invite…", // spec
@@ -77,9 +65,13 @@ export const INVITES_COPY = {
   "invite.error.action": "Try again", // spec
   "invite.offline": "You're offline. Reconnect to accept this invite.", // spec
   "invite.changed": "This invite is no longer current. Ask the founder for a new link.", // spec
-  "invite.signin.title": "Sign in to accept this invite", // unworded
-  "invite.signin.action": "Sign in to accept", // unworded: the spec button sends a link, which needs an endpoint the server does not have
-  "invite.signin.hint": "Sign in with the address this invitation was sent to: {masked}.", // unworded
+  "invite.signin.title": "Confirm your email to accept this invite", // spec (auth.invite.title)
+  "invite.signin.action": "Send me a sign-in link", // spec (auth.invite.cta)
+  "invite.signin.sending": "Sending…", // unworded
+  "invite.signin.hint": "We'll send it to {masked}.", // unworded
+  "invite.signin.sent": "We sent a sign-in link to {masked}. It works for 15 minutes.", // spec
+  "invite.signin.wrong_email": "Wrong email? Ask the founder to send a new invite.", // spec
+  "invite.signin.failed": "We couldn't send the sign-in link. Try again.", // unworded
 
   // ---- the founder's screen ----
   "founder.invite.title": "Send an invite", // spec
@@ -139,26 +131,6 @@ export const INVITES_COPY = {
   "founder.invites.view_deal": "View deal", // spec
   "founder.invites.back": "Back to offer", // spec
   "founder.invites.error": "We couldn't update the invite. Try again.", // unworded
-  "founder.invites.delivery.sent": "Email sent.", // unworded: handed to the sender, not "read" or "delivered"
-  "founder.invites.delivery.pending": "We're still checking email delivery.", // unworded
-  "founder.invites.delivery.not_sent": "The email wasn't sent. The address can't receive invitations.", // unworded
-  "founder.invite.not_live.title": "This offer can't take invites right now", // unworded
-  "founder.invite.not_live.body": "An invite needs a live offer with a spot open. Check the offer, then come back.", // unworded
-  "founder.invite.load_failed.title": "We couldn't open this page", // unworded
-  "founder.invite.load_failed.body": "This is on our side. Try again in a moment.", // unworded
-  "founder.invite.promo": "Promo code for this creator", // unworded: only asked for when the offer uses promo codes
-  "founder.invite.promo.helper": "Create the code first, then enter it here. Each creator gets their own.", // unworded
-  "founder.invite.promo.required": "This offer uses a promo code for each creator. Enter the one you created for this creator.", // unworded
-  "founder.invite.summary.make": "Deliverables", // unworded
-  "founder.invite.summary.deliverables": "{n} deliverables", // unworded
-  "founder.invite.summary.deliverables.one": "1 deliverable", // unworded
-  "founder.invite.summary.rights.none": "The founder gets no usage rights.", // unworded
-  "founder.invite.summary.rights.organic_repost": "You can repost the content on your own accounts.", // unworded
-  "founder.invite.summary.rights.paid_ads": "You can run the content as ads for {days} days.", // unworded
-  "founder.invite.summary.rights.spark_code": "You can ask the creator for a TikTok Spark code.", // unworded
-  "founder.invite.summary.rights.cross_post": "You can cross-post the content.", // unworded
-  "founder.invite.summary.rights.collab_post": "You can ask the creator to publish it as a collab post.", // unworded
-  "founder.invite.summary.payment": "The creator sees the payment schedule on their own screen.", // unworded
 } as const;
 
 export type InvitesCopyKey = keyof typeof INVITES_COPY;

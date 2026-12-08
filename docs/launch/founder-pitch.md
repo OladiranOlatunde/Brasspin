@@ -1,7 +1,5 @@
 # Founder pitch
 
-> **SUPERSEDED on 7 December 2026.** This document describes the old "first 30 founders get their first listing free, then $39 per listing" model. The founder replaced it on 5 and 7 December with invite-first deals and two passes (Campaign Pass $49, Founding Annual Pass $199, up to 30 deals, 20 founder seats). Do not use any line below in copy or outreach. Current copy: `docs/launch/pass-offer.md` and `docs/launch/outreach-passes.md`. Kept for the record only; nothing was deleted.
-
 **Status:** draft proposal. Not approved copy. Written against PRD v1.3 and FES-001 v1.1.
 **Audience:** indie SaaS, AI and developer-tool founders (PRD persona P1).
 **Lane:** content. Owner of the words, not of the facts: every fact below traces to the PRD or FES-001 and is listed in the claims register at the end.

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { FOUNDING_COHORT_SIZE } from "@/config/constants";
 import {
   FakeOfferRepository,
+  STARTUP_A,
   USER_A,
   USER_B,
   makeOfferRow,
   makeStartup,
 } from "@/server/offers/fake-repository.test-utils";
-import { fakePasses } from "@/server/offers/fake-passes.test-utils";
 import { validCreateBody } from "@/server/offers/fixtures.test-utils";
 import { createOfferHandlers } from "@/server/offers/handlers";
 import { createOfferService } from "@/server/offers/service";
@@ -24,11 +25,9 @@ function setup(initialUser: string | null = USER_A) {
   repo.addStartup(makeStartup());
   let counter = 0;
   const state = { user: initialUser, userLookups: 0 };
-  const { passes, state: passState } = fakePasses(repo);
   const handlers = createOfferHandlers({
     service: createOfferService({
       repo,
-      passes,
       now: () => NOW,
       newId: () => `44444444-4444-4444-8444-${String(++counter).padStart(12, "0")}`,
       randomSuffix: () => "abcd",
@@ -40,7 +39,7 @@ function setup(initialUser: string | null = USER_A) {
     appOrigin: ORIGIN,
     idempotency: createIdempotencyRunner({ store: idempotencyStore, now: () => NOW, onHousekeepingError: () => {} }),
   });
-  return { repo, handlers, state, idempotencyStore, passState };
+  return { repo, handlers, state, idempotencyStore };
 }
 
 // Every POST carries a fresh Idempotency-Key unless a test says otherwise (OQ-56: required on publish).
@@ -385,12 +384,12 @@ describe("POST /api/v1/offers/{id}/publish: Idempotency-Key (OQ-56)", () => {
 });
 
 describe("POST /api/v1/offers/{id}/publish", () => {
-  it("publishes a draft under a pass and answers 200 with the status and no founding number", async () => {
+  it("publishes a draft and answers 200 with the status and founding number", async () => {
     const { handlers, repo } = setup();
     repo.addOffer(makeOfferRow({ id: OFFER_ID }));
     const response = await handlers.publish(post(`/api/v1/offers/${OFFER_ID}/publish`), OFFER_ID);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "live", founding_partner_number: null });
+    expect(await response.json()).toEqual({ status: "live", founding_partner_number: 1 });
     expect(repo.offers.get(OFFER_ID)?.status).toBe("live");
     expect(repo.audit).toHaveLength(1);
   });
@@ -440,19 +439,27 @@ describe("POST /api/v1/offers/{id}/publish", () => {
     expect(error.details.allowed).toEqual(["pause", "close"]);
   });
 
-  it("answers 402 payment_required with the pass options when there is no pass, leaving the offer a draft", async () => {
-    const { handlers, repo, passState } = setup();
-    passState.entitled = false;
+  it("answers 402 in the PRD shape once the founding cohort is full, leaving the offer a draft", async () => {
+    const { handlers, repo } = setup();
+    for (let i = 1; i <= FOUNDING_COHORT_SIZE; i += 1) {
+      repo.addStartup(
+        makeStartup({
+          id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+          ownerUserId: `ffffffff-0000-4000-8000-${String(i).padStart(12, "0")}`,
+          slug: `founder-${i}`,
+          foundingPartnerNumber: i,
+        }),
+      );
+    }
     repo.addOffer(makeOfferRow({ id: OFFER_ID }));
     const response = await handlers.publish(post("/x"), OFFER_ID);
     expect(response.status).toBe(402);
     const body = await response.json();
     expect(body.error.code).toBe("payment_required");
-    expect(body.error.details.reason).toBe("no_pass");
-    expect(body).not.toHaveProperty("amount_cents");
+    expect(body.amount_cents).toBe(3900);
     expect(body).not.toHaveProperty("checkout_url");
     expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
-    expect(repo.audit).toHaveLength(0);
+    expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBeNull();
   });
 
   it("answers 422 when a conversion bonus has no verified pixel", async () => {

@@ -122,12 +122,7 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
 
     async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate"> {
       try {
-        // One transaction per offer at a time: the lock is taken first and held to commit, so the cap check
-        // below reads every invite a previous holder committed. Keyed on the offer id only, so other offers
-        // never wait. The first argument of hashtextextended is the offer id as text; the seed is fixed.
-        const inserted = await db.transaction(async (tx) => {
-          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${invite.offerId}::text, 0))`);
-          const result = await tx.execute(sql`
+        const result = await db.execute(sql`
           with made as (
             insert into deal_invites (
               id, offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at,
@@ -156,14 +151,35 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           )
           select id from made
         `);
-          return rowsOf(result).length > 0;
-        });
-        return inserted ? "created" : "cap_reached";
+        if (rowsOf(result).length === 0) return "cap_reached";
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (violation?.constraint.includes("pending_address")) return "duplicate";
         throw violation ?? error;
       }
+
+      // The cap check above read a snapshot, so two simultaneous invites can both pass it. Settle
+      // it by position: the newest invites past the cap are withdrawn, with their email unsent.
+      const ranked = await db.execute(sql`
+        select count(*)::int as place from deal_invites
+        where offer_id = ${invite.offerId}::uuid and status = 'pending'
+          and (created_at, id) <= (select created_at, id from deal_invites where id = ${invite.id}::uuid)
+      `);
+      if (Number(rowsOf(ranked)[0]?.place ?? 0) <= invite.maxPending) return "created";
+      await db.execute(sql`
+        with withdrawn as (
+          update deal_invites set status = 'revoked', decided_at = ${iso(invite.now)}::timestamptz, invitee_email = null
+          where id = ${invite.id}::uuid and status = 'pending' returning id
+        ),
+        unsent as (
+          update notifications_outbox set status = 'suppressed' where idempotency_key = ${invite.outbox.idempotencyKey} and status = 'queued'
+        )
+        insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
+        select null, 'system', 'invite.revoke', 'deal_invite', withdrawn.id, jsonb_build_object('status', 'pending'),
+               jsonb_build_object('status', 'revoked', 'reason', 'pending_cap_race'), ${invite.audit.requestId}
+        from withdrawn
+      `);
+      return "cap_reached";
     },
 
     async resendInvite(change: ResendInvite): Promise<InviteRow | null> {

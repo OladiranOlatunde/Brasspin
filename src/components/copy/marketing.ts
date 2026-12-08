@@ -31,7 +31,7 @@ export const MARKETING_COPY = {
   "pw.faq.a3":
     "Yes, until a creator is accepted. After that, the accepted terms are locked for that deal.",
   "pw.faq.q4": "What do I pay for re-hiring a creator I already worked with?",
-  "pw.faq.a4": "There is no listing fee. A pass covers your deals. See Pricing.",
+  "pw.faq.a4": "Nothing. Re-hiring a past creator is free. A new public listing is $39.",
 } as const;
 
 export type MarketingCopyKey = keyof typeof MARKETING_COPY;

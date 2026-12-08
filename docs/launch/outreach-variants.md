@@ -1,7 +1,5 @@
 # Founder outreach: three message variants
 
-> **SUPERSEDED on 7 December 2026.** This document describes the old "first 30 founders get their first listing free, then $39 per listing" model. The founder replaced it on 5 and 7 December with invite-first deals and two passes (Campaign Pass $49, Founding Annual Pass $199, up to 30 deals, 20 founder seats). Do not use any line below in copy or outreach. Current copy: `docs/launch/pass-offer.md` and `docs/launch/outreach-passes.md`. Kept for the record only; nothing was deleted.
-
 **Status:** draft proposal. Not approved copy. Written against PRD v1.3 (§3.8, §3.11, §7.9, US-02, R25) and FES-001 v1.1 (§3, §16, §18, §19).
 **For:** the founder to send by hand. Nothing here is automated, scheduled or sent by any tool.
 **Segments:** indie SaaS founders, AI-tool founders, developer-tool founders (PRD persona P1).

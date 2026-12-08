@@ -16,8 +16,6 @@ export type DealEvent =
   | "mark_paid"
   | "acknowledge"
   | "dispute"
-  | "resolve_dispute_creator"
-  | "resolve_dispute_founder"
   | "acknowledgement_window_elapsed"
   | "cancel"
   | "lapse";
@@ -167,23 +165,6 @@ const transitions: readonly Transition<DealStatus, DealEvent, DealGuard>[] = [
     actors: ["creator"],
     guards: ["withinAcknowledgementWindow"],
     source: "PRD 10.5.3: paid_marked --creator disputes--> disputed",
-  },
-  {
-    // R9, R26, ADR-010, ADR-027. The applier is the deals repository resolveDispute, which writes the audit row.
-    event: "resolve_dispute_creator",
-    from: ["disputed"],
-    to: "completed",
-    actors: ["creator"],
-    guards: [],
-    source: "PRD 10.5.3: disputed --creator resolves--> completed (R9, R26; writes an audit row)",
-  },
-  {
-    event: "resolve_dispute_founder",
-    from: ["disputed"],
-    to: "completed_unacknowledged",
-    actors: ["founder"],
-    guards: [],
-    source: "PRD 10.5.3: disputed --founder resolves--> completed_unacknowledged (R9, R26; writes an audit row)",
   },
   {
     event: "acknowledgement_window_elapsed",

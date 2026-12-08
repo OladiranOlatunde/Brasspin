@@ -2,8 +2,6 @@ import { clientIp } from "@/auth/signin-rate-limit";
 import {
   INVITES_PER_ADDRESS_PER_DAY,
   INVITES_PER_FOUNDER_PER_DAY,
-  INVITE_SIGNIN_LINK_PER_IP_PER_HOUR,
-  INVITE_SIGNIN_LINK_PER_TOKEN_PER_HOUR,
   INVITE_TOKEN_LOOKUPS_PER_IP_PER_MINUTE,
 } from "@/config/constants";
 import { acceptInviteSchema, createInviteSchema, emptyInviteInputSchema } from "@/server/domain/invite-input";
@@ -22,7 +20,6 @@ import type { LimitDecision } from "@/server/rate-limit/limiter";
 
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
 
 export type InviteHandlerDeps = {
   service: InviteService;
@@ -35,24 +32,12 @@ export type InviteHandlerDeps = {
   limit: (request: { scope: string; value: string; limit: number; windowMs: number }) => Promise<LimitDecision>;
   // Keyed hash of the invited address, for the per-address counter (the raw address is never a key).
   hashAddress: (email: string) => string;
-  // Sends the Auth.js sign-in email to this address, landing on this invite path afterwards. Throws when it cannot.
-  sendSignInLink: (input: { email: string; invitePath: string }) => Promise<void>;
-  // Runs work after the response has gone, so the time taken does not tell an open invite from any other.
-  defer: (work: () => Promise<void>) => void;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRIVATE = { "cache-control": "private, no-store", vary: "Cookie" };
 // The token is a credential in the URL path: nothing may cache the answer or leak it by referrer.
 const TOKEN_HEADERS = { "cache-control": "private, no-store", "referrer-policy": "no-referrer" };
-
-// The one answer the sign-in-link endpoint gives for every token outcome (ruling 14): same status, body and headers.
-const SIGNIN_LINK_BODY = JSON.stringify({ status: "accepted" });
-const signinLinkAccepted = () =>
-  new Response(SIGNIN_LINK_BODY, {
-    status: 202,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
-  });
 
 const failure = (result: ServiceFailure, requestId: string) =>
   errorResponse({ code: result.code as ApiErrorCode, message: result.message, details: result.details, extra: result.extra, requestId });
@@ -191,42 +176,6 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
         if (!result.ok) return failure(result, requestId);
         return json(result.value.created ? 201 : 200, result.value, TOKEN_HEADERS);
       });
-    },
-
-    // POST /api/v1/invites/{token}/signin-link (ruling 14): email a sign-in link to the address locked on the invite.
-    // No session (the creator is not signed in yet) and no Idempotency-Key (see the route audit): the two counters
-    // bound repeats. Whatever the token is, the answer is the same 202, and the same work happens before it is
-    // sent: origin check, both counters, one lookup. The email itself goes out after the response. The body, the
-    // query string and every other header are ignored, so nothing the caller sends can choose the address.
-    async signinLink(request: Request, token: string): Promise<Response> {
-      const requestId = newRequestId();
-      const origin = checkSameOrigin(request, deps.appOrigin);
-      if (!origin.ok) return errorResponse({ code: "forbidden", message: "This request must come from the app.", requestId });
-      const byAddress = await deps.limit({
-        scope: "invite_signin_ip",
-        value: clientIp(request) ?? "unknown",
-        limit: INVITE_SIGNIN_LINK_PER_IP_PER_HOUR,
-        windowMs: HOUR_MS,
-      });
-      const byToken = await deps.limit({
-        scope: "invite_signin_token",
-        value: hashInviteToken(token),
-        limit: INVITE_SIGNIN_LINK_PER_TOKEN_PER_HOUR,
-        windowMs: HOUR_MS,
-      });
-      const email = await deps.service.signinTarget(token);
-      if (email !== null && byAddress.allowed && byToken.allowed) {
-        deps.defer(async () => {
-          try {
-            await deps.sendSignInLink({ email, invitePath: `/invite/${token}` });
-          } catch (error) {
-            // Name and code only: an error message could carry the link or the address.
-            const { name, code } = (error ?? {}) as { name?: string; code?: string };
-            console.error(JSON.stringify({ event: "invite.signin_link_failed", request_id: requestId, name, code }));
-          }
-        });
-      }
-      return signinLinkAccepted();
     },
 
     // POST /api/v1/invites/{token}/decline and /stop: the link is the credential, so no session.

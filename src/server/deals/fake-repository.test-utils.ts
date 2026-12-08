@@ -5,7 +5,6 @@ import type {
   DealForConfirm,
   DealRepository,
   ExpireChange,
-  ResolveDisputeChange,
 } from "@/server/deals/repository";
 
 // An in-memory DealRepository. confirmDeal behaves like the SQL: it applies only while the deal
@@ -73,13 +72,5 @@ export class FakeDealRepository implements DealRepository {
       expired.push(deal.dealId);
     }
     return expired;
-  }
-
-  async resolveDispute(change: ResolveDisputeChange): Promise<boolean> {
-    const deal = this.deals.get(change.dealId);
-    if (!deal || deal.status !== change.from) return false;
-    this.deals.set(change.dealId, { ...deal, status: change.to });
-    this.audit.push({ action: "deal.resolve_dispute", entityId: change.dealId, actorUserId: change.actorUserId });
-    return true;
   }
 }

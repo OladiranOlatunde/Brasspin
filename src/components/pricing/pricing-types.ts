@@ -8,7 +8,7 @@ export type { PassKind, PassOption };
 // refund terms are approved (D-29, Designer PR 119 section 3), so "ready" carries them and no other state can show a buy button.
 export type CheckoutPolicy = { sellerName: string; refundHref: string };
 
-type Common = { options: readonly PassOption[]; annualMaxDeals: number; founderSeats: number };
+type Common = { options: readonly PassOption[]; maxActiveDealsPerOffer: number; founderSeats: number };
 
 export type PricingView =
   | ({ state: "pilot" } & Common) // purchases are not open: prices shown, no buy button

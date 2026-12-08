@@ -64,7 +64,7 @@ Run at most 3 sessions at once. Use a separate `git worktree` per session so bra
 3. e2e skeleton for the offer builder.
 
 **content**
-1. Launch copy for the invited founders: passes, invite-first deals (replaces "first 30 founders, first listing free", 7 Dec 2026).
+1. Launch copy for the first 30 founders.
 2. Outreach drafts and a founder FAQ.
 3. Runbook for support and disputes.
 

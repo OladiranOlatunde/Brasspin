@@ -9,14 +9,14 @@ import type { PassOption } from "./pricing-types";
 
 type PassCardProps = {
   option: PassOption;
-  annualMaxDeals: number;
+  maxActiveDealsPerOffer: number;
   founderSeats: number;
   // Present when the card can be chosen: a native radio laid over the whole card, so a tap anywhere selects it.
   choice?: { name: string; checked: boolean; disabled: boolean; reason?: string; onSelect: () => void; inputId?: string; invalid: boolean };
   idPrefix: string;
 };
 
-function Facts({ option, annualMaxDeals, founderSeats, idPrefix }: Omit<PassCardProps, "choice">): ReactNode {
+function Facts({ option, maxActiveDealsPerOffer, founderSeats, idPrefix }: Omit<PassCardProps, "choice">): ReactNode {
   const facts = cardFacts(option);
   if (option.kind === "campaign") {
     return (
@@ -41,7 +41,7 @@ function Facts({ option, annualMaxDeals, founderSeats, idPrefix }: Omit<PassCard
   return (
     <>
       <p id={`${idPrefix}-detail`} className="text-body text-ink-soft">
-        {fillCopy(copy["pricing.annual.detail"], { max_deals: annualMaxDeals, months: facts.months ?? 0 })}
+        {fillCopy(copy["pricing.annual.detail"], { max_active_deals: maxActiveDealsPerOffer, months: facts.months ?? 0 })}
       </p>
       <p className="text-caption text-ink-muted">{fillCopy(copy["pricing.annual.available"], { seats: founderSeats })}</p>
       {facts.seatsLeft !== null ? (

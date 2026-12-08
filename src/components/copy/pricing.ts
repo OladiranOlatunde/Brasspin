@@ -14,7 +14,7 @@ export const PRICING_COPY = {
   "pricing.campaign.single": "{per_deal} for one deal.",
   "pricing.annual.name": "Founding Annual Pass",
   "pricing.annual.unit": "USD for {months} months",
-  "pricing.annual.detail": "Up to {max_deals} deals in {months} months.",
+  "pricing.annual.detail": "Up to {max_active_deals} active deals per offer for {months} months.",
   "pricing.annual.available": "Available to the first {seats} founders.",
   "pricing.annual.seats_left": "{seats_left} of {seats} left.",
   "pricing.annual.math": "At {deals} deals, that's {per_deal} per deal.",

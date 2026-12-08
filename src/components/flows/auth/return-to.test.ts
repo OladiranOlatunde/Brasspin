@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 import { safeReturnTo } from "./return-to";
 
 describe("safeReturnTo", () => {
-  it("keeps the invite page, so signing in comes back to the invitation", () => {
-    expect(safeReturnTo("/invite/abc_DEF-123")).toBe("/invite/abc_DEF-123");
-    expect(safeReturnTo("//invite/abc")).toBeNull();
-  });
-
   it.each([
     ["/offers/northwind-notes-launch-video/apply", "/offers/northwind-notes-launch-video/apply"],
     ["/offers", "/offers"],

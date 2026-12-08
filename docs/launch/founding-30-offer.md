@@ -1,7 +1,5 @@
 # Offer for the first 30 founders
 
-> **SUPERSEDED on 7 December 2026.** This document describes the old "first 30 founders get their first listing free, then $39 per listing" model. The founder replaced it on 5 and 7 December with invite-first deals and two passes (Campaign Pass $49, Founding Annual Pass $199, up to 30 deals, 20 founder seats). Do not use any line below in copy or outreach. Current copy: `docs/launch/pass-offer.md` and `docs/launch/outreach-passes.md`. Kept for the record only; nothing was deleted.
-
 **Status:** draft proposal. Not approved copy. Written against PRD v1.3 (§3.8, US-02, §7.9, §10.3) and FES-001 v1.1 (§16).
 **One sentence:** the first 30 founders to publish get their first 30-day listing free and a Founding Partner badge. Every listing after that is $39 for 30 days.
 

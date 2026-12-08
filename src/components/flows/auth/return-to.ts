@@ -1,7 +1,7 @@
 // Where to send someone after they open the link (FES-001 section 14.3). The value comes from the URL,
 // so it is untrusted: only a relative path under a known section is kept. Auth.js checks the origin again.
 // FES-001 asks for a signed value; signing needs a server secret, so that part is a backend hand-off (see PR).
-const ALLOWED_SECTIONS = ["offers", "founder", "creator", "invite"] as const;
+const ALLOWED_SECTIONS = ["offers", "founder", "creator"] as const;
 const BASE = "http://return-to.invalid";
 
 export function safeReturnTo(value: string | null | undefined): string | null {

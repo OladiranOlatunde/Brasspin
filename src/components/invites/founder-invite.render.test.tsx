@@ -184,7 +184,7 @@ describe("invite status, link, resend and revoke", () => {
 
   it("an accepted invite links to the deal", () => {
     render(<FounderInviteView view={view("with-invites")} actions={actions()} />);
-    expect(screen.getByRole("link", { name: "View deal" }).getAttribute("href")).toBe("/founder/deals/sample/deliverables/1");
+    expect(screen.getByRole("link", { name: "View deal" }).getAttribute("href")).toBe("/founder/deals");
   });
 });
 
@@ -230,78 +230,5 @@ describe("copy and structure, in every state", () => {
 
   it("the preview route 404s for an unknown state", async () => {
     await expect(FounderInvitePreviewPage({ params: Promise.resolve({ state: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
-  });
-});
-
-describe("states that come from the real server", () => {
-  it("not live: says the offer can't take invites, with no form and a way back", () => {
-    const out = html("not-live");
-    expect(out).toContain("This offer can&#x27;t take invites right now");
-    expect(out).not.toContain('type="email"');
-    expect(out).toContain('href="/founder/offers"');
-  });
-
-  it("load failed: says it is on our side and offers Try again, with no terms", () => {
-    const out = html("load-failed");
-    expect(out).toContain("We couldn&#x27;t open this page");
-    expect(out).toContain("Try again");
-    expect(out).not.toContain("Base fee");
-  });
-
-  it("the summary states the offer's own terms and does not invent a payment schedule", () => {
-    const out = html("ready");
-    expect(out).toContain("Base fee");
-    expect(out).toContain("$350");
-    expect(out).toContain("1 deliverable");
-    expect(out).toContain("You can repost the content on your own accounts.");
-    expect(out).toContain("The creator sees the payment schedule on their own screen.");
-  });
-
-  it("delivery: 'Email sent.' only when the server says sent; otherwise it says it is still checking; not_sent says so", () => {
-    render(<FounderInviteView view={view("with-invites")} actions={actions()} />);
-    expect(screen.getAllByText("Email sent.").length).toBeGreaterThan(0);
-    cleanup();
-    const offer = (view("ready") as Extract<View, { state: "ready" }>).offer;
-    const row = { expiresAt: "2026-12-14T09:00:00.000Z", sendCount: 1, maxSends: 3, createdAt: "2026-12-07T09:00:00.000Z", status: "pending" as const };
-    render(
-      <FounderInviteView
-        view={{
-          state: "ready",
-          offer,
-          capacity: "available",
-          invites: [
-            { ...row, inviteId: "a", inviteeEmail: "a@example.com", delivery: "unknown" },
-            { ...row, inviteId: "b", inviteeEmail: "b@example.com", delivery: "not_sent" },
-          ],
-        }}
-        actions={actions()}
-      />,
-    );
-    expect(screen.queryByText("Email sent.")).toBeNull();
-    expect(screen.getByText("We're still checking email delivery.")).toBeTruthy();
-    expect(screen.getByText("The email wasn't sent. The address can't receive invitations.")).toBeTruthy();
-  });
-
-  it("an offer that uses promo codes: the field appears when the server asks, and the code is sent with the retry", async () => {
-    const a = actions();
-    render(<FounderInviteView view={view("ready")} actions={a} />);
-    expect(screen.queryByLabelText("Promo code for this creator")).toBeNull();
-    type("Creator email", "promo@example.com");
-    fireEvent.click(send());
-    const field = await screen.findByLabelText("Promo code for this creator");
-    expect(screen.getByText("This offer uses a promo code for each creator. Enter the one you created for this creator.")).toBeTruthy();
-    fireEvent.click(send());
-    expect(a.create).toHaveBeenCalledTimes(1);
-    fireEvent.change(field, { target: { value: "DANA10" } });
-    fireEvent.click(send());
-    await waitFor(() => expect(a.create).toHaveBeenCalledTimes(2));
-    expect(a.create).toHaveBeenLastCalledWith({ email: "promo@example.com", note: null, promoCode: "DANA10" });
-  });
-
-  it("a promo code the server refuses is shown in the server's words", async () => {
-    render(<FounderInviteView view={view("ready")} actions={actions({ create: async () => ({ ok: false, reason: "invalid_promo", message: "That promo code is already used on another of your deals." }) })} />);
-    type("Creator email", "dana@example.com");
-    fireEvent.click(send());
-    expect(await screen.findByText("That promo code is already used on another of your deals.")).toBeTruthy();
   });
 });

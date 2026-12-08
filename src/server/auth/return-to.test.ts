@@ -25,8 +25,6 @@ describe("allowedReturnPath", () => {
     ["/offers", "/offers"],
     ["/founder/offers/new", "/founder/offers/new"],
     ["/creator/deals?tab=active", "/creator/deals?tab=active"],
-    // The sign-in link for an invite lands back on the invite page (ruling 14).
-    ["/invite/" + "A".repeat(43), "/invite/" + "A".repeat(43)],
   ])("keeps %s", (input, expected) => {
     expect(allowedReturnPath(input)).toBe(expected);
   });
@@ -40,7 +38,6 @@ describe("allowedReturnPath", () => {
     ["the sign-in page itself", "/sign-in"],
     ["a control character", "/offers/\n"],
     ["a path that escapes the section", "/offers/../api/v1/offers"],
-    ["a path that escapes the invite section", "/invite/../api/v1/auth/signout"],
     ["an empty string", ""],
     ["a very long string", `/offers/${"a".repeat(400)}`],
   ])("drops %s", (_name, input) => {

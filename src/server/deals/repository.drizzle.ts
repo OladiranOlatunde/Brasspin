@@ -8,7 +8,6 @@ import type {
   DealForConfirm,
   DealRepository,
   ExpireChange,
-  ResolveDisputeChange,
 } from "@/server/deals/repository";
 
 // The only module that writes SQL for deals' confirmation. Each change is one statement, so it is
@@ -140,26 +139,6 @@ export function createDrizzleDealRepository(db: Database): DealRepository {
         select id from expired
       `);
       return rowsOf(result).map((row) => String(row.id));
-    },
-
-    async resolveDispute(change: ResolveDisputeChange): Promise<boolean> {
-      const result = await db.execute(sql`
-        with resolved as (
-          update deals set status = ${change.to}
-          where id = ${change.dealId}::uuid and status = ${change.from}
-          returning id
-        ),
-        log as (
-          insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
-          select ${change.actorUserId}::uuid, 'user', 'deal.resolve_dispute', 'deal', resolved.id,
-                 jsonb_build_object('status', ${change.from}::text),
-                 jsonb_build_object('status', ${change.to}::text, 'resolved_by', ${change.resolvedBy}::text),
-                 ${change.requestId}
-          from resolved
-        )
-        select id from resolved
-      `);
-      return rowsOf(result).length > 0;
     },
   };
 }
