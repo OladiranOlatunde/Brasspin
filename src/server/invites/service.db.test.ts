@@ -371,3 +371,52 @@ describe("founder and creator views (founder list of 7 Dec)", () => {
     expect(listed.value.items.find((item) => item.invite_id === made.value.invite_id)).toMatchObject({ status: "accepted", accepted_deal_id: accepted.value.deal_id });
   });
 });
+
+describe("terms that pay on a metric with no verified source (founder ruling 8 Dec 2026, OQ-S4)", () => {
+  const BLOCK_OFFER = "55555555-5555-4555-8555-555555555570";
+  const ladderTerms = { currency: "USD", deliverablesTotal: 5, baseCents: 50000, totalCapCents: 100000, bonus: { capCents: 50000, customers: { tiers: [{ threshold: 5, amountCents: 5000 }] } } };
+  const dealCount = async () => (await owner.client.query("select count(*)::int n from deals")).rows[0].n as number;
+
+  beforeAll(async () => {
+    await owner.db.insert(offers).values(makeOfferRow({ id: BLOCK_OFFER, slug: "ladder-abcd", status: "live", slotsTotal: 5, terms: ladderTerms, commercialSource: "stripe" }));
+  });
+
+  it("createInvite refuses a customers ladder: 422, the stable rule, no invite row, nothing queued", async () => {
+    const before = (await owner.client.query("select count(*)::int n from deal_invites where offer_id = $1", [BLOCK_OFFER])).rows[0].n;
+    const result = await service().createInvite(USER_A, BLOCK_OFFER, input("cy@example.com"), "req");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("validation_error");
+    expect(result.details).toEqual([{ field: "terms.bonus.customers", rule: "unverified_metric_source", message: expect.stringContaining("customers") }]);
+    expect((await owner.client.query("select count(*)::int n from deal_invites where offer_id = $1", [BLOCK_OFFER])).rows[0].n).toBe(before);
+  });
+
+  it("acceptInvite refuses a snapshot that pays on customers: no deal, no creator profile, no slot taken", async () => {
+    const made = await invite("cy@example.com");
+    const token = lastToken;
+    await owner.client.query("update deal_invites set terms_snapshot = $1::jsonb where id = $2", [JSON.stringify(ladderTerms), made.id]);
+    const dealsBefore = await dealCount();
+    const creatorsBefore = (await owner.client.query("select count(*)::int n from creators")).rows[0].n;
+    const slotsBefore = (await owner.client.query("select slots_filled from offers where id=$1", [OFFER])).rows[0].slots_filled;
+
+    const result = await service().acceptInvite(USER_C, token, accept, "req");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("validation_error");
+    expect(result.details).toEqual([expect.objectContaining({ rule: "unverified_metric_source" })]);
+    expect(await dealCount()).toBe(dealsBefore);
+    expect((await owner.client.query("select slots_filled from offers where id=$1", [OFFER])).rows[0].slots_filled).toBe(slotsBefore);
+    expect((await owner.client.query("select count(*)::int n from creators")).rows[0].n).toBe(creatorsBefore);
+    expect((await owner.client.query("select status from deal_invites where id = $1", [made.id])).rows[0].status).toBe("pending");
+  });
+
+  it("a deal already accepted is not affected: the replay still returns it", async () => {
+    const made = await invite("bea@example.com");
+    const token = lastToken;
+    const first = await service().acceptInvite(USER_B, token, accept, "req");
+    if (!first.ok) throw new Error(first.message);
+    await owner.client.query("update deal_invites set terms_snapshot = $1::jsonb where id = $2", [JSON.stringify(ladderTerms), made.id]);
+    const replay = await service().acceptInvite(USER_B, token, accept, "req");
+    expect(replay.ok && replay.value).toEqual({ deal_id: first.value.deal_id, created: false });
+  });
+});

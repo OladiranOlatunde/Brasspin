@@ -4,6 +4,7 @@ import type { AcceptInput, ApplyInput } from "@/server/domain/application-input"
 import type { ApplicationStatus, OfferStatus } from "@/server/domain/enums";
 import { issuesToDetails, type ValidationDetail } from "@/server/domain/offer-input";
 import { applicationMachine, DEAL_INITIAL_STATE, transitionApplication, transitionOffer } from "@/server/domain/states";
+import { unverifiedSourceIssues } from "@/server/domain/settlement/verified-source";
 import { termsSchema, validateOfferTerms } from "@/server/domain/terms";
 import { freezeTerms } from "@/server/domain/terms-hash";
 import type { ApiErrorCode } from "@/server/http/error-response";
@@ -322,7 +323,10 @@ export function createApplicationService(deps: ApplicationServiceDeps) {
       deliverableType: offer.deliverableType,
       commercialSource: offer.commercialSource,
     });
-    if (issues.length > 0) return fail("validation_error", issues[0]?.message ?? "The terms are not valid.", issues);
+    // Founder ruling (8 Dec 2026, OQ-S4): no deal is created on terms that pay on a metric with no
+    // verified source. Listed first so the stable rule is always in the answer.
+    const blocked = [...unverifiedSourceIssues(parsed.data), ...issues];
+    if (blocked.length > 0) return fail("validation_error", blocked[0]?.message ?? "The terms are not valid.", blocked);
 
     // Promo code per creator (US-05): asked for when the offer uses them, and unique among the
     // founder's deals. Blocked with the conflicting deal named.

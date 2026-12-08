@@ -8,6 +8,7 @@ import {
 import type { AcceptInviteInput, CreateInviteInput } from "@/server/domain/invite-input";
 import { issuesToDetails, type ValidationDetail } from "@/server/domain/offer-input";
 import { DEAL_INITIAL_STATE, transitionOffer } from "@/server/domain/states";
+import { unverifiedSourceIssues } from "@/server/domain/settlement/verified-source";
 import { termsSchema, validateOfferTerms } from "@/server/domain/terms";
 import { freezeTerms } from "@/server/domain/terms-hash";
 import type { ApiErrorCode } from "@/server/http/error-response";
@@ -172,7 +173,10 @@ export function createInviteService(deps: InviteServiceDeps) {
     const parsed = termsSchema.safeParse(offer.terms);
     if (!parsed.success) return fail("validation_error", "The offer's terms are not valid.", issuesToDetails(parsed.error));
     const issues = validateOfferTerms({ terms: parsed.data, deliverableType: offer.deliverableType, commercialSource: offer.commercialSource });
-    if (issues.length > 0) return fail("validation_error", issues[0]?.message ?? "The terms are not valid.", issues);
+    // Founder ruling (8 Dec 2026, OQ-S4): do not invite a creator onto terms that pay on a metric with no
+    // verified source. Listed first so the stable rule is always in the answer.
+    const blocked = [...unverifiedSourceIssues(parsed.data), ...issues];
+    if (blocked.length > 0) return fail("validation_error", blocked[0]?.message ?? "The terms are not valid.", blocked);
 
     if (offer.usesPromoCodes && input.promo_code === null) {
       return invalid("promo_code", "required", "Enter the promo code you created for this creator.");
@@ -438,6 +442,15 @@ export function createInviteService(deps: InviteServiceDeps) {
     }
     if (invite.slotsTotal === null || invite.slotsFilled >= invite.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", undefined, { allowed: [] });
+    }
+
+    // Founder ruling (8 Dec 2026, OQ-S4): the frozen terms cannot become a deal while they pay on a metric
+    // with no verified source. After the replay branch above, so a deal already accepted is untouched.
+    // Before ensureCreator, so a refusal leaves no creator profile behind.
+    const frozen = termsSchema.safeParse(invite.termsSnapshot);
+    if (frozen.success) {
+      const unverified = unverifiedSourceIssues(frozen.data);
+      if (unverified.length > 0) return fail("validation_error", unverified[0]?.message ?? "The terms use an unverified metric.", unverified);
     }
 
     const creator = await ensureCreator(userId, input, requestId);

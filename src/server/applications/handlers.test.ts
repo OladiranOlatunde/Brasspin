@@ -552,6 +552,46 @@ describe("POST /api/v1/applications/{id}/accept: Idempotency-Key (OQ-56)", () =>
   });
 });
 
+describe("accepting terms that pay on a metric with no verified source (founder ruling 8 Dec 2026, OQ-S4)", () => {
+  const terms = (bonus: Record<string, unknown>) => ({ currency: "USD", deliverablesTotal: 5, baseCents: 50000, totalCapCents: 100000, bonus: { capCents: 50000, ...bonus } });
+  const ladders = {
+    customers: { customers: { tiers: [{ threshold: 5, amountCents: 5000 }] } },
+    revenue: { revenue: { tiers: [{ threshold: 100000, amountCents: 5000 }] } },
+  };
+
+  for (const metric of ["customers", "revenue"] as const) {
+    it(`refuses a ${metric} ladder with 422 and the stable rule, and creates no deal`, async () => {
+      const { handlers, repo } = withApplication(USER_A, { terms: terms(ladders[metric]), commercialSource: "stripe" });
+      const response = await handlers.accept(post(acceptPath(APP_B)), APP_B);
+      expect(response.status).toBe(422);
+      const body = await response.json();
+      expect(body.error.code).toBe("validation_error");
+      expect(body.error.details).toEqual([{ field: `terms.bonus.${metric}`, rule: "unverified_metric_source", message: expect.stringContaining(metric) }]);
+      expect(body.error.message).not.toMatch(/\$|\d/);
+      expect(repo.deals.size).toBe(0);
+      expect(repo.offers.get(OFFER_ID)?.offer.slotsFilled).toBe(0);
+    });
+  }
+
+  it("accepts a views ladder and a conversion ladder", async () => {
+    const views = { views: { mode: "best_deliverable_only", minViewsGate: 0, tiers: [{ thresholdViews: 1000, amountCents: 5000 }] } };
+    const conversions = { conversions: { event: "signup", perConversionCents: 500, maxPaidConversions: 10 } };
+    const { handlers } = withApplication(USER_A, { terms: terms({ ...views, ...conversions }) });
+    expect((await handlers.accept(post(acceptPath(APP_B)), APP_B)).status).toBe(201);
+  });
+
+  it("does not touch a deal that was already accepted: the same accept returns it", async () => {
+    const { handlers, repo } = withApplication();
+    const first = await handlers.accept(post(acceptPath(APP_B)), APP_B);
+    expect(first.status).toBe(201);
+    const row = repo.offers.get(OFFER_ID);
+    if (row) repo.offers.set(OFFER_ID, { ...row, offer: { ...row.offer, terms: terms(ladders.customers) } });
+    const again = await handlers.accept(post(acceptPath(APP_B)), APP_B);
+    expect(again.status).toBe(200);
+    expect(repo.deals.size).toBe(1);
+  });
+});
+
 describe("POST /api/v1/applications/{id}/accept", () => {
   it("creates a deal with frozen terms and answers 201 (US-05)", async () => {
     const { handlers, repo } = withApplication();
