@@ -22,7 +22,7 @@ export const INVITES_COPY = {
   "invite.terms.bonus.none": "There are no bonus conditions. The base fee is the whole payment.", // unworded
   "invite.terms.bonus.cap": "All bonuses together are capped at {cap}.", // unworded
   "invite.terms.views.gate": "Bonus on views starts at {gate} views.", // unworded
-  "invite.terms.views.best": "Views are counted on your best deliverable only.", // unworded
+  "invite.terms.views.best": "Only your highest-viewed deliverable counts toward views.", // unworded
   "invite.terms.views.each": "Views are counted on each deliverable.", // unworded
   "invite.terms.views.tier": "{threshold} views: {amount}", // unworded
   "invite.terms.conversions": "{amount} for each {event}, up to {max} paid.", // unworded
