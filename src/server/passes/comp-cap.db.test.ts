@@ -77,4 +77,18 @@ describe("comp pass cap", () => {
     expect(await compCount()).toBe(COMP_PASS_MAX);
     expect((await owner.client.query("select count(*)::int n from passes where startup_id = $1", [startupId])).rows[0].n).toBe(0);
   });
+
+  it("counts every comp pass ever granted, whatever its status: ended and refunded ones still use a place", async () => {
+    // The cap is a lifetime count (amount 0, any status). Ending or refunding a comp pass does not free a place.
+    await owner.client.query("update passes set status = 'ended' where amount_cents = 0 and id in (select id from passes where amount_cents = 0 order by id limit 4)");
+    await owner.client.query("update passes set status = 'refunded' where amount_cents = 0 and status = 'active' and id in (select id from passes where amount_cents = 0 and status = 'active' order by id limit 3)");
+    const states = (await owner.client.query("select status, count(*)::int n from passes where amount_cents = 0 group by status")).rows;
+    expect(states.some((r) => r.status === "ended")).toBe(true);
+    expect(states.some((r) => r.status === "refunded")).toBe(true);
+    expect(await compCount()).toBe(COMP_PASS_MAX);
+    const startupId = await addStartup(200);
+    const result = await service(racers[1]!).grantComp({ startupId, kind: "campaign", reason: "Replacement", requestId: "after-end" });
+    expect(!result.ok && (result.details as { reason: string }).reason).toBe("comp_cap_reached");
+    expect(await compCount()).toBe(COMP_PASS_MAX);
+  });
 });

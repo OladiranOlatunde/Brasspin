@@ -14,22 +14,22 @@ Much of the pass code already existed on main (signature check, `order.paid` / `
 
 ## Files
 
-`src/config/constants.ts`, `src/server/passes/{repository.ts,repository.drizzle.ts,service.ts}`, `src/server/invites/{repository.ts,repository.drizzle.ts,service.ts}`; new tests `src/server/passes/{webhook-fixture,comp-cap,concurrency}.db.test.ts`; this file.
+`src/config/constants.ts`, `src/server/passes/{repository.ts,repository.drizzle.ts,service.ts}`, `src/server/invites/{repository.ts,repository.drizzle.ts,service.ts}`; new tests `src/server/passes/{webhook-fixture,comp-cap,concurrency}.db.test.ts`, `src/server/passes/operator-runtime.test.ts`, extended `operator-handler.test.ts`; `src/server/passes/{operator-handler,operator-runtime}.ts` (fail closed); `src/server/invites/repository.drizzle.ts` merged with main (per-offer advisory lock kept, deal-limit check inside the same transaction); this file.
 
 ## What I ran and saw
 
-Local, Postgres 16, own database. `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` with `DATABASE_URL`: first run 1 failed (the known flaky invite pending-cap race test, `invites/service.db.test.ts` "concurrent creates cannot exceed the cap"), rerun: 171 files passed, 1 skipped; 6060 tests passed, 9 expected fail, 116 todo. Not run: CI, e2e, anything against Polar.
+Local, Postgres 16, own database. `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` with `DATABASE_URL`: first run 1 failed (the known flaky invite pending-cap race test, `invites/service.db.test.ts` "concurrent creates cannot exceed the cap"), rerun: 171 files passed, 1 skipped; 6060 tests passed, 9 expected fail, 116 todo. After merging origin/main and the operator work: 202 files passed, 1 skipped; 8269 tests passed, 9 expected fail, 118 todo (one earlier run had 1 failing concurrency test in a DB file; the immediate rerun was green). Not run: CI, e2e, anything against Polar.
 
 ## Open issues and risks
 
-- **Operator model.** The repo has no operator user role. The operator comp endpoint (`POST /api/v1/operator/passes`) is a machine endpoint with a bearer `OPERATOR_SECRET` (route audit class `secret`, already listed in `mutating-routes.test.ts`). A missing or wrong secret gets 401, and a signed-in non-operator has no secret so also gets 401, not 403. `can()` has no operator action and I did not invent a role. If the founder wants an operator user (403 for non-operators via `can()`), that needs a role decision and likely a schema change.
+- **Operator model (founder ruled, 2026-12-08).** The bearer-secret endpoint `POST /api/v1/operator/passes` stays for comp passes: no operator user role, no schema change, `can()` unchanged. Acceptance: no valid secret gives 401 (a signed-in non-operator without the secret also gets 401, not 403), and an unset, empty or whitespace `OPERATOR_SECRET` fails closed (every request 401). Defect found by test and fixed: with the secret unset the runtime answered 500; it now answers the same 401 (the missing variable name is still logged, the secret never is). The handler also refuses outright when its configured secret is blank. Comparison was already `timingSafeEqual` over sha256 digests; a test pins it.
 - **Not fixed, same race class:** `applications/service.ts` `acceptApplication` calls `checkDeal` then a separate accept statement, so simultaneous application accepts at the limit can exceed 30 (identified by reading the code, not by a failing test). The fix is the same lock, but it touches the application-accept statement that creates deals, which is close to Backend 1's deal code, so I stopped there.
 - **Not fixed, found by test:** two simultaneous accepts of the same invite by a user with no creator profile yet: about half return 500 `internal_error` ("Could not save your profile") because `ensureCreator` races on the unique creator row. The existing "two simultaneous accepts" test only passes when the creator exists. Money-safe (no extra deal), but a double-click on a first accept can show an error.
 - The advisory lock key is `pass-deal-cap:<startup id>` and `pass-comp-cap`; they only serialise code paths that use them.
 
 ## Decisions needed
 
-Operator role vs bearer secret (above). Whether the comp cap should count only active passes (current: every pass ever given for nothing).
+None open on the operator endpoint (ruled). The comp cap counts every comp pass ever granted, whatever its status (founder ruled keep); a test pins that ended and refunded ones still count.
 
 ## Next steps
 
