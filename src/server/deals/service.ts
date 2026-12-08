@@ -169,7 +169,34 @@ export function createDealService(deps: DealServiceDeps) {
     return { expired };
   }
 
-  return { confirmTerms, expireUnconfirmed };
+  // PRD 10.5.3: a disputed deal exits when a party resolves it. The creator resolving gives
+  // `completed`, the founder resolving gives `completed_unacknowledged` (R9, R26). The platform does
+  // not decide or hold money. One audit row is written with the change.
+  async function resolveDispute(
+    userId: string,
+    dealId: string,
+    requestId: string,
+  ): Promise<ServiceResult<{ deal_id: string; status: string }>> {
+    const deal = await repo.findDealForConfirm(dealId);
+    const resource = deal && { creatorUserId: deal.creatorUserId, founderUserId: deal.founderUserId };
+    if (!deal || !resource || !can({ id: userId }, "deal:read", resource)) return fail("not_found", "Deal not found.");
+    const actor = userId === deal.creatorUserId ? "creator" : "founder";
+    const event = actor === "creator" ? "resolve_dispute_creator" : "resolve_dispute_founder";
+    const verdict = transitionDeal(deal.status, event, actor);
+    if (!verdict.ok) return fail("state_conflict", `A deal that is ${deal.status} has no dispute to resolve.`, { allowed: [] });
+    const changed = await repo.resolveDispute({
+      dealId,
+      from: verdict.from,
+      to: verdict.to,
+      actorUserId: userId,
+      resolvedBy: actor,
+      requestId,
+    });
+    if (!changed) return fail("state_conflict", "The deal changed while it was being resolved. Check its status and try again.", { allowed: [] });
+    return ok({ deal_id: dealId, status: verdict.to });
+  }
+
+  return { confirmTerms, expireUnconfirmed, resolveDispute };
 }
 
 export type DealService = ReturnType<typeof createDealService>;

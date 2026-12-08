@@ -110,20 +110,9 @@ describe.each([
     return value;
   };
 
-  // DEFECT (dark theme only): the radio ring and input edge are 2.89:1 on the selected card's tint, under the 3:1
-  // WCAG 1.4.11 needs for a control boundary. The light theme passes. A selected card in dark mode must draw its ring
-  // with `brand` (measured above at 3:1 or more), or the dark field-edge token must be lightened. Designer decision.
-  const KNOWN_DARK_DEFECT = (theme: string, fg: string, bg: string) => theme === "dark" && fg === "field-edge" && bg === "brand-tint";
-
-  it.each(PAIRS.filter(([fg, bg]) => !KNOWN_DARK_DEFECT(_theme, fg, bg)))("%s on %s is at least %s:1 (%s)", (fg, bg, minimum) => {
+  it.each(PAIRS)("%s on %s is at least %s:1 (%s)", (fg, bg, minimum) => {
     expect(ratio(resolve(fg), resolve(bg))).toBeGreaterThanOrEqual(minimum);
   });
-
-  if (_theme === "dark") {
-    it.fails("DEFECT: field-edge on brand-tint is at least 3:1 (radio ring on a selected card; measured 2.89:1)", () => {
-      expect(ratio(resolve("field-edge"), resolve("brand-tint"))).toBeGreaterThanOrEqual(3);
-    });
-  }
 });
 
 describe("what the spec needs but cannot get from a token", () => {

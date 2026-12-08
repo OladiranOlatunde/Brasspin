@@ -19,6 +19,8 @@ const EXPECTED: Expected[] = [
   { event: "mark_paid", from: ["statement_issued"], to: "paid_marked", actors: ["founder"], guards: [] },
   { event: "acknowledge", from: ["paid_marked"], to: "completed", actors: ["creator"], guards: ["withinAcknowledgementWindow"] },
   { event: "dispute", from: ["paid_marked"], to: "disputed", actors: ["creator"], guards: ["withinAcknowledgementWindow"] },
+  { event: "resolve_dispute_creator", from: ["disputed"], to: "completed", actors: ["creator"], guards: [] },
+  { event: "resolve_dispute_founder", from: ["disputed"], to: "completed_unacknowledged", actors: ["founder"], guards: [] },
   { event: "acknowledgement_window_elapsed", from: ["paid_marked"], to: "completed_unacknowledged", actors: ["tick"], guards: ["acknowledgementWindowElapsed"] },
   { event: "cancel", from: ["active"], to: "cancelled", actors: ["founder", "creator"], guards: ["noPostLogged"] },
   { event: "lapse", from: ["active"], to: "lapsed", actors: ["system"], guards: ["allDeliverablesLapsedOrCancelled"] },
@@ -26,12 +28,12 @@ const EXPECTED: Expected[] = [
 
 // The PRD draws no exit from these. completed, cancelled, lapsed and expired_unconfirmed
 // are natural ends. disputed (gap G-DEAL-1) and completed_unacknowledged (gap G-DEAL-2)
-// are ends only because the PRD is silent about what happens next.
+// are ends only because the PRD is silent about what happens next. disputed now has the two
+// PRD 10.5.3 exits (R9, R26); completed and completed_unacknowledged are ends.
 describeMachine(dealMachine, EXPECTED, [
   "expired_unconfirmed",
   "completed",
   "completed_unacknowledged",
-  "disputed",
   "cancelled",
   "lapsed",
 ]);
@@ -139,10 +141,18 @@ describe("deal transitions through the public function", () => {
     ).toMatchObject({ ok: true, to: "completed_unacknowledged" });
   });
 
-  it("gives no way out of a disputed deal, because the PRD defines none", () => {
+  it("a disputed deal has exactly the two PRD 10.5.3 exits, each for its own actor", () => {
     for (const event of ["acknowledge", "mark_paid", "cancel", "lapse", "founder_decides"] as const) {
-      expect(transitionDeal("disputed", event, "founder", {})).toMatchObject({ ok: false, reason: "no_transition", allowed: [] });
+      expect(transitionDeal("disputed", event, "founder", {})).toMatchObject({
+        ok: false,
+        reason: "no_transition",
+        allowed: ["resolve_dispute_creator", "resolve_dispute_founder"],
+      });
     }
+    expect(transitionDeal("disputed", "resolve_dispute_creator", "creator")).toMatchObject({ ok: true, to: "completed" });
+    expect(transitionDeal("disputed", "resolve_dispute_founder", "founder")).toMatchObject({ ok: true, to: "completed_unacknowledged" });
+    expect(transitionDeal("disputed", "resolve_dispute_creator", "founder")).toMatchObject({ ok: false, reason: "actor_not_allowed" });
+    expect(transitionDeal("disputed", "resolve_dispute_founder", "creator")).toMatchObject({ ok: false, reason: "actor_not_allowed" });
   });
 
   it("covers every deal status the schema allows", () => {

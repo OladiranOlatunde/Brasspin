@@ -162,4 +162,19 @@ describe("runLiveChecks", () => {
     expect(repo.records.map((record) => record.reason)).toEqual(["api_network", "api_http"]);
     expect(repo.records.every((record) => record.live === null)).toBe(true);
   });
+
+  it("stops before the next post when told the budget is spent; the posts not reached stay unrecorded", async () => {
+    const repo = new FakeRepo([post(1), post(2), post(3), post(4)]);
+    const inspect = vi.fn(async () => found());
+    let asked = 0;
+    const checked = await runLiveChecks({ repo, client: { inspect }, now: () => NOW }, { ...run, shouldStop: () => ++asked > 2 });
+    expect(checked).toBe(2);
+    expect(inspect).toHaveBeenCalledTimes(2);
+    expect(repo.records.map((record) => record.postId)).toEqual(["p1", "p2"]);
+  });
+
+  it("does not stop when no stop check is given", async () => {
+    const repo = new FakeRepo([post(1), post(2)]);
+    expect(await runLiveChecks({ repo, client: { inspect: async () => found() }, now: () => NOW }, run)).toBe(2);
+  });
 });
