@@ -7,6 +7,8 @@ import { createDrizzleDeliverableRepository } from "@/server/deliverables/reposi
 import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { buildEntitlementService } from "@/server/passes/runtime";
+import { createDrizzleLapseRepository } from "@/server/lapse/repository.drizzle";
+import { createDealLapse } from "@/server/lapse/run";
 import { createDrizzleStatementRunRepository } from "@/server/statements/repository.drizzle";
 import { createStatementRun } from "@/server/statements/run";
 import { createYoutubeClient } from "@/server/youtube/client";
@@ -37,6 +39,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
             now: () => new Date(),
           },
           invites: createDrizzleInviteRepository(db),
+          lapse: createDealLapse({ repo: createDrizzleLapseRepository(db) }),
           statements: createStatementRun({ repo: createDrizzleStatementRunRepository(db), newSettlementId: () => crypto.randomUUID() }),
           applicationsEnabled: () => isFeatureEnabled("applications"),
           passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),

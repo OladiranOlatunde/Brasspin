@@ -15,6 +15,7 @@ import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
 import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
 import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
+import type { DealLapse } from "@/server/lapse/run";
 import type { StatementRun } from "@/server/statements/run";
 import type { TickRepository } from "@/server/tick/repository";
 
@@ -37,6 +38,7 @@ export type StepName =
   | "youtube_live_check"
   | "invite_expiry"
   | "pass_reconcile"
+  | "deal_lapse"
   | "statement_run"
   | "statement_review_deadline";
 
@@ -57,6 +59,8 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // PRD 10.5.3 active -> lapsed (every deliverable lapsed or cancelled). Left out, the step does nothing.
+  lapse?: Pick<DealLapse, "run">;
   // The statement run (PRD 10.7.2, T8 and T9). Left out, the two steps do nothing.
   statements?: StatementRun;
   // APPLICATIONS_ENABLED (founder decision 2, 5 Dec). While it is off, no application can be waiting
@@ -99,6 +103,7 @@ export function createTickService(deps: TickDeps) {
     // Deliverables move only while the deal is active (the deal machine's confirm target).
     const activeDeal = transitionDeal("awaiting_confirmation", "confirm", "creator", { withinConfirmationWindow: true });
 
+    const lapseVerdict = transitionDeal("active", "lapse", "system", { allDeliverablesLapsedOrCancelled: true });
     const settleVerdict = transitionDeal("measuring", "issue_statement", "tick", { settleAfterPassed: true, hasApprovedDeliverable: true, noCreatorReportedItemsThatChangeResult: true, termsHashMatches: true });
     const reviewVerdict = transitionDeal("awaiting_founder_review", "review_deadline_elapsed", "tick", { reviewDeadlinePassed: true, termsHashMatches: true });
 
@@ -204,6 +209,16 @@ export function createTickService(deps: TickDeps) {
             requestId,
           });
           return ids.length;
+        },
+      },
+      {
+        // PRD 10.5.3: an active deal whose deliverables are all lapsed or cancelled becomes lapsed
+        // (deal event `lapse`, actor system). A deal with no deliverables never moves (OQ-S14).
+        step: "deal_lapse",
+        run: async () => {
+          if (!lapseVerdict.ok) throw new Error("the deal machine has no lapse transition");
+          if (!deps.lapse) return 0;
+          return deps.lapse.run({ limit, requestId });
         },
       },
       {
