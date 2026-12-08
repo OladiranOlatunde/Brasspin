@@ -62,13 +62,3 @@ export function creatorTermsData(preview: InvitePreview): TermsBlockData {
   };
 }
 
-// What the founder's preview prints, from the offer being sent (which does have calendar dates).
-export function founderTermsData(offer: FounderOfferSummary): TermsBlockData {
-  return {
-    terms: offer.terms,
-    deliverables: offer.deliverables.map((row) => ({ what: `${row.quantity} × ${row.format}`, due: formatDay(row.dueDate) })),
-    rights: [copy[`invite.terms.rights.${offer.usageRights}`]],
-    payment: fillCopy(copy["invite.terms.payment.days"], { days: offer.paymentDays }),
-    deliverableType: offer.deliverableType,
-  };
-}

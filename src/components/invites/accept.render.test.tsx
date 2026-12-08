@@ -39,6 +39,11 @@ describe("the terms come before Accept, in full", () => {
     }
   });
 
+  it("states how views count without the banned word 'best' (ruling 12)", () => {
+    expect(out).toContain("Only your highest-viewed deliverable counts toward views.");
+    expect(out).not.toMatch(/\bbest\b/i);
+  });
+
   it("puts the terms above the Accept button in the document, and states no fee and direct payment", () => {
     expect(out.indexOf("Base fee")).toBeLessThan(out.indexOf("Accept invite"));
     expect(out.indexOf("Bonus conditions")).toBeLessThan(out.indexOf("Accept invite"));

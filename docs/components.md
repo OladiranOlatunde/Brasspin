@@ -171,12 +171,13 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `AcceptPreview` | Review aid for /preview/invite: sample actions that change nothing. | n/a | none |
-| `AcceptView` | The creator's invite screen, phone first: the full terms above one ink Accept button. | loading, valid (signed in, signed out, wrong account), needs name and 18+, accepted, already accepted, declined, closed, expired (founder), revoked (founder), unavailable, changed, could not load, error, offline | `accept.render.test.tsx` |
-| `FounderInvitePreview` | Review aid for /preview/founder-invite: sample actions that change nothing. | n/a | none |
-| `FounderInviteView` | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, ready, no capacity, sending, created, sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx` |
+| `AcceptView` (client) | The creator's invite screen, phone first. Full terms above one ink Accept button. | loading, valid (signed in, signed out, wrong account), sign-in link sent, accepted, already accepted, declined, closed, expired (founder), revoked (founder), unavailable, changed, error, offline | `accept.render.test.tsx` |
+| `FounderInviteView` (client) | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, not live, could not load, ready, no capacity, needs promo code, sending, created, sent, delivery pending, delivery not sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx`, `invite-status.test.ts` |
+| `FounderInviteScreen` (client) | Binds the founder invite screen to the real invite routes (create, send again, cancel); the private link lives only in the reply that made it. | as `FounderInviteView` | `founder-invite-api.test.ts`, `founder-invite-contract.test.ts`, `load-founder-invite.test.ts`, `page.test.tsx` |
+| `OfferTermsSummary` | The founder's summary of their own offer: base fee, maximum total, deliverables, rights, bonus conditions. States the creator sees the payment schedule. | no bonus, bonus, rights none/some | `founder-invite.render.test.tsx` |
+| `TermsBlock` | All frozen terms in the open: fees, deliverables, dates, rights, payment, every bonus condition. | UGC production (no ladders), no bonus, views, conversions, customers, revenue | `invite-terms.test.ts`, `accept.render.test.tsx` |
+| `AcceptPreview`, `FounderInvitePreview` (client) | Review-aid wrappers with sample actions that change nothing. | n/a | n/a |
 | `InviteScreen` | The browser half of /invite/[token]: the server's answer plus the accept and decline actions that call /api/v1/invites. | as AcceptView | none |
-| `TermsBlock` | All frozen terms in the open: fees, deliverables, due, rights, payment, every bonus condition. Prints strings its two adapters prepare. | no bonus, views, conversions, customers, revenue, UGC | none |
 
 ## Tracking-link page (`src/components/wrapper`)
 

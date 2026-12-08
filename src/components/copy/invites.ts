@@ -22,7 +22,7 @@ export const INVITES_COPY = {
   "invite.terms.bonus.none": "There are no bonus conditions. The base fee is the whole payment.", // unworded
   "invite.terms.bonus.cap": "All bonuses together are capped at {cap}.", // unworded
   "invite.terms.views.gate": "Bonus on views starts at {gate} views.", // unworded
-  "invite.terms.views.best": "Views are counted on your best deliverable only.", // unworded
+  "invite.terms.views.best": "Only your highest-viewed deliverable counts toward views.", // unworded
   "invite.terms.views.each": "Views are counted on each deliverable.", // unworded
   "invite.terms.views.tier": "{threshold} views: {amount}", // unworded
   "invite.terms.conversions": "{amount} for each {event}, up to {max} paid.", // unworded
@@ -139,6 +139,26 @@ export const INVITES_COPY = {
   "founder.invites.view_deal": "View deal", // spec
   "founder.invites.back": "Back to offer", // spec
   "founder.invites.error": "We couldn't update the invite. Try again.", // unworded
+  "founder.invites.delivery.sent": "Email sent.", // unworded: handed to the sender, not "read" or "delivered"
+  "founder.invites.delivery.pending": "We're still checking email delivery.", // unworded
+  "founder.invites.delivery.not_sent": "The email wasn't sent. The address can't receive invitations.", // unworded
+  "founder.invite.not_live.title": "This offer can't take invites right now", // unworded
+  "founder.invite.not_live.body": "An invite needs a live offer with a spot open. Check the offer, then come back.", // unworded
+  "founder.invite.load_failed.title": "We couldn't open this page", // unworded
+  "founder.invite.load_failed.body": "This is on our side. Try again in a moment.", // unworded
+  "founder.invite.promo": "Promo code for this creator", // unworded: only asked for when the offer uses promo codes
+  "founder.invite.promo.helper": "Create the code first, then enter it here. Each creator gets their own.", // unworded
+  "founder.invite.promo.required": "This offer uses a promo code for each creator. Enter the one you created for this creator.", // unworded
+  "founder.invite.summary.make": "Deliverables", // unworded
+  "founder.invite.summary.deliverables": "{n} deliverables", // unworded
+  "founder.invite.summary.deliverables.one": "1 deliverable", // unworded
+  "founder.invite.summary.rights.none": "The founder gets no usage rights.", // unworded
+  "founder.invite.summary.rights.organic_repost": "You can repost the content on your own accounts.", // unworded
+  "founder.invite.summary.rights.paid_ads": "You can run the content as ads for {days} days.", // unworded
+  "founder.invite.summary.rights.spark_code": "You can ask the creator for a TikTok Spark code.", // unworded
+  "founder.invite.summary.rights.cross_post": "You can cross-post the content.", // unworded
+  "founder.invite.summary.rights.collab_post": "You can ask the creator to publish it as a collab post.", // unworded
+  "founder.invite.summary.payment": "The creator sees the payment schedule on their own screen.", // unworded
 } as const;
 
 export type InvitesCopyKey = keyof typeof INVITES_COPY;

@@ -1,0 +1,56 @@
+# EXAMPLE ONLY. Not applied anywhere, not validated against Render's current schema, and deliberately NOT named
+# render.yaml at the repository root (Render would sync a root blueprint and start billing). Copy it, check every
+# key against Render's current Blueprint documentation, and fill the plan names from the pricing page on the day.
+# Source of the design: ADR-033 Option A. Prices and plan names below are placeholders, not facts.
+services:
+  - type: web
+    name: brasspin-staging
+    runtime: node
+    region: oregon                # choose with OQ-64 (where most visitors are); change here, not later
+    plan: starter                 # PLACEHOLDER: 512 MB. ADR-033 gate 1: test memory under load, expect to need more
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /
+    envVars:                      # values are set in the Render dashboard, never here
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+  - type: cron
+    name: brasspin-staging-tick
+    runtime: node
+    region: oregon
+    schedule: "*/5 * * * *"       # PRD 10.11 and ADR-033: every 5 minutes
+    buildCommand: echo "no build"
+    startCommand: bash ops/cron/tick-call.sh
+    envVars:
+      - key: APP_ORIGIN
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+  - type: cron
+    name: brasspin-staging-backup
+    runtime: node
+    region: oregon
+    schedule: "17 3 * * 0"        # weekly, Sunday 03:17 UTC
+    buildCommand: apt-get update && apt-get install -y postgresql-client awscli   # UNVERIFIED on Render's image
+    startCommand: bash ops/backup/weekly-backup.sh
+    envVars:
+      - key: BACKUP_DATABASE_URL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+databases:
+  - name: brasspin-staging-db
+    plan: basic-1gb               # PLACEHOLDER: ADR-033 says start on the 1 GB tier and confirm point-in-time recovery
+    region: oregon

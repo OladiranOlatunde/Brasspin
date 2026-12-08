@@ -1,3 +1,5 @@
+import { BRAND } from "@/config/brand";
+
 // Mirrors PRD 10.3 (C-xx). Only constants a merged feature needs are here; add the rest
 // as features need them. A value changes only with founder approval (FES-001 ER-09).
 
@@ -93,6 +95,10 @@ export const LISTING_EXTENSION_DAYS = 30;
 export const TICK_BUDGET_MS = 55_000;
 // How many rows one step handles per tick, so one step cannot use the whole budget. The rest wait for the next tick.
 export const TICK_BATCH_SIZE = 200;
+// The YouTube live check may use at most this much of the tick's 55 seconds, measured from the start of the step.
+// Each call has its own 5-second timeout, so one outage could otherwise keep the later steps (invite expiry,
+// terms expiry, offer maintenance) from running. Posts not reached stay due and are checked on the next tick.
+export const YOUTUBE_LIVE_CHECK_MAX_MS = 25_000;
 
 // US-06: a posted deliverable the founder does not review is approved after 3 days, and a requested
 // fix the creator does not resubmit is rejected after 3 days. The PRD gives these no C-number.
@@ -105,6 +111,13 @@ export const DELIVERABLE_FIX_SILENCE_DAYS = 3;
 export const EXTENSION_MAX_DAYS = 7;
 export const EXTENSION_AUTO_GRANT_HOURS = 48;
 export const EXTENSION_AUTO_GRANT_MAX_DAYS = 3;
+
+// PRD 10.7.4 rule 3 (C-52): an event that falls inside a measurement window and arrives up to 48 hours
+// after it ends still counts, so the statement run (tick T8) waits that long past settle_after.
+export const LATE_EVENT_GRACE_HOURS = 48;
+// PRD 10.5.3 and 10.7.2: the founder has 3 days to accept or exclude creator-reported numbers; on
+// silence the decision is "exclude" (tick T9). The PRD gives the 3 no C-number.
+export const STATEMENT_REVIEW_DAYS = 3;
 
 // Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
 // official API. A post is checked while it is younger than 7 days; a check that did not find it
@@ -155,3 +168,28 @@ export const PASS_PENDING_EXPIRY_DAYS = 7;
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 // Checkout creation per founder, so a script cannot open thousands of checkouts.
 export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;
+
+// ---- Database pool (ADR-041). One pool per process, created on first use.
+// 10 connections: one Node process serving requests plus the tick, well under a small managed Postgres limit (about 97).
+export const DB_POOL_MAX = 10;
+// Idle connections close after 30 seconds, so a quiet instance gives them back.
+export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
+// Waiting for a free connection fails after 5 seconds, so a saturated pool shows as an error and not a hang.
+export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
+// The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
+export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
+export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;
+
+// Acknowledgement and dispute (PRD 10.5.3, 10.5.5; tick T11). After the founder marks a deal paid
+// the creator has 7 days to acknowledge or dispute; after that the tick moves it to
+// completed_unacknowledged with no receipt (founder ruling 1, 7 Dec 2026).
+export const ACKNOWLEDGEMENT_WINDOW_DAYS = 7;
+// "note <= 300" (backend-1 slice 7). Counted in characters after trimming and stripping controls.
+export const DISPUTE_NOTE_MAX_CHARS = 300;
+// Dispute notices go here as well as to both parties (founder ruling 11, 7 Dec 2026). The support
+// address is `hello@` plus the product name and `.co` (ruling 9); the name comes from BRAND.
+export const SUPPORT_EMAIL = `hello@${BRAND.name}.co`;
+// Assumed: the PRD gives no figure. Per creator, per action, per hour.
+export const DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR = 20;

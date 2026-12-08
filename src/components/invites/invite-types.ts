@@ -4,9 +4,9 @@ import type { Terms } from "@/server/domain/terms";
 
 export type { InviteStatus, Terms };
 
-// The founder's row for one invite. Mirrors InviteView in src/server/invites/service.ts, plus two fields the server
-// does not return yet (marked): the private link and the email-delivery state. Both are optional, and the screen
-// shows nothing for an absent one.
+// The founder's row for one invite: InviteView in src/server/invites/service.ts. `link` is the one thing the list
+// never returns: the server keeps only a hash of the token, so the private link exists only in the reply to creating
+// or resending an invite, and the screen holds it in memory until the page closes.
 export type FounderInvite = {
   inviteId: string;
   status: InviteStatus;
@@ -15,9 +15,11 @@ export type FounderInvite = {
   sendCount: number;
   maxSends: number;
   createdAt: string; // ISO timestamp
-  link?: string | null; // not in InviteView: the raw token only travels in the email today
-  delivery?: "pending" | "sent" | "failed"; // not in InviteView: the outbox state
-  dealId?: string | null; // not in InviteView: the deal an accepted invite created
+  link?: string | null; // from the create or resend reply only; never read back
+  // The email's state from the server. "sent" means handed to the sender, never read or delivered; "not_sent" means
+  // suppressed or withdrawn before sending; "unknown" means the server has no record.
+  delivery?: "pending" | "sent" | "failed" | "not_sent" | "unknown";
+  dealId?: string | null; // the deal an accepted invite created
 };
 
 // What the creator reads before signing in: TokenView (src/server/invites/service.ts) as the screen needs it. The
@@ -78,25 +80,31 @@ export type FounderInviteView =
   | { state: "loading" }
   | { state: "empty_offer" }
   | { state: "denied" }
+  | { state: "not_live" } // the offer is a draft, paused, ended or full: it cannot take invites now
+  | { state: "load_failed" } // the page could not ask the server; nothing is known
   | { state: "ready"; offer: FounderOfferSummary; invites: readonly FounderInvite[]; capacity: "available" | "none" };
 
-// The read-only summary beside the form: what the creator will be asked to agree to.
+export type FounderRights = { organicRepost: boolean; paidAdsDays: number; sparkCode: boolean; crossPost: boolean; collabPost: boolean };
+export type FounderDeliverableType = "sponsored_distribution" | "ugc_production" | "hybrid" | "affiliate";
+
+// The read-only summary beside the form: the offer's terms as the server holds them. The server's owner view of an
+// offer has no payment schedule, so the summary does not state one; the creator's own screen does.
 export type FounderOfferSummary = {
-  offerTitle: string;
+  offerTitle: string | null;
   startupName: string;
   terms: Terms;
-  deliverables: readonly OfferDeliverable[];
-  usageRights: UsageRights;
-  paymentDays: number;
-  deliverableType: "sponsored_distribution" | "ugc_production" | "hybrid" | "affiliate";
+  deliverablesTotal: number;
+  rights: FounderRights;
+  deliverableType: FounderDeliverableType | null;
 };
 
 export type CreateResult =
   | { ok: true; invite: FounderInvite }
-  | { ok: false; reason: "duplicate" | "no_capacity" | "invalid_email" | "network" | "error" };
+  | { ok: false; reason: "duplicate" | "no_capacity" | "invalid_email" | "needs_promo" | "not_live" | "network" | "error" }
+  | { ok: false; reason: "invalid_promo"; message: string };
 
 export type FounderActions = {
-  create: (input: { email: string; note: string | null }) => Promise<CreateResult>;
+  create: (input: { email: string; note: string | null; promoCode?: string }) => Promise<CreateResult>;
   resend: (inviteId: string) => Promise<{ ok: true; invite: FounderInvite } | { ok: false }>;
   revoke: (inviteId: string) => Promise<{ ok: true; invite: FounderInvite } | { ok: false }>;
 };

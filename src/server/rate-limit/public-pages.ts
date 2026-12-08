@@ -4,7 +4,7 @@ import { counterKeyWeb } from "@/server/rate-limit/key-web";
 import { consumeLimitCore } from "@/server/rate-limit/limiter-core";
 import type { RateLimitStore } from "@/server/rate-limit/store";
 
-// "Public pages 120/min/IP" (PRD 11.3), applied in the Edge middleware (src/middleware.ts).
+// "Public pages 120/min/IP" (PRD 11.3), applied in the Node.js middleware (src/middleware.ts, ADR-041).
 //
 // Which routes. Only the pages an anonymous visitor reads, matched by exact path:
 //   /                   the marketing home page

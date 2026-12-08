@@ -25,7 +25,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function lineText(line: BonusLine): ReactNode {
+export function lineText(line: BonusLine): ReactNode {
   switch (line.kind) {
     case "none":
       return copy["invite.terms.bonus.none"];
