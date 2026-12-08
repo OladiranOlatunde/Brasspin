@@ -1,4 +1,5 @@
 // What the invite workflow reads and writes (ADR-038, proposed). SQL lives in repository.drizzle.ts.
+import type { DealCap } from "@/server/passes/repository";
 
 export type InviteOffer = {
   offerId: string;
@@ -79,6 +80,8 @@ export type NewInvite = {
   founderNote: string | null;
   now: Date;
   maxPending: number;
+  // Annual pass deal limit (ADR-039), enforced inside the insert's transaction under a per-startup lock. Null: none.
+  dealCap: DealCap | null;
   outbox: Outbox;
   audit: Audit;
 };
@@ -124,7 +127,7 @@ export interface InviteRepository {
   // Stores the invite, its outbox row and its audit row in one statement. "cap_reached": the offer
   // already has `maxPending` pending invites. "duplicate": this address already has a pending
   // invite for the offer. Throws nothing for those two.
-  createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate">;
+  createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate" | "deals_used">;
   // New token, new expiry, send_count + 1, a new outbox row, an audit row. Null when the invite is
   // not pending, the send cap is reached, or the cooldown has not passed.
   resendInvite(change: ResendInvite): Promise<InviteRow | null>;

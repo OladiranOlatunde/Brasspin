@@ -33,7 +33,8 @@ export function createOperatorPassHandler(deps: OperatorPassHandlerDeps) {
       const requestId = newRequestId();
       const match = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "");
       // The same 401 for a missing and a wrong secret, so the two cannot be told apart.
-      if (!match || !secretMatches(match[1] ?? "", deps.operatorSecret)) {
+      // An unset, empty or whitespace secret fails closed: nothing is accepted, whatever the caller sends.
+      if (deps.operatorSecret.trim() === "" || !match || !secretMatches(match[1] ?? "", deps.operatorSecret)) {
         return errorResponse({ code: "unauthorized", message: "Unauthorized.", requestId });
       }
       let raw: unknown;
