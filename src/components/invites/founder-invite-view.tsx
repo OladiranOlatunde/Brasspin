@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { INVITE_LIMITS } from "./invite-limits";
 import { atSendLimit, canResend, canRevoke, statusLabel } from "./invite-status";
-import { TermsBlock } from "./terms-block";
+import { OfferTermsSummary } from "./offer-terms-summary";
 import type { FounderActions, FounderInvite, FounderInviteView as View } from "./invite-types";
 
 type Props = { view: View; actions: FounderActions };
@@ -71,6 +71,7 @@ function InviteRow({ invite, actions, online, onChange }: RowProps) {
   }
 
   const failed = invite.delivery === "failed" && invite.status === "pending";
+  const notSent = invite.delivery === "not_sent" && invite.status === "pending";
   return (
     <li className="flex flex-col gap-2 py-4">
       <p className="break-all text-body text-ink">{invite.inviteeEmail}</p>
@@ -80,6 +81,9 @@ function InviteRow({ invite, actions, online, onChange }: RowProps) {
         {invite.status === "pending" ? ` · ${fillCopy(copy["founder.invites.sent_count"], { n: invite.sendCount, max: invite.maxSends })}` : null}
       </p>
       {failed ? <InlineNotice tone="warn">{copy["founder.invite.failed"]}</InlineNotice> : null}
+      {notSent ? <InlineNotice tone="warn">{copy["founder.invites.delivery.not_sent"]}</InlineNotice> : null}
+      {invite.status === "pending" && invite.delivery === "sent" ? <p className="text-caption text-ink-muted">{copy["founder.invites.delivery.sent"]}</p> : null}
+      {invite.status === "pending" && (invite.delivery === "pending" || invite.delivery === "unknown") ? <p className="text-caption text-ink-muted">{copy["founder.invites.delivery.pending"]}</p> : null}
       {message ? <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? "text-caption text-disputed" : "text-caption text-ink-soft"}>{message.text}</p> : null}
       {atSendLimit(invite) ? <p className="text-caption text-ink-muted">{copy["founder.invites.resend.limit"]}</p> : null}
 
@@ -91,7 +95,7 @@ function InviteRow({ invite, actions, online, onChange }: RowProps) {
       ) : null}
 
       {invite.status === "accepted" && invite.dealId ? (
-        <Link href={`/founder/deals`} className={`${link} self-start`}>{copy["founder.invites.view_deal"]}</Link>
+        <Link href={`/founder/deals/${encodeURIComponent(invite.dealId)}/deliverables/1`} className={`${link} self-start`}>{copy["founder.invites.view_deal"]}</Link>
       ) : null}
 
       {confirming ? (
@@ -132,6 +136,10 @@ export function FounderInviteView({ view, actions }: Props) {
   const [capacity, setCapacity] = useState(view.state === "ready" ? view.capacity : "available");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
+  // Asked for only when the server says the offer uses a promo code for each creator.
+  const [askPromo, setAskPromo] = useState(false);
+  const [promo, setPromo] = useState("");
+  const [promoError, setPromoError] = useState<string | undefined>(undefined);
   const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "warn" | "error"; text: string; action?: "list" | "retry" } | null>(null);
@@ -166,6 +174,22 @@ export function FounderInviteView({ view, actions }: Props) {
           <Link href="/founder/offers" className={buttonStyles()}>{copy["founder.invite.denied.action"]}</Link>
         </div>
       );
+    case "not_live":
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <Heading>{copy["founder.invite.not_live.title"]}</Heading>
+          <p className="max-w-prose text-body-lg text-ink-soft">{copy["founder.invite.not_live.body"]}</p>
+          <Link href="/founder/offers" className={buttonStyles()}>{copy["founder.invite.denied.action"]}</Link>
+        </div>
+      );
+    case "load_failed":
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <Heading>{copy["founder.invite.load_failed.title"]}</Heading>
+          <p className="max-w-prose text-body-lg text-ink-soft">{copy["founder.invite.load_failed.body"]}</p>
+          <Button variant="secondary" onClick={() => window.location.reload()}>{copy["founder.invite.error.action"]}</Button>
+        </div>
+      );
     case "ready":
       break;
   }
@@ -186,15 +210,21 @@ export function FounderInviteView({ view, actions }: Props) {
       emailInput.current?.focus();
       return;
     }
+    if (askPromo && promo.trim() === "") {
+      setPromoError(copy["founder.invite.promo.required"]);
+      return;
+    }
+    setPromoError(undefined);
     setBanner(null);
     attempts.current += 1;
     setSending(true);
     try {
-      const result = await actions.create({ email: trimmed, note: note.trim() === "" ? null : note.trim() });
+      const result = await actions.create({ email: trimmed, note: note.trim() === "" ? null : note.trim(), ...(askPromo ? { promoCode: promo.trim() } : {}) });
       if (result.ok) {
         upsert(result.invite);
         setEmail("");
         setNote("");
+        setPromo("");
         setTouched(false);
         const sent = result.invite.delivery === "sent";
         setBanner(
@@ -204,6 +234,13 @@ export function FounderInviteView({ view, actions }: Props) {
         );
       } else if (result.reason === "duplicate") setBanner({ tone: "warn", text: copy["founder.invite.duplicate"], action: "list" });
       else if (result.reason === "no_capacity") setCapacity("none");
+      else if (result.reason === "needs_promo") {
+        setAskPromo(true);
+        setPromoError(copy["founder.invite.promo.required"]);
+      } else if (result.reason === "invalid_promo") {
+        setAskPromo(true);
+        setPromoError(result.message);
+      } else if (result.reason === "not_live") setBanner({ tone: "warn", text: copy["founder.invite.not_live.title"] });
       else if (result.reason === "invalid_email") emailInput.current?.focus();
       else setBanner({ tone: "error", text: copy["founder.invite.error"], action: "retry" });
     } catch {
@@ -264,6 +301,23 @@ export function FounderInviteView({ view, actions }: Props) {
                   />
                 )}
               </FormField>
+              {askPromo ? (
+                <FormField label={copy["founder.invite.promo"]} helper={copy["founder.invite.promo.helper"]} error={promoError} disabled={sending}>
+                  {(control) => (
+                    <Input
+                      id={control.id}
+                      name="promoCode"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      value={promo}
+                      onChange={(event) => setPromo(event.target.value)}
+                      invalid={control.invalid}
+                      disabled={control.disabled}
+                      aria-describedby={control["aria-describedby"]}
+                    />
+                  )}
+                </FormField>
+              ) : null}
               {banner ? (
                 <InlineNotice
                   tone={banner.tone}
@@ -287,9 +341,9 @@ export function FounderInviteView({ view, actions }: Props) {
 
         <Card>
           <CardTitle as="h2">{copy["founder.invite.summary"]}</CardTitle>
-          <p className="mt-1 text-body text-ink-soft">{offer.offerTitle}</p>
+          {offer.offerTitle ? <p className="mt-1 text-body text-ink-soft">{offer.offerTitle}</p> : null}
           <div className="mt-2">
-            <TermsBlock terms={offer.terms} deliverables={offer.deliverables} usageRights={offer.usageRights} paymentDays={offer.paymentDays} deliverableType={offer.deliverableType} />
+            <OfferTermsSummary offer={offer} />
           </div>
           <Link href="/founder/offers" className={`${link} mt-2`}>{copy["founder.invite.edit"]}</Link>
         </Card>

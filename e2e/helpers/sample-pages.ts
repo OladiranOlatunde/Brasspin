@@ -33,8 +33,8 @@ const SCENARIOS = ["busy", "waiting", "quiet", "first"];
 // Review-aid states (src/app/preview): the pricing, creator invite and founder invite screens. They exist only outside
 // production, like the link-page previews.
 const PRICING_STATES = ["pilot", "ready", "annual-sold-out", "owned", "loading", "unknown", "error", "denied"];
-const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "sign-in-sent", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "loading"];
-const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"];
+const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "load-failed", "needs-profile", "loading"];
+const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "not-live", "load-failed", "loading", "denied"];
 
 // The receipt screens (src/components/receipts/mock-receipts.ts keeps the matching list; a test holds them together).
 export const RECEIPT_STATES = [

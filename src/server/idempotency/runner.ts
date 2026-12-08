@@ -6,6 +6,7 @@ import {
 } from "@/config/constants";
 import { canonicalJson } from "@/server/domain/canonical-json";
 import { errorResponse } from "@/server/http/error-response";
+import type { BodySeal } from "@/server/idempotency/body-seal";
 import type { IdempotencyStore } from "@/server/idempotency/store";
 
 // Idempotency-Key for publish, accept and the statement POSTs (OQ-56 approved, ADR-016 2.3, PRD
@@ -27,6 +28,12 @@ export type IdempotentCall = {
   request: Request;
   requestId: string;
   required: boolean;
+  // The route part of the key. Defaults to the request path. A route whose path carries a credential (an invite
+  // token) must pass a label without it, or the credential is stored in the key.
+  routeScope?: string;
+  // When set, the stored response body is sealed and opened again on replay, so a response that carries a
+  // credential is never stored as plain text. Replays still return the original body.
+  seal?: BodySeal;
 };
 
 export type IdempotencyRunner = (call: IdempotentCall, run: () => Promise<Response>) => Promise<Response>;
@@ -63,7 +70,7 @@ export function hashRequestBody(text: string): string {
 }
 
 export function createIdempotencyRunner(deps: IdempotencyDeps): IdempotencyRunner {
-  return async ({ userId, request, requestId, required }, run) => {
+  return async ({ userId, request, requestId, required, routeScope, seal }, run) => {
     const key = request.headers.get(IDEMPOTENCY_HEADER);
     if (key === null) {
       if (required) return refuse(requestId, "required", "Send an Idempotency-Key header with this request.");
@@ -77,7 +84,7 @@ export function createIdempotencyRunner(deps: IdempotencyDeps): IdempotencyRunne
       );
     }
 
-    const scope = { userId, route: new URL(request.url).pathname, key };
+    const scope = { userId, route: routeScope ?? new URL(request.url).pathname, key };
     const requestHash = hashRequestBody(await request.clone().text());
     const now = deps.now();
 
@@ -95,7 +102,12 @@ export function createIdempotencyRunner(deps: IdempotencyDeps): IdempotencyRunne
         return refuse(requestId, "key_reused", "This Idempotency-Key was already used with a different request body.");
       }
       if (existing.status === "completed" && existing.response) {
-        return new Response(existing.response.body, {
+        const replayBody = seal ? seal.open(existing.response.body) : existing.response.body;
+        // Sealed under a key we no longer hold: the answer cannot be given again. Say so, never guess.
+        if (replayBody === null) {
+          return refuse(requestId, "unreplayable", "This request was already processed, but its first answer can no longer be repeated. Check before sending it again.", "state_conflict");
+        }
+        return new Response(replayBody, {
           status: existing.response.status,
           headers: {
             "content-type": existing.response.contentType,
@@ -124,7 +136,7 @@ export function createIdempotencyRunner(deps: IdempotencyDeps): IdempotencyRunne
       try {
         await deps.store.complete(scope, requestHash, {
           status: response.status,
-          body: await response.clone().text(),
+          body: seal ? seal.seal(await response.clone().text()) : await response.clone().text(),
           contentType: response.headers.get("content-type") ?? "application/json",
         });
       } catch (error) {

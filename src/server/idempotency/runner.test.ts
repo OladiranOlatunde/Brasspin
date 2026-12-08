@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { IDEMPOTENCY_IN_FLIGHT_SECONDS, IDEMPOTENCY_KEY_TTL_HOURS } from "@/config/constants";
+import { createBodySeal } from "@/server/idempotency/body-seal";
 import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
 import { createIdempotencyRunner, hashRequestBody } from "@/server/idempotency/runner";
 
@@ -289,5 +290,41 @@ describe("hashRequestBody", () => {
   it("hashes text that is not JSON as it is", () => {
     expect(hashRequestBody("not json")).not.toBe(hashRequestBody("not json "));
     expect(hashRequestBody("")).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("Idempotency-Key: a response that carries a credential (B-1)", () => {
+  const PRIVATE = JSON.stringify({ private_link_path: "/invite/SECRETTOKENSECRETTOKENSECRETTOKENSECRETTOK" });
+  const withLink = () => new Response(PRIVATE, { status: 201, headers: { "content-type": "application/json" } });
+
+  it("stores the response sealed, never as plain text, and still replays the original body", async () => {
+    const { runner, store } = setup();
+    const seal = createBodySeal(["runner", "seal", "value"].join("-").padEnd(32, "x"));
+    const first = await runner({ ...call(request("/api/v1/x", {})), seal }, async () => withLink());
+    expect(await first.text()).toBe(PRIVATE);
+    const stored = [...store.rows.values()].map((row) => row.response?.body ?? "").join("|");
+    expect(stored).not.toContain("SECRETTOKEN");
+    expect(stored).not.toContain("private_link_path");
+
+    const run = vi.fn(async () => withLink());
+    const replay = await runner({ ...call(request("/api/v1/x", {})), seal }, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(await replay.text()).toBe(PRIVATE);
+    expect(replay.headers.get("idempotent-replayed")).toBe("true");
+  });
+
+  it("refuses to guess when the stored body can no longer be opened (secret changed)", async () => {
+    const { runner } = setup();
+    await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal(["old", "test", "value"].join("-").padEnd(32, "x")) }, async () => withLink());
+    const replay = await runner({ ...call(request("/api/v1/x", {})), seal: createBodySeal(["new", "test", "value"].join("-").padEnd(32, "x")) }, async () => withLink());
+    expect(replay.status).toBe(409);
+    expect(await replay.text()).not.toContain("SECRETTOKEN");
+  });
+
+  it("keys the claim by the given route scope, not by a path that carries a token", async () => {
+    const { runner, store } = setup();
+    await runner({ ...call(request("/api/v1/invites/TOKENINPATHTOKENINPATH/accept", {})), routeScope: "/api/v1/invites/accept/abc123" }, async () => created("a"));
+    expect([...store.rows.keys()].join("|")).not.toContain("TOKENINPATH");
+    expect([...store.rows.keys()].join("|")).toContain("/api/v1/invites/accept/abc123");
   });
 });

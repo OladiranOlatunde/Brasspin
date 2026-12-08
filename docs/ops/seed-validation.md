@@ -31,3 +31,16 @@ Environment: PostgreSQL 16 (Debian package, local cluster), an empty database, m
 ## What needs deciding
 
 - Make the seed work on plain Postgres by using the `pg` package (already an approved dev dependency) and print the real error in development. That is a change to a script and a lockfile check, so Backend owns it. Or document the seed as Neon-only. Nothing was changed here.
+
+
+## Seed on plain Postgres (7 December 2026, B-0)
+
+`scripts/seed.ts` now uses a `pg` client and one real transaction (begin, five inserts, commit; rollback on error). In development it prints the real error name and message, never the URL. It still refuses to run unless `NODE_ENV=development` and `SEED_CONFIRM_DATABASE_URL` equals `DATABASE_URL`.
+
+Run it against an empty local Postgres with the migrations applied:
+
+```bash
+NODE_ENV=development DATABASE_URL=postgres://postgres:pw@localhost:5432/brasspin_dev SEED_CONFIRM_DATABASE_URL=postgres://postgres:pw@localhost:5432/brasspin_dev node --experimental-strip-types scripts/seed.ts
+```
+
+Observed on 7 December 2026 (PostgreSQL 16, empty database, migrations `0000` onward applied with `psql`): run 1 exit 0, counts users 2, startups 1, creators 1, offers 1; run 2 exit 0, counts unchanged; a wrong `SEED_CONFIRM_DATABASE_URL` exits 1 with "Explicit development database confirmation required". Not tested: a run as the `bp_app` role, and CI does not run the seed.
