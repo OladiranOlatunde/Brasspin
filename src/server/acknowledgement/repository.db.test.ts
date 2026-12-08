@@ -104,7 +104,7 @@ async function snapshot(dealId: string) {
 }
 
 describe("acknowledge (SQL as bp_app)", () => {
-  it("paid_marked becomes completed with one creator_acknowledged row and one audit row, no receipt, no email", async () => {
+  it("paid_marked becomes completed with one creator_acknowledged row and one audit row, one receipt, no email", async () => {
     const { dealId } = await seedDeal({ paidAt: new Date(NOW.getTime() - DAY) });
     const result = await service(NOW).acknowledge(CREATOR_USER, dealId, "req-ack");
     expect(result).toEqual({ ok: true, value: { deal_id: dealId, status: "completed" } });
@@ -114,7 +114,7 @@ describe("acknowledge (SQL as bp_app)", () => {
       status: "completed",
       confirmations: [{ kind: "creator_acknowledged", reason: null, actor: CREATOR_USER }],
       audits: 1,
-      receipts: 0,
+      receipts: 1,
       mails: 0,
     });
     const audit = await owner.client.query("select actor_kind, actor_user_id, action, before, after, request_id from audit_log where entity_id = $1", [dealId]);
@@ -141,7 +141,7 @@ describe("acknowledge (SQL as bp_app)", () => {
 
   it("the repository itself refuses a deal at the edge (the SQL is the gate, not the service check)", async () => {
     const { dealId } = await seedDeal({ paidAt: new Date(NOW.getTime() - WINDOW_MS) });
-    const base = { dealId, from: "paid_marked", to: "completed", kind: "creator_acknowledged" as const, reason: null, note: null, actorUserId: CREATOR_USER, now: NOW, requestId: "r", notifySupportEmail: null };
+    const base = { dealId, from: "paid_marked", to: "completed", kind: "creator_acknowledged" as const, reason: null, note: null, actorUserId: CREATOR_USER, now: NOW, requestId: "r", notifySupportEmail: null, receipt: null };
     expect(await repo().resolve({ ...base, cutoff: windowCutoff(NOW) })).toBe(false);
     expect(await repo().resolve({ ...base, cutoff: new Date(windowCutoff(NOW).getTime() - 1) })).toBe(true);
   });
@@ -312,7 +312,7 @@ describe("race: acknowledge, dispute and the tick for the same deal (real Postgr
       expect(winners, `deal ${i}`).toBe(1);
       expect(state.confirmations).toHaveLength(1);
       expect(state.audits).toBe(1);
-      expect(state.receipts).toBe(0);
+      expect(state.receipts).toBe(state.status === "completed" ? 1 : 0);
       expect(state.mails).toBe(state.status === "disputed" ? 3 : 0);
       expect(Object.keys(tally)).toContain(state.status);
       tally[state.status as keyof typeof tally] += 1;

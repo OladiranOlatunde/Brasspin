@@ -56,6 +56,18 @@ async function seedDeal(options: { confirmBy: Date; status?: string; offerStatus
      values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, 14, 14, 'wrapper', $10)`,
     [dealId, offerId, applicationId, makeStartup().id, CREATOR, options.status ?? "awaiting_confirmation", JSON.stringify(frozen.snapshot), frozen.hash, frozen.canonVersion, options.confirmBy],
   );
+  if (options.status === "disputed") {
+    const settlementId = id();
+    await owner.client.query(
+      `insert into settlements (id, deal_id, version, terms_hash, inputs, inputs_hash, lines, base_cents, bonus_cents, total_cents)
+       values ($1, $2, 1, $3, '{}'::jsonb, 'h', '[]'::jsonb, 5000, 0, 5000)`,
+      [settlementId, dealId, frozen.hash],
+    );
+    await owner.client.query(
+      "insert into payment_confirmations (settlement_id, kind, actor_user_id, method, reference, amount_cents) values ($1, 'founder_marked_paid', $2, 'wise', 'ref-1', 5000)",
+      [settlementId, USER_A],
+    );
+  }
   return { offerId, dealId };
 }
 

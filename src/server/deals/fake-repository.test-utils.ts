@@ -1,3 +1,4 @@
+import type { ReceiptBasis } from "@/server/domain/receipt";
 import { UniqueViolation } from "@/server/offers/repository";
 import type {
   ConfirmChange,
@@ -75,9 +76,17 @@ export class FakeDealRepository implements DealRepository {
     return expired;
   }
 
+  receipts: { dealId: string; payload: unknown }[] = [];
+  basis: ReceiptBasis | null = null;
+
+  async findReceiptBasis(dealId: string): Promise<ReceiptBasis | null> {
+    return this.basis && this.basis.dealId === dealId ? this.basis : null;
+  }
+
   async resolveDispute(change: ResolveDisputeChange): Promise<boolean> {
     const deal = this.deals.get(change.dealId);
     if (!deal || deal.status !== change.from) return false;
+    if (change.receipt) this.receipts.push({ dealId: change.dealId, payload: change.receipt.payload });
     this.deals.set(change.dealId, { ...deal, status: change.to });
     this.audit.push({ action: "deal.resolve_dispute", entityId: change.dealId, actorUserId: change.actorUserId });
     return true;

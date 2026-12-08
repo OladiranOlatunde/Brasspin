@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { creators, deals, startups } from "@/db/schema";
+import { loadReceiptBasis, markedPaidStillFor, receiptCte } from "@/server/receipts/sql";
 import type {
   AcknowledgementRepository,
   DealForAcknowledgement,
@@ -48,6 +49,8 @@ export function createDrizzleAcknowledgementRepository(db: Database): Acknowledg
       return { ...row, paidMarkedAt: row.paidMarkedAt === null ? null : new Date(row.paidMarkedAt) };
     },
 
+    findReceiptBasis: (dealId: string) => loadReceiptBasis(db, dealId),
+
     async resolve(change: ResolveChange): Promise<boolean> {
       const action = change.kind === "creator_acknowledged" ? "deal.acknowledge" : "deal.dispute";
       const result = await db.execute(sql`
@@ -56,6 +59,7 @@ export function createDrizzleAcknowledgementRepository(db: Database): Acknowledg
           where d.id = ${change.dealId}::uuid
             and d.status = ${change.from}
             and exists (select 1 from (${MARKED_PAID}) mp where mp.created_at > ${iso(change.cutoff)}::timestamptz)
+            and ${change.receipt ? markedPaidStillFor(sql`d.id`, change.receipt) : sql`true`}
           returning d.id
         ),
         confirmation as (
@@ -74,6 +78,7 @@ export function createDrizzleAcknowledgementRepository(db: Database): Acknowledg
                  ${change.requestId}
           from moved, confirmation
         ),
+        ${change.receipt ? sql`${receiptCte("moved", change.receipt)},` : sql``}
         counted as (
           insert into reliability_events (subject_type, subject_id, kind, deal_id)
           select 'founder', s.owner_user_id, 'dispute_raised', moved.id
