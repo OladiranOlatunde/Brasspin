@@ -1,4 +1,4 @@
-# Results and ingest UI (PR #PR_NUMBER)
+# Results and ingest UI (PR #162)
 
 **Lane:** frontend · **Date:** 2026-12-08 · **Branch:** frontend/results-ingest · **Base:** main
 
