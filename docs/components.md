@@ -31,6 +31,24 @@ Copy for these components lives in `src/components/copy` (interim home: the fron
 | `FounderPostList` | Every logged post with its platform, link and where the "is it live" answer came from. | no posts, live, not live, check could not answer, check pending, reported by creator | `founder-post-list.test.tsx`, `post-verdict.test.ts` |
 | `EvidenceLabel` (extended) | Gains `not_live`, `pending` and `unchecked` beside `live` and `reported`. Only a YouTube post with a verdict is ever "Live on YouTube". | live, not live, pending, unchecked, reported | `deliverables.render.test.tsx`, `founder-post-list.test.tsx` |
 
+## Results (`src/components/results`)
+
+Built against a PROPOSED contract (`results-contract.ts`, zod) that Backend 2 has not confirmed. The pages call the proposed routes and show the error state until they exist.
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `ResultsView` (client) | Campaign results (FES-001 17.6): cost per signup first, six levels each with a source line, lower-bound note, leak finder, compare table, Mark winner, notes, rebook link. Only a verified YouTube API count is called a platform number. | ready, winner marked, no signups, measuring (empty), loading, error, denied, expired, offline, saving, save failed | `results.render.test.tsx`, `results-model.test.ts` |
+| `ResultsLive` (client) | Reads results through an injected client (default: the proposed routes) and renders `ResultsView`. | loading, error with retry, denied, expired, ready | `results.render.test.tsx`, `results-api.test.ts` |
+| `ResultsPreview` (client) | Review-aid wrapper with sample actions that change nothing. | n/a | n/a |
+
+## Measurement (`src/components/measurement`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `IngestView` (client) | Measurement setup (FES-001 17.10, PRD S-13): public-key snippet with copy, allowed domains, Check installation / Check again, events counted and events turned away with reasons. | not connected, waiting for first event, verified, verified with dropped events, snippet unavailable, loading, error, denied, expired, offline, checking, check not seen, check seen, check failed | `ingest.render.test.tsx` |
+| `IngestLive` (client) | Reads the measurement status through an injected client and renders `IngestView`. | loading, error with retry, denied, ready | `ingest.render.test.tsx`, `results-api.test.ts` |
+| `IngestPreview` (client) | Review-aid wrapper whose check answers "not seen" once, then "seen". | n/a | n/a |
+
 ## Routes added with them
 
-`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`.
+`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), `/founder/results` (index), `/founder/results/[offerId]`, `/founder/measurement`, and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`, `/preview/results/[state]`, `/preview/measurement/[state]`.
