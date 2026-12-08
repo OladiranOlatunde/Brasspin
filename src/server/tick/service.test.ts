@@ -99,6 +99,7 @@ describe("tick service", () => {
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
       { step: "offer_expiry", status: "done", count: 1 },
+      { step: "acknowledgement_window", status: "done", count: 0 },
     ]);
     expect(report.complete).toBe(true);
     expect(report.started_at).toBe(NOW.toISOString());
@@ -165,7 +166,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
