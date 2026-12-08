@@ -78,6 +78,13 @@
       "when": 1796527930825,
       "tag": "0010_passes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796706000705,
+      "tag": "0011_outbox_failure_class",
+      "breakpoints": true
     }
   ]
 }
