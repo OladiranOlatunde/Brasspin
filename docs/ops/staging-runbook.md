@@ -92,5 +92,30 @@ Follow `docs/ops/polar-setup.md` section 6. That file lists the exact products a
 | Webhook URL registered and test delivery result | |
 | Sandbox test 1 to 6 results | |
 
+## Founder inputs still missing (8 December 2026)
+
+Nothing in steps 1 to 6 can start without these. Each is a thing only the founder can create or approve.
+
+| # | Input | Needed for | Status |
+|---|---|---|---|
+| 1 | Render account (billing on) | Steps 1 to 4: database, web service, tick cron, backup cron | MISSING |
+| 2 | Cloudflare R2: account endpoint (`https://<account>.r2.cloudflarestorage.com`), one private bucket, one token scoped to that bucket (access key id and secret) | Step 4 and S.13 restore drill | MISSING |
+| 3 | `BACKUP_DATABASE_URL`: a read-only Postgres role (`GRANT pg_read_all_data`) on the staging database | Step 4 | MISSING until the database in step 1 exists |
+| 4 | Polar sandbox: Campaign Pass and Founding Annual Pass products created, plus the sandbox access token and webhook secret | Step 6, and Backend 2's webhook check | MISSING |
+| 5 | `bp_system`: a second database login for row-level security, with its own password, and `DATABASE_SYSTEM_URL` set on the web service (ADR-042) | RLS slice 1b | PENDING founder OK; do not create it yet |
+| 6 | A machine with k6 in the US and one in the EU | Step 5 | MISSING (no k6 in the agent environment) |
+| 7 | App secrets set in the Render dashboard (every `sync: false` key in `render.example.yaml`; generate each with `openssl rand -base64 32`) | Step 2 | MISSING |
+
+## What was measured here on 8 December 2026 (local PostgreSQL 16, main at b22e0de)
+
+| Check | Result |
+|---|---|
+| `pnpm db:migrate` on an empty database | Applied cleanly. 12 migrations recorded (0000 to 0011), 41 tables in `public`. |
+| `BACKUP_DRY_RUN=1 bash ops/backup/weekly-backup.sh` | Wrote a 115,102-byte custom-format dump. `pg_restore --list` shows 42 table-data entries. |
+| Restore into a clean database with `pg_restore --no-owner` | Ran with no errors. 41 tables restored, `users` count 2 (matches the 2 rows inserted), `offers` 0. Whole backup plus restore took 1 second on an almost empty database; this says nothing about RTO on real data. |
+| Reachability from the agent environment | `registry.npmjs.org` answers 200. `api.render.com`, `dashboard.render.com`, `sandbox-api.polar.sh`, `api.cloudflare.com` give no response (proxy blocks them), so no vendor step can be run from here. |
+
+NOT RUN: anything on Render, the R2 upload, k6 (no binary), the Polar sandbox, Lighthouse, DNS checks.
+
 ## After the steps
 Report each filled table to the Architect so the matching rows in `docs/architecture/go-no-go-2026-12-14.md` (H-01, H-02, H-03, S-13) can move to MET with this evidence.
