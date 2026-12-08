@@ -54,8 +54,8 @@ const signinLinkAccepted = () =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 
-const failure = (result: ServiceFailure, requestId: string) =>
-  errorResponse({ code: result.code as ApiErrorCode, message: result.message, details: result.details, extra: result.extra, requestId });
+const failure = (result: ServiceFailure, requestId: string, headers?: Record<string, string>) =>
+  errorResponse({ code: result.code as ApiErrorCode, message: result.message, details: result.details, extra: result.extra, headers, requestId });
 
 const tooMany = (retryAfterSeconds: number, requestId: string) =>
   errorResponse({
@@ -172,7 +172,8 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
       if (limited) return limited;
       // A signed-in creator who already accepted gets a pointer to the deal; nobody else learns anything more.
       const result = await deps.service.viewInvite(token, await deps.getUserId(request));
-      return result.ok ? json(200, result.value, TOKEN_HEADERS) : failure(result, requestId);
+      // The not-open answer carries the same two headers as the open one: the URL holds the credential either way.
+      return result.ok ? json(200, result.value, TOKEN_HEADERS) : failure(result, requestId, TOKEN_HEADERS);
     },
 
     // POST /api/v1/invites/{token}/accept
@@ -248,7 +249,8 @@ export function createInviteHandlers(deps: InviteHandlerDeps) {
     const bad = await noBody(request, requestId);
     if (bad) return bad;
     const result = kind === "decline" ? await deps.service.declineInvite(token, requestId) : await deps.service.stopInvites(token, requestId);
-    return result.ok ? json(200, result.value, TOKEN_HEADERS) : failure(result, requestId);
+    // The not-open answer carries the same two headers as the open one: the URL holds the credential either way.
+      return result.ok ? json(200, result.value, TOKEN_HEADERS) : failure(result, requestId, TOKEN_HEADERS);
   }
 }
 
