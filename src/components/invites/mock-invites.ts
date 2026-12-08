@@ -27,6 +27,7 @@ export const SAMPLE_PREVIEW: InvitePreview = {
 export const MOCK_ACCEPT_STATES = [
   "signed-in",
   "signed-out",
+  "sign-in-sent",
   "wrong-account",
   "accepted",
   "already-accepted",
@@ -49,6 +50,8 @@ export function findMockAccept(state: string): AcceptView | null {
       return { state: "valid", preview, session: "signed_in" };
     case "signed-out":
       return { state: "valid", preview, session: "signed_out" };
+    case "sign-in-sent":
+      return { state: "sign_in_sent", preview };
     case "wrong-account":
       return { state: "valid", preview, session: "wrong_account" };
     case "accepted":
@@ -84,6 +87,7 @@ export const sampleAcceptActions: AcceptActions = {
   accept: async () => ({ ok: true, dealHref: "/creator/deals" }),
   decline: async () => ({ ok: true }),
   signInHref: "/sign-in",
+  requestSignInLink: async () => ({ ok: true }),
 };
 
 // The "needs-profile" sample: the first press asks for a name and the 18+ line, the second goes through.

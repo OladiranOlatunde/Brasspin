@@ -78,7 +78,13 @@ export const INVITES_COPY = {
   "invite.offline": "You're offline. Reconnect to accept this invite.", // spec
   "invite.changed": "This invite is no longer current. Ask the founder for a new link.", // spec
   "invite.signin.title": "Sign in to accept this invite", // unworded
-  "invite.signin.action": "Sign in to accept", // unworded: the spec button sends a link, which needs an endpoint the server does not have
+  "invite.signin.action": "Email me a sign-in link", // unworded
+  "invite.signin.busy": "Sending...", // unworded
+  "invite.signin.error": "We couldn't send the link. Check your connection and try again.", // unworded
+  "invite.signin.sent.title": "Check your email", // unworded
+  "invite.signin.sent.body": "If you can sign in with {masked}, a link is on its way. Open it to come back to this invitation.", // unworded
+  "invite.signin.sent.bodyPlain": "If you can sign in with the address this invitation was sent to, a link is on its way. Open it to come back to this invitation.", // unworded
+  "invite.signin.sent.again": "Send it again", // unworded
   "invite.signin.hint": "Sign in with the address this invitation was sent to: {masked}.", // unworded
 
   // ---- the founder's screen ----
