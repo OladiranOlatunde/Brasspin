@@ -15,7 +15,7 @@ const initial: StatementVersion = {
   totalCents: 75000,
   lines: [
     { label: "Approved deliverables", detail: "3 of 3 videos · base", cents: 50000 },
-    { label: "Verified views bonus", detail: "Best deliverable reached 250,000 views", cents: 25000 },
+    { label: "Verified views bonus", detail: "Highest-viewed deliverable reached 250,000 views", cents: 25000 },
     { label: "Bonus cap applied", detail: "No adjustment", cents: 0 },
   ],
 };
