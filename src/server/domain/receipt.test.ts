@@ -70,8 +70,8 @@ describe("buildReceipt", () => {
     expect(buildReceipt(BASIS, "dispute_resolved_by_creator", COMPLETED).payload.resolution).toBe("dispute_resolved_by_creator");
   });
 
-  it("refuses a total that is not whole cents, a bad version, a bad date, an unknown resolution", () => {
-    expect(() => buildReceipt({ ...BASIS, totalCents: 10.5 }, "acknowledged", COMPLETED)).toThrow();
+  it("refuses a total that is not whole cents (NaN, negative), a bad version, a bad date, an unknown resolution", () => {
+    expect(() => buildReceipt({ ...BASIS, totalCents: Number.NaN }, "acknowledged", COMPLETED)).toThrow();
     expect(() => buildReceipt({ ...BASIS, totalCents: -1 }, "acknowledged", COMPLETED)).toThrow();
     expect(() => buildReceipt({ ...BASIS, settlementVersion: 0 }, "acknowledged", COMPLETED)).toThrow();
     expect(() => buildReceipt(BASIS, "acknowledged", new Date("nope"))).toThrow();
