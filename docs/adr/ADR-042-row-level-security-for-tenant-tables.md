@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted design** (founder ruling 4, 7 December 2026: "Not waived. Execute them now."). **Built status: wrapper only.** `withTenant` exists (`src/db/tenant.ts`). No migration, no policy, no system role is built yet. Until the policy PRs merge the database enforces nothing new. |
+| **Status** | **Accepted design** (founder ruling 4, 7 December 2026: "Not waived. Execute them now."). **Built status: wrapper, system role and helpers (migration 0013, `withSystem`, `getSystemDatabase`); no policy and no RLS yet.** `withTenant` is in `src/db/tenant.ts`. The group 1 policies (`deal_invites`, `passes`, `deals`) and the service moves are the next PR (A2). Until it merges the database enforces nothing new. |
 | **Date** | 7 December 2026; amended 8 December 2026 |
 | **Author** | Backend Engineer |
 | **Resolves** | OQ-49 (per-table RLS policy set); Codex review findings on #124 (`deal_invites`) and #126 (`passes`) |

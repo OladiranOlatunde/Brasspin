@@ -130,3 +130,43 @@ describe("R3, R9 and R15 structure", () => {
     expect(structural).toMatch(/CHECK \("rate_limit_counters"\."count" >= 0\)/);
   });
 });
+
+describe("ADR-042 system role migration (bp_system)", () => {
+  const file = files.find((name) => name.includes("rls_system_role_helpers")) ?? "";
+  const text = sql(file).replace(/--.*$/gm, "");
+
+  it("creates bp_system NOLOGIN, NOSUPERUSER and NOBYPASSRLS, guarded so it can run twice, with no password", () => {
+    expect(file).not.toBe("");
+    expect(text).toMatch(/IF NOT EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = 'bp_system'\)/);
+    expect(text).toMatch(/CREATE ROLE bp_system NOLOGIN NOSUPERUSER[^;]*NOBYPASSRLS/);
+    expect(text).not.toMatch(/PASSWORD/i);
+    expect(text).not.toMatch(/\bALTER ROLE\b/i);
+    expect(text).not.toMatch(/DEFAULT PRIVILEGES|TRUNCATE/i);
+  });
+
+  it("links no role to another: no GRANT of a role, no SET ROLE, no INHERIT", () => {
+    expect(text).not.toMatch(/GRANT\s+bp_(app|system)\s+TO/i);
+    expect(text).not.toMatch(/SET\s+ROLE|INHERIT|\bWITH\s+ADMIN\b/i);
+  });
+
+  it("gives bp_system select, insert and update on the three group-one tables only, never delete", () => {
+    const grants = [...text.matchAll(/GRANT\s+([A-Z, ]+)\s+ON\s+([a-z_, ]+)\s+TO\s+bp_system/g)];
+    expect(grants.map((match) => [match[1]?.trim(), match[2]?.trim()])).toEqual([["SELECT, INSERT, UPDATE", "deal_invites, passes, deals"]]);
+  });
+
+  it("makes each identity helper SECURITY DEFINER with a pinned search_path, executable by bp_app only", () => {
+    for (const name of ["app_user_id", "app_startup_id", "app_creator_id"]) {
+      const body = new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\(\\)[^;]*?\\$\\$`, "s").exec(text)?.[0] ?? "";
+      expect(body).toMatch(/SECURITY DEFINER/);
+      expect(body).toMatch(/SET search_path = pg_catalog, public/);
+      expect(body).toMatch(/STABLE/);
+    }
+    expect(text).toMatch(/REVOKE ALL ON FUNCTION public\.app_user_id\(\), public\.app_startup_id\(\), public\.app_creator_id\(\) FROM PUBLIC/);
+    expect(text).toMatch(/GRANT EXECUTE ON FUNCTION[^;]*TO bp_app;/);
+    expect(text).not.toMatch(/GRANT EXECUTE[^;]*bp_system/);
+  });
+
+  it("enables no row-level security and creates no policy in this migration", () => {
+    expect(text).not.toMatch(/ROW LEVEL SECURITY|CREATE POLICY/i);
+  });
+});

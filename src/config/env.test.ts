@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, readAuthEnv, readRateLimitEnv, readReturnToEnv, readTrackingEnv } from "@/config/env";
+import { EnvError, readAuthEnv, readRateLimitEnv, readReturnToEnv, readSystemEnv, readTrackingEnv } from "@/config/env";
 
 const SECRET = "s".repeat(40);
 const VALID = {
@@ -169,6 +169,44 @@ describe("readReturnToEnv", () => {
       expect(error).toBeInstanceOf(EnvError);
       expect((error as EnvError).variables).toEqual(["RETURN_TO_SECRET"]);
       expect((error as EnvError).message).not.toContain("short");
+    }
+  });
+});
+
+describe("readSystemEnv (ADR-042: the bp_system login)", () => {
+  const USER_URL = "postgres://bp_app:pw-user@db.example.com:5432/app";
+  const SYSTEM_URL = "postgres://bp_system:pw-system@db.example.com:5432/app";
+
+  it("returns the system URL", () => {
+    expect(readSystemEnv({ DATABASE_SYSTEM_URL: SYSTEM_URL, DATABASE_URL: USER_URL })).toEqual({ systemDatabaseUrl: SYSTEM_URL });
+  });
+
+  it("fails closed when it is unset or empty, in every NODE_ENV, with no fallback to DATABASE_URL", () => {
+    for (const nodeEnv of ["production", "development", "test"]) {
+      for (const value of [undefined, ""]) {
+        const read = () => readSystemEnv({ DATABASE_SYSTEM_URL: value, DATABASE_URL: USER_URL, NODE_ENV: nodeEnv });
+        expect(read).toThrow(EnvError);
+        try {
+          read();
+        } catch (error) {
+          expect((error as EnvError).variables).toEqual(["DATABASE_SYSTEM_URL"]);
+        }
+      }
+    }
+  });
+
+  it("refuses a system URL identical to DATABASE_URL (it would run system work as the user role)", () => {
+    expect(() => readSystemEnv({ DATABASE_SYSTEM_URL: USER_URL, DATABASE_URL: USER_URL })).toThrow(/must not be the same/);
+  });
+
+  it("names variables only, never a value", () => {
+    for (const source of [{ DATABASE_SYSTEM_URL: "not a url pw-system" }, { DATABASE_SYSTEM_URL: USER_URL, DATABASE_URL: USER_URL }]) {
+      try {
+        readSystemEnv(source);
+      } catch (error) {
+        expect(String((error as Error).message)).not.toContain("pw-");
+        expect(String((error as Error).message)).not.toContain("not a url");
+      }
     }
   });
 });

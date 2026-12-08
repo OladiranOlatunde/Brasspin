@@ -14,6 +14,7 @@ import * as schema from "@/db/schema";
 
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle");
 const APP_ROLE_PASSWORD = "bp_app_test_only";
+const SYSTEM_ROLE_PASSWORD = "bp_system_test_only";
 // Serialises role creation and ALTER ROLE: roles are cluster-wide, databases are not. Advisory
 // locks are scoped to ONE database, so this lock is taken on the shared admin database, never on
 // a per-file test database (a lock taken there is invisible to every other test file).
@@ -69,9 +70,12 @@ export type TestDatabase = {
   owner: () => Promise<Connection>;
   // bp_app, the runtime role (ADR-016). Cannot UPDATE or DELETE the append-only tables.
   app: () => Promise<Connection>;
+  // bp_system, the system login (ADR-042 section 3.2): a separate role, not a member of bp_app.
+  system: () => Promise<Connection>;
   // Connection strings for code that builds its own pool (the application's getDatabase, the middleware).
   ownerUrl: string;
   appUrl: string;
+  systemUrl: string;
   applyMigrations: (from: number, to: number) => Promise<void>;
   drop: () => Promise<void>;
 };
@@ -109,6 +113,10 @@ export async function createTestDatabase(options: { migrate: boolean } = { migra
         if (role.rowCount && !role.rows[0].rolcanlogin) {
           await owner.client.query(`alter role bp_app login password '${APP_ROLE_PASSWORD}'`);
         }
+        const system = await owner.client.query("select rolcanlogin from pg_roles where rolname = 'bp_system'");
+        if (system.rowCount && !system.rows[0].rolcanlogin) {
+          await owner.client.query(`alter role bp_system login password '${SYSTEM_ROLE_PASSWORD}'`);
+        }
       } finally {
         await lock.query("select pg_advisory_unlock($1)", [ROLE_LOCK]);
       }
@@ -124,8 +132,10 @@ export async function createTestDatabase(options: { migrate: boolean } = { migra
     name,
     ownerUrl,
     appUrl: urlFor(name, "bp_app", APP_ROLE_PASSWORD),
+    systemUrl: urlFor(name, "bp_system", SYSTEM_ROLE_PASSWORD),
     owner: () => connect(ownerUrl),
     app: () => connect(urlFor(name, "bp_app", APP_ROLE_PASSWORD)),
+    system: () => connect(urlFor(name, "bp_system", SYSTEM_ROLE_PASSWORD)),
     applyMigrations,
     async drop() {
       const dropper = new Client({ connectionString: adminUrl() });

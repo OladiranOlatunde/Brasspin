@@ -54,6 +54,27 @@ export function readRuntimeEnv(source: Source = process.env): RuntimeEnv {
   return { databaseUrl: parsed.data.DATABASE_URL, appOrigin: new URL(parsed.data.APP_ORIGIN).origin };
 }
 
+export type SystemEnv = { systemDatabaseUrl: string };
+
+const systemSchema = z.object({ DATABASE_SYSTEM_URL: z.url(), DATABASE_URL: z.url().optional() });
+
+// The bp_system login (ADR-042 section 3.2). Required wherever the system path runs, in every environment: there is no
+// fallback to DATABASE_URL, because that would run system work as the user role, so a missing value fails closed.
+// A value equal to DATABASE_URL is refused for the same reason. Names only in the error, never values.
+export function readSystemEnv(source: Source = process.env): SystemEnv {
+  const parsed = systemSchema.safeParse({ DATABASE_SYSTEM_URL: source.DATABASE_SYSTEM_URL, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  if (parsed.data.DATABASE_SYSTEM_URL === parsed.data.DATABASE_URL) {
+    throw new EnvError("DATABASE_SYSTEM_URL must not be the same as DATABASE_URL: the system path needs its own login.", [
+      "DATABASE_SYSTEM_URL",
+    ]);
+  }
+  return { systemDatabaseUrl: parsed.data.DATABASE_SYSTEM_URL };
+}
+
 export type TrackingEnv = { saltSecret: string };
 
 const trackingSchema = z.object({ TRACKING_SALT_SECRET: z.string().min(32) });
