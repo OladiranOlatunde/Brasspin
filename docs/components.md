@@ -31,6 +31,17 @@ Copy for these components lives in `src/components/copy` (interim home: the fron
 | `FounderPostList` | Every logged post with its platform, link and where the "is it live" answer came from. | no posts, live, not live, check could not answer, check pending, reported by creator | `founder-post-list.test.tsx`, `post-verdict.test.ts` |
 | `EvidenceLabel` (extended) | Gains `not_live`, `pending` and `unchecked` beside `live` and `reported`. Only a YouTube post with a verdict is ever "Live on YouTube". | live, not live, pending, unchecked, reported | `deliverables.render.test.tsx`, `founder-post-list.test.tsx` |
 
+## Receipts (`src/components/receipts`)
+
+Built against a proposed contract (`contract.ts`) that Backend has not confirmed. Until the routes exist the real pages show the error state.
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `ReceiptView` (client) | One screen for the private founder and creator receipts and the public `/r/[id]` page. Receipt card, share tools, sharing toggles, feedback. | loading, issued (creator, creator public, founder, founder showing spend), no receipt (unacknowledged, disputed, not settled), public (with amount, without, creator unnamed), withdrawn, not found, signed out, not yours, error, offline | `receipt.render.test.tsx`, `receipt-model.test.ts`, `receipt-api.test.ts` |
+| `ReceiptCard` | The receipt itself: parties, dates, itemised results with their sources, payment record, confirmation, hash line, limitation. No controls. | with and without amount, with and without results, creator named or not, paid on time, late or unknown | `receipt.render.test.tsx` |
+| `ReceiptScreenClient` (client) | Connects `ReceiptView` to the real sharing and feedback routes. | n/a | `receipt-api.test.ts` |
+| `ReceiptPreview` (client) | Review-aid wrapper with sample actions that change nothing. | n/a | `receipt-states.test.ts` |
+
 ## Routes added with them
 
-`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`.
+`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), `/creator/deals/[dealId]/receipt`, `/founder/deals/[dealId]/receipt`, `/r/[id]` (public), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`, `/preview/receipt/[state]`.
