@@ -169,3 +169,23 @@ export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
 export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 // The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
 export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// ---- Event ingest (PRD 10.6.3, 10.8, C-29, C-52; founder ruling 3 of 7 Dec).
+// C-29: a signed event whose timestamp differs from the server clock by more than this, either way, is refused.
+export const PIXEL_CLOCK_SKEW_SECONDS = 300;
+// Ruling 3: the raw body is read with a byte counter and cut off at this size, before any HMAC work.
+export const INGEST_MAX_BODY_BYTES = 64 * 1024;
+// Ruling 3: 600 events per minute per startup. The PRD's C-30 says 120 per site; the founder ruling of 7 Dec
+// (Architect-logged default) governs and is the newer decision. A 429 carries Retry-After.
+export const INGEST_RATE_LIMIT_PER_MINUTE = 600;
+export const INGEST_RATE_WINDOW_MS = 60 * 1000;
+// C-52: the grace for in-window events that arrive late. At ingest it is the oldest `occurred_at` accepted as
+// counted, measured from receipt; the window itself is applied at settlement. Same figure as the statement run's
+// LATE_EVENT_GRACE_HOURS on PR #155: unify the two names after that merges.
+export const INGEST_LATE_EVENT_GRACE_HOURS = 48;
+// PRD 10.8.4: after a secret rotation the old secret keeps verifying for 24 hours.
+export const PIXEL_SECRET_ROTATION_GRACE_HOURS = 24;
+// Header the signed server path carries. The PRD names it X-BD-Signature; the "bp_" prefix rule is for identifiers.
+export const INGEST_SIGNATURE_HEADER = "x-bd-signature";
+// The founder-visible dropped count is summed over this many days.
+export const INGEST_DROPPED_SUMMARY_DAYS = 7;

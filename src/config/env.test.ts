@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EnvError, readAuthEnv, readRateLimitEnv, readReturnToEnv, readTrackingEnv } from "@/config/env";
+import { EnvError, readAuthEnv, readIngestEnv, readRateLimitEnv, readReturnToEnv, readTrackingEnv } from "@/config/env";
 
 const SECRET = "s".repeat(40);
 const VALID = {
@@ -95,6 +96,30 @@ describe("auth env when enabled but incomplete", () => {
       expect(exposed).not.toContain(value);
     }
     expect(exposed).not.toContain("hunter2");
+  });
+});
+
+describe("readIngestEnv", () => {
+  it("returns the key material and the database URL", () => {
+    const source = { PIXEL_SECRET_KEY: "p".repeat(32), DATABASE_URL: "postgres://u:p@localhost:5432/db" };
+    expect(readIngestEnv(source)).toEqual({ secretKey: "p".repeat(32), databaseUrl: source.DATABASE_URL });
+  });
+
+  it("names the variable, never the value, when the key is short or missing", () => {
+    for (const key of [undefined, "", "short-value"]) {
+      try {
+        readIngestEnv({ PIXEL_SECRET_KEY: key, DATABASE_URL: "postgres://u:p@localhost:5432/db" });
+        throw new Error("expected an EnvError");
+      } catch (error) {
+        expect(error).toBeInstanceOf(EnvError);
+        expect((error as EnvError).variables).toEqual(["PIXEL_SECRET_KEY"]);
+        expect((error as EnvError).message).not.toContain("short-value");
+      }
+    }
+  });
+
+  it("is documented in .env.example", () => {
+    expect(readFileSync(".env.example", "utf8")).toMatch(/^PIXEL_SECRET_KEY=$/m);
   });
 });
 
