@@ -33,6 +33,7 @@ const PROTECTION: Record<string, string> = {
   "v1/deliverables/[deliverableId]/resubmit": "origin+key?",
   "v1/invites/[token]/accept": "origin+key",
   "v1/invites/[token]/decline": "origin+token",
+  "v1/invites/[token]/signin-link": "origin+token",
   "v1/invites/[token]/stop": "origin+token",
   "v1/offers": "origin+key?",
   "v1/operator/passes": "secret",
