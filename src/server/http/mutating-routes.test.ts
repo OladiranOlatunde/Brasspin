@@ -21,6 +21,7 @@ const PROTECTION: Record<string, string> = {
   "v1/applications/[applicationId]/decline": "origin+key?",
   "v1/auth/[...nextauth]": "authjs",
   "v1/deals/[dealId]/confirm": "origin+key?",
+  "v1/deals/[dealId]/statement/mark-paid": "origin+key",
   "v1/deliverables/[deliverableId]/approve": "origin+key?",
   "v1/deliverables/[deliverableId]/draft": "origin+key?",
   "v1/deliverables/[deliverableId]/draft/approve": "origin+key?",

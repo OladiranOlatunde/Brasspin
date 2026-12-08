@@ -767,3 +767,16 @@ Logged in `docs/handover/2026-12-07-backend-1-statement-run.md`. Founder: overru
 - **OQ-S7. Notice templates and keys.** E-14 (founder, on routing) and E-15 (founder and creator, on issue) are queued in `notifications_outbox` with keys `E-14:deal:<id>:v1` and `E-15:deal:<id>:v1:<founder|creator>`; payloads hold ids only (no amounts). The email sender (Backend 2) must map these templates; the E-12 and E-13 mails are not part of this slice.
 - **OQ-S8. Constants.** `LATE_EVENT_GRACE_HOURS = 48` (C-52) and `STATEMENT_REVIEW_DAYS = 3` are in `src/config/constants.ts`.
 - **OQ-S9. `settlements.canon_version`** is written from the deal's `canon_version`; the engine's `inputs_hash` uses canonical JSON v1, the only version that exists.
+
+### Logged defaults: mark paid (Backend 1, 7 December 2026)
+
+Taken without asking, for the founder to overrule. Route: `POST /api/v1/deals/{id}/statement/mark-paid` (the PRD 10.6.4 path), `Idempotency-Key` required (R15).
+
+- `method` is matched without regard to case and stored as `PayPal`, `Wise`, `bank`, `Stripe` or `other` (the PRD example shows lower case `paypal`).
+- `reference` has control characters (Unicode Cc) and invisible format characters (Cf, such as bidi overrides and zero-width spaces) removed, then trimmed, then must be 1 to 100 characters (counted as code points). Markup is kept as given; escaping is the render's job.
+- `amount_cents` is an integer from 1 to 2,147,483,647 (the column is a 4-byte integer). Zero is refused: marking nothing paid is not a payment. The amount is recorded as given; a difference from the statement total is stored, not corrected (ruling 2).
+- Rate limit: 30 attempts per founder per hour (`MARK_PAID_PER_FOUNDER_PER_HOUR`).
+- The confirmation is written against the newest statement version. A deal in `statement_issued` with no statement row is refused with 409.
+- A second submit (different key) finds the deal already `paid_marked` and answers 409; nothing is written. The creator of the deal gets 403, anyone else 404.
+- The creator notice is E-16, template `payment.marked_paid`, key `E-16:deal:<id>:v<statement version>`. It carries method, amount and statement total, never the reference.
+- The write is one SQL statement (CTE) because the production driver (neon-http) has no interactive transactions. If the pool driver (#139) lands, this can become a transaction with no change in behaviour.

@@ -176,3 +176,6 @@ export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
 export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 // The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
 export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
+export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;
