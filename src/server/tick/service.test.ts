@@ -3,6 +3,7 @@ import { APPLICATION_AUTO_CLOSE_DAYS, LISTING_EXTENSION_DAYS, TICK_BUDGET_MS, YO
 import { FakeDealRepository } from "@/server/deals/fake-repository.test-utils";
 import { FakeDeliverableRepository } from "@/server/deliverables/fake-repository.test-utils";
 import type { TickRepository } from "@/server/tick/repository";
+import type { MeasuringStart } from "@/server/measuring/run";
 import type { StatementRun } from "@/server/statements/run";
 import { createTickService } from "@/server/tick/service";
 import type { LiveCheckDeps } from "@/server/youtube/live-check";
@@ -20,6 +21,7 @@ function build(
   liveCheck?: LiveCheckDeps,
   budgetMs = 1000,
   statements?: StatementRun,
+  measuring?: MeasuringStart,
 ) {
   const calls: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -54,6 +56,7 @@ function build(
     deliverables,
     passes,
     statements,
+    measuring,
     clock: { now: () => NOW, elapsedMs: elapsed },
     newRequestId: () => "tick-req",
     applicationsEnabled,
@@ -90,6 +93,7 @@ describe("tick service", () => {
       { step: "invite_expiry", status: "done", count: 0 },
       { step: "pass_reconcile", status: "done", count: 0 },
       { step: "extension_auto_grant", status: "done", count: 0 },
+      { step: "start_measuring", status: "done", count: 0 },
       { step: "statement_run", status: "done", count: 0 },
       { step: "statement_review_deadline", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
@@ -161,7 +165,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
@@ -186,6 +190,38 @@ describe("tick: pass_reconcile", () => {
     expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
     const withPasses = build({}, () => 0, undefined, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
     expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
+  });
+});
+
+describe("tick: start_measuring", () => {
+  it("reports how many deals moved, runs before the statement run, and a failure is named by code only", async () => {
+    const order: string[] = [];
+    const measuring: MeasuringStart = {
+      async run(input) {
+        order.push(`measuring:${input.requestId}:${input.limit}`);
+        return 3;
+      },
+    };
+    const statements: StatementRun = {
+      async run() {
+        order.push("statements");
+        return { lapsed: 0, routed: 0, issued: 0, blocked: 0 };
+      },
+    };
+    const ok = build({}, () => 0, undefined, undefined, undefined, undefined, 1000, statements, measuring);
+    const report = await ok.service.run();
+    expect(report.steps.find((s) => s.step === "start_measuring")).toEqual({ step: "start_measuring", status: "done", count: 3 });
+    expect(order.slice(0, 2)).toEqual(["measuring:tick-req:50", "statements"]);
+
+    const failing: MeasuringStart = {
+      async run() {
+        throw Object.assign(new Error("row values"), { name: "DatabaseError", code: "40001" });
+      },
+    };
+    const bad = build({}, () => 0, undefined, undefined, undefined, undefined, 1000, undefined, failing);
+    const failed = await bad.service.run();
+    expect(failed.steps.find((s) => s.step === "start_measuring")).toEqual({ step: "start_measuring", status: "failed", error: { name: "DatabaseError", code: "40001" } });
+    expect(failed.steps.find((s) => s.step === "statement_run")?.status).toBe("done");
   });
 });
 
