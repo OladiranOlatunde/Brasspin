@@ -169,3 +169,15 @@ export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
 export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 // The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
 export const DB_STATEMENT_TIMEOUT_MS = 15_000;
+
+// ---- Pixel script p.js (PRD 10.8.2, C-07).
+// The cookie and localStorage lifetime when the snippet gives no data-window-days. The offer's attribution window
+// is 7, 14 or 30 days (C-07); the script cannot know the deal's value, so the founder's snippet may set it.
+export const PIXEL_ATTRIBUTION_WINDOW_DAYS = 14;
+export const PIXEL_ATTRIBUTION_WINDOW_CHOICES = [7, 14, 30] as const;
+// PRD 10.8.2 target: under 3 KB gzipped.
+export const PIXEL_SCRIPT_MAX_GZIP_BYTES = 3 * 1024;
+// The script URL is the one in every founder's snippet (PRD 10.8.2), so it cannot be versioned and immutable.
+// One hour in browsers and at the edge, then a day of serve-stale while revalidating by ETag.
+export const PIXEL_SCRIPT_MAX_AGE_SECONDS = 3600;
+export const PIXEL_SCRIPT_STALE_WHILE_REVALIDATE_SECONDS = 86_400;
