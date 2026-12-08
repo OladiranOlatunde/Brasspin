@@ -5,9 +5,9 @@ import { auditRow, uniqueViolationOf } from "@/server/offers/repository.drizzle"
 import type { AuditEntry } from "@/server/offers/repository";
 import type { NewStartupRow, StartupChanges, StartupRepository, StartupRow } from "@/server/startups/repository";
 
-// The only module that writes SQL for startups. The driver is neon-http, which has no
-// interactive transactions: `db.batch` and a single statement are how a change and its audit
-// row stay together (PRD 10.5).
+// The only module that writes SQL for startups. The driver is node-postgres (ADR-041):
+// `db.transaction` and a single statement are how a change and its audit row stay together
+// (PRD 10.5).
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, unknown>[] }).rows ?? []);
@@ -23,12 +23,12 @@ export function createDrizzleStartupRepository(db: Database): StartupRepository 
 
     async insertStartup(values: NewStartupRow, audit: AuditEntry): Promise<StartupRow> {
       try {
-        const [inserted] = await db.batch([
-          db.insert(startups).values(values).returning(),
-          db.update(users).set({ isFounder: true }).where(eq(users.id, values.ownerUserId)),
-          db.insert(auditLog).values(auditRow(audit)),
-        ]);
-        const row = inserted[0];
+        const row = await db.transaction(async (tx) => {
+          const [inserted] = await tx.insert(startups).values(values).returning();
+          await tx.update(users).set({ isFounder: true }).where(eq(users.id, values.ownerUserId));
+          await tx.insert(auditLog).values(auditRow(audit));
+          return inserted;
+        });
         if (!row) throw new Error("insert returned no row");
         return row;
       } catch (error) {

@@ -78,6 +78,13 @@
       "when": 1796527930825,
       "tag": "0010_passes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796705988704,
+      "tag": "0011_ingest_rate_and_secret_rotation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,15 @@
 import "server-only";
-import { getSession } from "@/auth";
+import { after } from "next/server";
+import { getSession, handlers as authHandlers } from "@/auth";
+import { requestEmailSignIn } from "@/auth/email-signin";
 import { RATE_LIMIT_RETENTION_HOURS } from "@/config/constants";
-import { EnvError, readInviteEnv, readRateLimitEnv, readRuntimeEnv } from "@/config/env";
+import { EnvError, readInviteEnv, readReturnToEnv, readRateLimitEnv, readRuntimeEnv } from "@/config/env";
 import { getDatabase } from "@/db/client";
 import { errorResponse, newRequestId } from "@/server/http/error-response";
+import { createBodySeal } from "@/server/idempotency/body-seal";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
 import { createIdempotencyStore } from "@/server/idempotency/store.drizzle";
+import { signReturnTo } from "@/server/auth/return-to";
 import { createInviteHandlers, type InviteHandlers } from "@/server/invites/handlers";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { createInviteService } from "@/server/invites/service";
@@ -39,6 +43,7 @@ export async function withInviteHandlers(run: (handlers: InviteHandlers) => Prom
       }),
       getUserId: async () => (await getSession())?.user?.id ?? null,
       appOrigin: env.appOrigin,
+      sealResponse: createBodySeal(invite.hashSecret),
       idempotency: createIdempotencyRunner({
         store: createIdempotencyStore(db),
         now,
@@ -62,6 +67,14 @@ export async function withInviteHandlers(run: (handlers: InviteHandlers) => Prom
           request,
         ),
       hashAddress: (email) => hashInviteeEmail(invite.hashSecret, email),
+      // The callback is a signed return path (ADR-025) built here from the invite path, never from the request.
+      sendSignInLink: ({ email, invitePath }) =>
+        requestEmailSignIn(authHandlers, {
+          appOrigin: env.appOrigin,
+          email,
+          callbackUrl: signReturnTo(invitePath, { secret: readReturnToEnv().secret, now }),
+        }),
+      defer: (work) => after(work),
     });
     return await run(handlers);
   } catch (error) {

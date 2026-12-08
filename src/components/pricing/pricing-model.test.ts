@@ -23,12 +23,12 @@ describe("cardFacts: every figure comes from the server options", () => {
 
 describe("viewFor", () => {
   it("while a policy is missing, purchases are not open, whatever else is true", () => {
-    expect(viewFor({ options, policy: null, maxActiveDealsPerOffer: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("pilot");
+    expect(viewFor({ options, policy: null, annualMaxDeals: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("pilot");
   });
 
   it("with a policy, it is ready; with no annual seats left, it is annual_sold_out", () => {
-    expect(viewFor({ options, policy, maxActiveDealsPerOffer: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("ready");
-    expect(viewFor({ options: passOptions(0), policy, maxActiveDealsPerOffer: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("annual_sold_out");
+    expect(viewFor({ options, policy, annualMaxDeals: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("ready");
+    expect(viewFor({ options: passOptions(0), policy, annualMaxDeals: 10, founderSeats: FOUNDING_ANNUAL_SEATS }).state).toBe("annual_sold_out");
   });
 });
 
@@ -71,5 +71,14 @@ describe("pricingView: the one place /pricing picks its state", () => {
     expect(campaign).toMatchObject({ state: "owned", passName: "Campaign Pass", remaining: "It covers up to 5 deals." });
     const annual = pricingView({ gate: null, seats, active: { kind: "founding_annual", dealLimit: 10, endsOn: "2027-12-07" } });
     expect(annual).toMatchObject({ state: "owned", passName: "Founding Annual Pass", remaining: "It runs until Tue 7 Dec 2027." });
+  });
+});
+
+describe("pricing copy promises nothing beyond the sold pass", () => {
+  it("has no second-year price, renewal, unlimited, timer or comp-pass wording", async () => {
+    const { PRICING_COPY } = await import("@/components/copy/pricing");
+    for (const text of Object.values(PRICING_COPY)) {
+      expect(text).not.toMatch(/renew|second year|next year|unlimited|countdown|hurry|ends in|comp(limentary)? pass|free pass/i);
+    }
   });
 });

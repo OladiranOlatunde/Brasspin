@@ -14,7 +14,7 @@ import type {
 } from "@/server/invites/repository";
 
 // The only module that writes SQL for invites. Each change is one statement, so it is atomic on
-// the neon-http driver, which has no interactive transactions.
+// its own; the few that touch several tables use `db.transaction` (node-postgres pool, ADR-041).
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, unknown>[] }).rows ?? []);
@@ -122,7 +122,12 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
 
     async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate"> {
       try {
-        const result = await db.execute(sql`
+        // One transaction per offer at a time: the lock is taken first and held to commit, so the cap check
+        // below reads every invite a previous holder committed. Keyed on the offer id only, so other offers
+        // never wait. The first argument of hashtextextended is the offer id as text; the seed is fixed.
+        const inserted = await db.transaction(async (tx) => {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${invite.offerId}::text, 0))`);
+          const result = await tx.execute(sql`
           with made as (
             insert into deal_invites (
               id, offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at,
@@ -151,35 +156,14 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           )
           select id from made
         `);
-        if (rowsOf(result).length === 0) return "cap_reached";
+          return rowsOf(result).length > 0;
+        });
+        return inserted ? "created" : "cap_reached";
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (violation?.constraint.includes("pending_address")) return "duplicate";
         throw violation ?? error;
       }
-
-      // The cap check above read a snapshot, so two simultaneous invites can both pass it. Settle
-      // it by position: the newest invites past the cap are withdrawn, with their email unsent.
-      const ranked = await db.execute(sql`
-        select count(*)::int as place from deal_invites
-        where offer_id = ${invite.offerId}::uuid and status = 'pending'
-          and (created_at, id) <= (select created_at, id from deal_invites where id = ${invite.id}::uuid)
-      `);
-      if (Number(rowsOf(ranked)[0]?.place ?? 0) <= invite.maxPending) return "created";
-      await db.execute(sql`
-        with withdrawn as (
-          update deal_invites set status = 'revoked', decided_at = ${iso(invite.now)}::timestamptz, invitee_email = null
-          where id = ${invite.id}::uuid and status = 'pending' returning id
-        ),
-        unsent as (
-          update notifications_outbox set status = 'suppressed' where idempotency_key = ${invite.outbox.idempotencyKey} and status = 'queued'
-        )
-        insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
-        select null, 'system', 'invite.revoke', 'deal_invite', withdrawn.id, jsonb_build_object('status', 'pending'),
-               jsonb_build_object('status', 'revoked', 'reason', 'pending_cap_race'), ${invite.audit.requestId}
-        from withdrawn
-      `);
-      return "cap_reached";
     },
 
     async resendInvite(change: ResendInvite): Promise<InviteRow | null> {
@@ -388,15 +372,15 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
 
     async createCreator(creator: NewCreator): Promise<void> {
       try {
-        await db.batch([
-          db.insert(creators).values({ id: creator.id, userId: creator.userId, handle: creator.handle, displayName: creator.displayName }),
-          db.update(users).set({ adultAttestedAt: creator.adultAttestedAt }).where(eq(users.id, creator.userId)),
-          db.execute(sql`
+        await db.transaction(async (tx) => {
+          await tx.insert(creators).values({ id: creator.id, userId: creator.userId, handle: creator.handle, displayName: creator.displayName });
+          await tx.update(users).set({ adultAttestedAt: creator.adultAttestedAt }).where(eq(users.id, creator.userId));
+          await tx.execute(sql`
             insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
             values (${creator.userId}::uuid, 'user', 'creator.create', 'creator', ${creator.id}::uuid, null,
                     jsonb_build_object('handle', ${creator.handle}::text, 'via', 'invite'), ${creator.requestId})
-          `),
-        ] as unknown as Parameters<typeof db.batch>[0]);
+          `);
+        });
       } catch (error) {
         throw uniqueViolationOf(error) ?? error;
       }
