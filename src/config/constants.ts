@@ -155,6 +155,9 @@ export const FOUNDING_ANNUAL_MAX_DEALS = 30;
 export const PASS_SEAT_HOLD_MINUTES = 30;
 // A Campaign Pass checkout nobody paid for is failed after this many days (the C-33 value applied to passes).
 export const PASS_PENDING_EXPIRY_DAYS = 7;
+// The most passes an operator may ever give for nothing (amount 0). Enforced in code and under a lock in the
+// same transaction as the grant, so simultaneous grants cannot pass it.
+export const COMP_PASS_MAX = 10;
 // Webhook timestamps older or newer than this are refused (replay protection).
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 // Checkout creation per founder, so a script cannot open thousands of checkouts.

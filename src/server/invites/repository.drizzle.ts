@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { creators, dealInvites, deals, offers, startups, users } from "@/db/schema";
 import { uniqueViolationOf } from "@/server/offers/repository.drizzle";
+import { dealCapHasRoom } from "@/server/passes/repository.drizzle";
 import type {
   AcceptInvite,
   InviteOffer,
@@ -120,9 +121,10 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
       return row ? { dealId: String(row.id) } : null;
     },
 
-    async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate"> {
+    async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate" | "deals_used"> {
+      const run = async (conn: Pick<Database, "execute">): Promise<"created" | "cap_reached" | "duplicate"> => {
       try {
-        const result = await db.execute(sql`
+        const result = await conn.execute(sql`
           with made as (
             insert into deal_invites (
               id, offer_id, startup_id, created_by_user_id, invitee_email, invitee_email_hash, token_hash, status, expires_at,
@@ -160,13 +162,13 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
 
       // The cap check above read a snapshot, so two simultaneous invites can both pass it. Settle
       // it by position: the newest invites past the cap are withdrawn, with their email unsent.
-      const ranked = await db.execute(sql`
+      const ranked = await conn.execute(sql`
         select count(*)::int as place from deal_invites
         where offer_id = ${invite.offerId}::uuid and status = 'pending'
           and (created_at, id) <= (select created_at, id from deal_invites where id = ${invite.id}::uuid)
       `);
       if (Number(rowsOf(ranked)[0]?.place ?? 0) <= invite.maxPending) return "created";
-      await db.execute(sql`
+      await conn.execute(sql`
         with withdrawn as (
           update deal_invites set status = 'revoked', decided_at = ${iso(invite.now)}::timestamptz, invitee_email = null
           where id = ${invite.id}::uuid and status = 'pending' returning id
@@ -180,6 +182,12 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
         from withdrawn
       `);
       return "cap_reached";
+      };
+      // With an annual pass the deal limit is checked inside the transaction that inserts, under a per-startup
+      // lock, so simultaneous invites at the limit cannot all pass (ADR-039). Without a cap it is the plain statement.
+      const cap = invite.dealCap;
+      if (cap === null) return run(db);
+      return db.transaction(async (tx) => ((await dealCapHasRoom(tx, cap)) ? run(tx) : ("deals_used" as const)));
     },
 
     async resendInvite(change: ResendInvite): Promise<InviteRow | null> {

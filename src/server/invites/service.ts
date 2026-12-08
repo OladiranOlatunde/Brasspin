@@ -43,7 +43,7 @@ export type InviteServiceDeps = {
   randomSuffix: () => string;
   // Passes (ADR-035): a new invite is a deal about to be created, so the founder needs an entitlement
   // now. Checked here, never at accept, so a creator is not penalised for a pass that lapsed.
-  passes?: Pick<PassService, "checkDeal">;
+  passes?: Pick<PassService, "checkDeal"> & Partial<Pick<PassService, "dealCap">>;
 };
 
 export type InviteView = {
@@ -210,6 +210,7 @@ export function createInviteService(deps: InviteServiceDeps) {
       founderNote: input.note,
       now,
       maxPending: INVITE_MAX_PENDING_PER_OFFER,
+      dealCap: deps.passes?.dealCap ? await deps.passes.dealCap(offer.startupId, offer.offerId) : null,
       // The email lane sends this. The token travels to it sealed (AES-256-GCM, see token.ts); the sender
       // opens it, sends, and blanks the payload. Expiry and revoke blank it too.
       outbox: {
@@ -220,6 +221,11 @@ export function createInviteService(deps: InviteServiceDeps) {
       },
       audit: { actorUserId: userId, actorKind: "user", action: "invite.create", requestId },
     });
+    if (outcome === "deals_used") {
+      // Lost the race for the last deal. The winner has committed, so the pass check now gives the 402 with its options.
+      const entitled = deps.passes ? await deps.passes.checkDeal({ startupId: offer.startupId, offerId: offer.offerId, slotsTotal: offer.slotsTotal, slotsFilled: offer.slotsFilled }) : null;
+      return entitled && !entitled.ok ? entitled : fail("state_conflict", "This pass's deals are used.", undefined, { allowed: [] });
+    }
     if (outcome === "cap_reached") {
       return fail("state_conflict", `This offer already has ${INVITE_MAX_PENDING_PER_OFFER} pending invitations. Revoke one or wait for a reply.`, undefined, { allowed: ["revoke"] });
     }
