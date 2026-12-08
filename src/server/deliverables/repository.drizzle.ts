@@ -14,7 +14,7 @@ import type {
 } from "@/server/deliverables/repository";
 
 // The only module that writes SQL for deliverables. Each change is one statement, so it is atomic
-// on the neon-http driver, which has no interactive transactions.
+// on its own, with no transaction needed (node-postgres pool, ADR-041).
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, unknown>[] }).rows ?? []);

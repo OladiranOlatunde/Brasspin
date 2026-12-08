@@ -33,8 +33,8 @@ const SCENARIOS = ["busy", "waiting", "quiet", "first"];
 // Review-aid states (src/app/preview): the pricing, creator invite and founder invite screens. They exist only outside
 // production, like the link-page previews.
 const PRICING_STATES = ["pilot", "ready", "annual-sold-out", "owned", "loading", "unknown", "error", "denied"];
-const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "sign-in-sent", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "loading"];
-const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "loading", "denied"];
+const ACCEPT_STATES = ["signed-in", "signed-out", "wrong-account", "accepted", "already-accepted", "declined", "closed", "expired-known", "revoked-known", "unavailable", "changed", "error", "load-failed", "needs-profile", "loading"];
+const FOUNDER_INVITE_STATES = ["ready", "with-invites", "no-capacity", "empty-offer", "not-live", "load-failed", "loading", "denied"];
 
 const MONEY_STATES = ["founder-statement-issued", "founder-statement-empty", "founder-statement-acknowledged", "founder-payment-issued", "founder-payment-marked", "founder-payment-completed", "founder-payment-unacknowledged", "founder-payment-disputed", "founder-dispute-disputed", "creator-statement-revised", "creator-statement-empty", "creator-payment-issued", "creator-payment-marked", "creator-payment-mismatch", "creator-payment-completed", "creator-payment-unacknowledged", "creator-payment-disputed", "creator-dispute-marked", "creator-dispute-disputed", "creator-payment-loading", "creator-payment-error", "creator-payment-permission", "creator-payment-expired"];
 

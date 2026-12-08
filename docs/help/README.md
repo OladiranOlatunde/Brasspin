@@ -8,7 +8,7 @@
 
 | Article | Covers | PRD |
 |---|---|---|
-| [Publish your first offer](founder-publish-first-offer.md) | Sign-in, offer builder, founding spot or $39 checkout | US-01, US-02 |
+| [Publish your first offer](founder-publish-first-offer.md) | Sign-in, offer builder, publish (article predates passes and is marked superseded) | US-01, US-02 |
 | [Review applications and accept a creator](founder-accept-a-creator.md) | Applicants, locked terms, the 72-hour confirmation | US-05 |
 | [Pay a creator and get your receipt](founder-pay-and-get-receipt.md) | Statement, marking paid, the creator's confirmation, receipt | US-10, US-11, US-12 |
 

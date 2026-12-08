@@ -1,35 +1,258 @@
 # Component registry
 
-Every component added from this file's creation onward is listed here with its purpose, its states and where it is tested. AGENTS.md section 8: no undocumented components.
+Every component under `src/components` is listed here with its purpose, its states and the test files that mention it. AGENTS.md section 8: no undocumented components. `src/components/components-doc.test.ts` fails when a component is missing from this file, or when this file lists one that no longer exists.
 
-**Scope note (verified 7 Dec 2026).** This file did not exist on `main` before this PR. The shared kit in `src/components/kit` and `src/components/ui` (Card, CardTitle, ChoiceCards, CopyButton, CurrencyInput, EmptyState, FormField, InlineNotice, Money, NumberStepper, OfflineBanner, StatusBadge, Button, Input, Skeleton, Textarea) predates it and is not catalogued here. Cataloguing it is a separate task. Entries below are only what this branch added.
+How to read it: **States** are the states the component renders, taken from its code. **Tests** are the test files in `src/components` whose text names the component; "none" means no test file names it (it may still run inside a screen that is tested). **Sample data** sections hold screens that run on invented data in the browser and are not wired to the API; they are older than this registry and their wording is not all in `src/components/copy`.
 
-Copy for these components lives in `src/components/copy` (interim home: the frontend lane cannot write `src/content`).
+Copy lives in `src/components/copy` (interim home: the frontend lane cannot write `src/content`).
+
+Add a component: add its row under its folder, then run `pnpm vitest run src/components/components-doc.test.ts`.
+
+
+## App shell (`src/components/shell`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `AppErrorView` | A headline, a retry, a link home and an error ID for support. | error | none |
+| `AppLoadingView` | Skeleton shaped like PageHeader and a Card, so nothing shifts when content arrives. | loading | none |
+| `AppShell` | Page frame for signed-in screens: bottom tabs below lg, a 240px sidebar from lg, skip link and one main landmark. | creator, founder | `shell.render.test.tsx` |
+| `BottomTabs` | Phone navigation for the role's tabs; the current tab is marked with aria-current. | creator, founder, current tab | none |
+| `FirstRunPage` | A first-run empty state: a reason, a promise and one action. | empty | `shell.render.test.tsx` |
+| `NavIcon` | The icon for one tab, chosen by name. | search, briefcase, receipt, user, tag, bar-chart, sliders | none |
+| `PageHeader` | The h1 of a screen with an optional single action beside it. | with action, without | none |
+| `Sidebar` | Desktop navigation for the same tabs as BottomTabs. | creator, founder, current tab | none |
+| `Wordmark` | The product name as a link home. The name comes from BRAND.name. | n/a | none |
+
+## Kit (`src/components/kit`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `CardTitle` | The heading of a Card, at the level the page needs (`as`). | h2, h3 | none |
+| `Card` | Flat surface with a hairline border and no shadow. | n/a | `primitives.render.test.tsx` |
+| `ChoiceCards` | Large radio cards for one choice among a few; native radios. | unselected, selected, disabled, invalid | none |
+| `CopyButton` | Copies text and confirms inline for 1.5 s. If the browser refuses, nothing is claimed. | idle, copied, refused | none |
+| `CurrencyInput` | A dollar field that only emits integer cents or null. | empty, valid, invalid, disabled | none |
+| `EmptyState` | A reason, a promise and one action, with one quiet icon. | n/a | `primitives.render.test.tsx` |
+| `FormField` | Label above, helper under the label, error replaces the helper; wires ids and aria-describedby for its control. | helper, error, counter, disabled, loading | `primitives.render.test.tsx` |
+| `InlineNotice` | A short message in one of four tones with an icon. | info, warn, error, success | `primitives.render.test.tsx` |
+| `Money` | Integer cents in, "$1,250.00" out, in tabular numerals with the decimals muted. | neutral and toned amounts, several sizes | none |
+| `NumberStepper` | A whole-number field with plus and minus buttons. A blank field reads as 0, which fails validation. | valid, invalid, at minimum, at maximum, disabled | none |
+| `OfflineBanner` | A slim persistent notice while the browser is offline. | offline | none |
+| `StatusBadge` | A status chip (icon, label and colour; never colour alone). A custom label of more than three words falls back to the tone's own. | Verified, Provisional, Disputed | `primitives.render.test.tsx` |
+
+## UI primitives (`src/components/ui`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `Button` | The one button (primary is ink), with a loading state that keeps its width and announces its busy label. | primary, secondary, ghost, destructive; sizes md and sm; disabled; loading | `primitives.render.test.tsx` |
+| `Input` | A text input with the shared field style; invalid sets aria-invalid. | default, invalid, disabled | `primitives.render.test.tsx` |
+| `Skeleton` | A neutral loading block; callers give it the shape of the content it stands for. | loading | none |
+| `Textarea` | A multi-line input with the shared field style. | default, invalid, disabled | `primitives.render.test.tsx` |
+
+## Status (`src/components/status`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `StatusIcon` | The icon for a status tone. | check-circle, clock, alert-triangle | none |
+
+## Icons (`src/components/icons`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `AlertCircleIcon` | The alert circle glyph on the shared Icon base. | decorative, labelled | none |
+| `AlertTriangleIcon` | The alert triangle glyph on the shared Icon base. | decorative, labelled | none |
+| `CheckCircleIcon` | The check circle glyph on the shared Icon base. | decorative, labelled | none |
+| `ClockIcon` | The clock glyph on the shared Icon base. | decorative, labelled | none |
+| `Icon` | The base SVG every glyph uses: size, stroke, decorative by default. | decorative, labelled | none |
+| `InboxIcon` | The inbox glyph on the shared Icon base. | decorative, labelled | none |
+| `InfoIcon` | The info glyph on the shared Icon base. | decorative, labelled | none |
+| `LockIcon` | The lock glyph on the shared Icon base. | decorative, labelled | none |
+| `MinusIcon` | The minus glyph on the shared Icon base. | decorative, labelled | none |
+| `PlusIcon` | The plus glyph on the shared Icon base. | decorative, labelled | none |
+| `SpinnerIcon` | The spinner glyph on the shared Icon base. | decorative, labelled | none |
+
+## Board and offer pages (`src/components/offers`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `BoardHero` | The top of the public board: outcome first; the pay-range line comes only from live offers and is absent below three. | with range, without | none |
+| `FilterBar` | Board filters held in the URL, so a filtered board can be shared and Back works. | closed, open, filtered | none |
+| `FilterChip` | A filter toggle that works without JavaScript (a GET form carrying the next filter state). | on, off | none |
+| `OfferCard` | One offer on the board: pay, then what, then who, then slots. One link covers the card. | live, full, ended | `offer-builder.render.test.tsx` |
+| `OfferDetail` | The offer page body. The builder preview and the public page render this same component. | live, full, ended | `offer-builder.render.test.tsx` |
+| `OffersLoading` | Skeleton cards with the geometry of OfferCard. | loading | `discover.render.test.tsx` |
+
+## Dashboards (`src/components/dashboard`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `DealList` | Applications and deals as one list with who has the next move always visible. | empty, populated | `dashboard.render.test.tsx` |
+| `NextThingCard` | The one dominant region of a dashboard with the screen's ink button; with nothing to do it says so calmly. | has next thing, nothing to do | `dashboard.render.test.tsx` |
+| `TaskList` | The quiet list under the next-thing card: at most five, then a link to all. | empty, up to five, more | `dashboard.render.test.tsx` |
+
+## Deliverables and evidence (`src/components/deliverables`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `DeliverableDetails` | What the creator owes for one deliverable: what to show, what to avoid, the disclosure rule and the tracking link. | n/a | none |
+| `DeliverableList` | Every deliverable in a deal with what it needs, when, and where it stands. | one state per deliverable | none |
+| `DeliverableStatus` | The screen for a deliverable that waits on the founder or is finished. | waiting on the founder, finished | none |
+| `DraftForm` | Paste a private draft link; the founder is told and can approve or ask for changes. | idle, submitting, error, offline | `deliverables.forms.test.tsx` |
+| `EvidenceForm` | Views the platform cannot give us, entered by the creator with up to five screenshots; stored as creator-reported. | idle, invalid, submitting, error | `deliverables.forms.test.tsx` |
+| `EvidenceLabel` | Says where each fact came from. "Live on YouTube" only ever belongs to a YouTube post with a live-check verdict; everything else reads "Reported by creator". | live, not live, unchecked, pending, reported | none |
+| `EvidencePanel` | One screen per evidence state: still measuring, read from the API, the API failing, and the ways the creator is asked for their own numbers. | measuring, from API, API failing, ask for numbers | `deliverables.render.test.tsx` |
+| `DoneView` | Replaces a deliverable form once it has gone: a heading that takes focus, a line, and the way back. | done | none |
+| `LockedView` | The deliverable moved on while the creator was working: nothing was sent. | locked | none |
+| `FounderEvidenceReview` | The founder's read-only review of one deliverable's posts and evidence. | see the file | `founder-evidence-review.test.tsx` |
+| `FounderPostList` | Every logged post with its platform, link and where the "is it live" answer came from. | no posts, live, not live, unchecked, pending, reported | `founder-post-list.test.tsx` |
+| `PostForm` | Paste the live post link, choose the platform and, when the offer asks, confirm the disclosure. | idle, invalid, submitting, error, offline | `deliverables.forms.test.tsx` |
+| `TrackingLink` | The creator's tracking link, shown as its path and copied as the full address. | idle, copied | none |
+
+## Apply flow (`src/components/flows/apply`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `ApplyClosed` | An offer that cannot take an application (full, ended or closed while the creator wrote); nothing typed is lost. | full, ended, closed meanwhile | `apply.render.test.tsx` |
+| `ApplyExisting` | A second application is never created: shows the one already sent. | existing | none |
+| `ApplyFlow` | The application, start to finish, against sample data until the endpoint is wired. | form, sent, existing, closed, loading | `apply-flow.render.test.tsx` |
+| `Tick` | A labelled checkbox with an error line; used by the apply form and the invite screen. | unchecked, checked, error, disabled | `apply-flow.render.test.tsx`, `apply.render.test.tsx`, `deliverables.forms.test.tsx` |
+| `ApplyForm` | The application form: name (first application only), work links, why, terms, 18+ line. | idle, invalid, submitting, error, offline | `apply.render.test.tsx` |
+| `ApplyLoading` | Skeleton with the form's geometry. | loading | `apply.render.test.tsx` |
+| `ApplySent` | What happens next and when, after an application is sent. | sent | `apply.render.test.tsx` |
+| `TermsCard` | Read-only restatement of the offer's terms above the application form. | n/a | none |
+| `WorkLinksField` | One or more links to the creator's work, up to the endpoint's limit. | valid, invalid rows | none |
+
+## Sign-in flow (`src/components/flows/auth`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `CheckEmailView` | "Check your email" after the link is sent. | sent | `auth.render.test.tsx` |
+| `SignInFlow` | The sign-in screen: the form and the confirmation swap in place. | form, sent, unavailable | none |
+| `SignInForm` | One email field and one ink button. | idle, submitting | `auth.render.test.tsx` |
+| `SignInLoading` | Skeleton with the sign-in form's geometry. | loading | `auth.render.test.tsx` |
+| `SignInUnavailable` | Shown when sign-in is not configured; a visitor never sees which part. | unavailable | `flag-dead-ends.test.tsx` |
+
+## Offer builder (`src/components/flows/offer-builder`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `DeliverableRows` | Rows of format, quantity and due date, with a soft cap of five. | valid, invalid, at cap | none |
+| `OfferBuilderFlow` | The offer builder against mock data: guided sections, preview, publish. | editing, preview, published | `offer-builder.render.test.tsx` |
+| `OfferBuilderLoading` | Skeleton shaped like the section stack. | loading | none |
+| `PreviewPane` | A live creator's-eye preview with the same OfferDetail and OfferCard the public pages use. | n/a | none |
+| `PreviewStep` | The last step before publishing, with the authority tick the PRD requires. | unchecked, checked, error | `offer-builder.render.test.tsx` |
+| `ProgressRail` | One segment per required field; a segment fills when its field is valid. | n/a | none |
+| `PublishedStep` | The screen after publishing. | published | `offer-builder.render.test.tsx` |
+| `SectionCard` | One section of the guided stack with a heading and aria-expanded. | collapsed, expanded, done | none |
+
+## Offer builder sections (`src/components/flows/offer-builder/sections`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `AudienceSection` | Builder section: who the audience is. | valid, invalid | none |
+| `AvoidSection` | Builder section: what to avoid. | valid, invalid | none |
+| `ContentSection` | Builder section: what to show. | valid, invalid | none |
+| `DisclosureSection` | Builder section: the disclosure line, locked on. | locked | none |
+| `GoalSection` | Builder section: the goal. | valid, invalid | none |
+| `PaySection` | Builder section: flat fee only; the bonus ladder waits on the settlement engine. | valid, invalid | none |
+| `ProductSection` | Builder section: the product. | valid, invalid | none |
+| `RightsSection` | Builder section: usage rights. | valid, invalid | none |
 
 ## Pricing (`src/components/pricing`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `PricingView` (client) | `/pricing`: two equal passes, one ink button, never preselected, no timers. The buy button exists only in `ready` and `annual_sold_out`. | pilot (closed), ready, annual sold out, owned, loading, availability unknown, error, denied, offline | `pricing.render.test.tsx`, `pricing-model.test.ts` |
-| `PassCard` | One pass: name (h2), price with unit, detail, per-deal examples from the server's figures. Selectable (native radio over the whole card) or read-only. | read-only, unselected, selected, disabled with reason, invalid | `pricing.render.test.tsx` |
-| `MoneyText` | Fills a copy template so every amount is `<Money>`. | n/a | `pricing.render.test.tsx` |
-| `PricingPreview` (client) | Review-aid wrapper that supplies a checkout stub which always answers "not open". | n/a | n/a |
+| `MoneyText` | Fills a copy template so every amount is a Money and every other placeholder is plain text. | n/a | none |
+| `PassCard` | One pass: name (h2), price with unit, detail, per-deal examples. Selectable (native radio over the whole card) or read-only. | read-only, unselected, selected, disabled, invalid | none |
+| `PricingPreview` | Review aid for /preview/pricing: a checkout stub that always answers "not open". | n/a | none |
+| `PricingView` | /pricing: two equal passes, neither chosen for you, no timers. The buy button exists only in the two open states. | pilot (closed), ready, annual sold out, owned, loading, availability unknown, error, denied, offline | `pricing.render.test.tsx` |
 
 ## Invites (`src/components/invites`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `AcceptView` (client) | The creator's invite screen, phone first. Full terms above one ink Accept button. | loading, valid (signed in, signed out, wrong account), sign-in link sent, accepted, already accepted, declined, closed, expired (founder), revoked (founder), unavailable, changed, error, offline | `accept.render.test.tsx` |
-| `FounderInviteView` (client) | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, ready, no capacity, sending, created, sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx`, `invite-status.test.ts` |
+| `AcceptView` | The creator's invite screen, phone first. Full terms above one ink Accept button. | loading, valid (signed in, signed out, wrong account), sign-in link sent, accepted, already accepted, declined, closed, expired (founder), revoked (founder), unavailable, changed, error, offline | `accept.render.test.tsx` |
+| `FounderInviteView` | The founder's send-invite screen: form, terms summary, invite list with status, copy link, send again, cancel. | loading, empty offer, denied, not live, could not load, ready, no capacity, needs promo code, sending, created, sent, delivery pending, delivery not sent, delivery failed, duplicate, error, offline | `founder-invite.render.test.tsx`, `invite-status.test.ts` |
+| `FounderInviteScreen` | Binds the founder invite screen to the real invite routes (create, send again, cancel); the private link lives only in the reply that made it. | as `FounderInviteView` | `founder-invite-api.test.ts`, `founder-invite-contract.test.ts`, `load-founder-invite.test.ts`, `page.test.tsx` |
+| `OfferTermsSummary` | The founder's summary of their own offer: base fee, maximum total, deliverables, rights, bonus conditions. States the creator sees the payment schedule. | no bonus, bonus, rights none/some | `founder-invite.render.test.tsx` |
 | `TermsBlock` | All frozen terms in the open: fees, deliverables, dates, rights, payment, every bonus condition. | UGC production (no ladders), no bonus, views, conversions, customers, revenue | `invite-terms.test.ts`, `accept.render.test.tsx` |
-| `AcceptPreview`, `FounderInvitePreview` (client) | Review-aid wrappers with sample actions that change nothing. | n/a | n/a |
+| `AcceptPreview` | Review aid for /preview/invite: sample actions that change nothing. | n/a | none |
+| `FounderInvitePreview` | Review aid for /preview/founder-invite: sample actions that change nothing. | n/a | none |
+| `InviteScreen` | The browser half of /invite/[token]: the server's answer plus the accept and decline actions that call /api/v1/invites. | as AcceptView | none |
 
-## Deliverables (`src/components/deliverables`)
+## Tracking-link page (`src/components/wrapper`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `FounderPostList` | Every logged post with its platform, link and where the "is it live" answer came from. | no posts, live, not live, check could not answer, check pending, reported by creator | `founder-post-list.test.tsx`, `post-verdict.test.ts` |
-| `EvidenceLabel` (extended) | Gains `not_live`, `pending` and `unchecked` beside `live` and `reported`. Only a YouTube post with a verdict is ever "Live on YouTube". | live, not live, pending, unchecked, reported | `deliverables.render.test.tsx`, `founder-post-list.test.tsx` |
+| `DemoPlayer` | A poster and a play button; nothing from another host loads until the visitor presses play. | poster, playing | `wrapper-interaction.render.test.tsx` |
+| `ReportSheet` | "Report this page": reason chips and an optional note in a plain HTML form. | closed, open | none |
+| `WrapperView` | The tracking-link page in every state; server-rendered, with only the demo player and copy button as client code. | published, ended, paused, revoked, unknown | `flag-dead-ends.test.tsx`, `wrapper-interaction.render.test.tsx`, `wrapper.render.test.tsx` |
+
+## Alert preferences (sample data) (`src/components/alert-preferences`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `FounderAlertPreferences` | Founder alert settings (results emails). Sample data: nothing is saved. | off, on, saved | `alert-preferences.test.tsx` |
+| `CreatorAlertPreferences` | Creator alert consent and request. Sample data: nothing is saved. | not consented, consent error, requested | `alert-preferences.test.tsx` |
+
+## Creator kit (sample data) (`src/components/creator-kit`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `CreatorKitView` | The creator kit for an offer. Sample data. | n/a | none |
+
+## Creator profile (sample data) (`src/components/creator-profile`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `CreatorProfileScreen` | The creator's own profile editor. Sample data. | editing, handle error, formats error, saved | none |
+| `PublicCreatorProfile` | The public proof page (level, receipts, average). Sample receipts, not real. | fewer than three receipts, three or more | none |
+
+## Disputes (sample data) (`src/components/disputes`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+
+## Payment handshake (sample data) (`src/components/payment-handshake`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+
+## Rebook (sample data) (`src/components/rebook`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `FounderRebookFlow` | The founder's rebook form. Sample data. | form, invalid, sent | `rebook-flow.test.tsx` |
+| `CreatorRebookInvitation` | The creator's answer to a rebook invitation. Sample data. | invited, accepted, declined | `rebook-flow.test.tsx` |
+
+## Receipts (sample data) (`src/components/receipts`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `ReceiptView` | The receipt, private and public. Sample data. | founder, creator, public, not published | `receipt-view.test.tsx` |
+
+## Results (sample data) (`src/components/results`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `ResultsScreen` | Results with a repeatability note. Sample data. | winner chosen, copied | none |
+
+## Statements (sample data) (`src/components/statements`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+
+## PWA (`src/components/pwa`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `RegisterServiceWorker` | Registers the service worker and offers an update when a new one is waiting. | none, update waiting | none |
+
+## dashboard/founder (`src/components/dashboard/founder`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `FounderOfferList` | The founder's own offers: mine, drafts, published. | empty, populated | none |
 
 ## Payment handshake (`src/components/money`)
 
@@ -37,17 +260,17 @@ Replaces the sample-data StatementView, PaymentHandshake and DisputeResolution. 
 
 | Component | Purpose | States | Tests |
 | --- | --- | --- | --- |
-| `HandshakeLive` (client) | Mounted by the six real deal routes (statement, payment, dispute for creator and founder). Builds the client for the deal and renders the screen. | n/a | `handshake-client.test.ts` |
-| `HandshakeScreen` (client) | Owns load, action outcomes and the one help line. Server answers replace on-screen state. | loading, ready, error, permission, expired, changed, offline | `handshake-screen.render.test.tsx` |
+| `HandshakeLive` | Mounted by the six real deal routes (statement, payment, dispute for creator and founder). Builds the client for the deal and renders the screen. | n/a | `handshake-client.test.ts` |
+| `HandshakeScreen` | Owns load, action outcomes and the one help line. Server answers replace on-screen state. | loading, ready, error, permission, expired, changed, offline | `handshake-screen.render.test.tsx` |
 | `StatementPanel` | Lines, total, history of versions, acknowledge and revise (founder). | no statement yet, issued, revised, acknowledged | `handshake-screen.render.test.tsx` |
 | `MarkPaidForm` | Founder marks paid: amount, method, reference, then a review step showing "Marked paid: $X. Statement total: $Y." and requiring the amount typed back. | form, review, mismatch, sending, failed, offline | `handshake-model.test.ts`, `handshake-screen.render.test.tsx` |
 | `DisputeForm` | Reason (not received, wrong amount, other) and a note of at most 300 characters. | idle, invalid, sending, failed | `handshake-screen.render.test.tsx` |
 | `DisputePanel` | Dispute details and the resolve note. Brasspin never decides. | open, resolved | `handshake-screen.render.test.tsx` |
 | `HelpLine` | "Need help? Email" link from one constant (`support.ts`). | n/a | `handshake-screen.render.test.tsx` |
-| `MoneyPreview` (client) | Review-aid wrapper with a sample client that changes nothing. | n/a | n/a |
+| `MoneyPreview` | Review-aid wrapper with a sample client that changes nothing. | n/a | n/a |
 
 Silence never produces a receipt: unacknowledged completion is shown as such.
 
-## Routes added with them
+## Routes and review aids
 
-`/pricing` (public, purchases closed), `/founder/deals/[dealId]/deliverables/[n]` (founder, read-only), and the non-production review aids `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`, `/preview/money/[state]`.
+Public: `/pricing` (purchases closed unless the checkout gate is open), `/invite/[token]` (private; never indexed, no referrer, never cached). Founder: `/founder/deals/[dealId]/deliverables/[n]`. Non-production review aids, which 404 in production and are labelled as samples: `/preview/pricing/[state]`, `/preview/invite/[state]`, `/preview/founder-invite/[state]`.
