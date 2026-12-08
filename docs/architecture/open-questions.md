@@ -777,3 +777,28 @@ Logged in `docs/handover/2026-12-08-backend-1-reminders-overdue.md`. Founder: ov
 - **OQ-R3. One template.** Both notices use template `E-17` (PRD lists one template for reminder and overdue); the payload carries `stage` (`reminder` or `overdue`) with ids only. The email sender (Backend 2) must map `E-17` and vary the copy on `stage`.
 - **OQ-R4. Late tick.** A deal first seen after 14 days gets both the (late) reminder and the overdue notice in the same tick. Constants `PAYMENT_REMINDER_DAYS = 7`, `PAYMENT_OVERDUE_DAYS = 14` (C-12, C-13) are in `src/config/constants.ts`.
 - **OQ-R5. Founder only.** Notices go to the founder alone; the PRD names the founder as the E-17 recipient.
+### Logged defaults: mark paid (Backend 1, 7 December 2026)
+
+Taken without asking, for the founder to overrule. Route: `POST /api/v1/deals/{id}/statement/mark-paid` (the PRD 10.6.4 path), `Idempotency-Key` required (R15).
+
+- `method` is matched without regard to case and stored as `PayPal`, `Wise`, `bank`, `Stripe` or `other` (the PRD example shows lower case `paypal`).
+- `reference` has control characters (Unicode Cc) and invisible format characters (Cf, such as bidi overrides and zero-width spaces) removed, then trimmed, then must be 1 to 100 characters (counted as code points). Markup is kept as given; escaping is the render's job.
+- `amount_cents` is an integer from 1 to 2,147,483,647 (the column is a 4-byte integer). Zero is refused: marking nothing paid is not a payment. The amount is recorded as given; a difference from the statement total is stored, not corrected (ruling 2).
+- Rate limit: 30 attempts per founder per hour (`MARK_PAID_PER_FOUNDER_PER_HOUR`).
+- The confirmation is written against the newest statement version. A deal in `statement_issued` with no statement row is refused with 409.
+- A second submit (different key) finds the deal already `paid_marked` and answers 409; nothing is written. The creator of the deal gets 403, anyone else 404.
+- The creator notice is E-16, template `payment.marked_paid`, key `E-16:deal:<id>:v<statement version>`. It carries method, amount and statement total, never the reference.
+- The write is one SQL statement (CTE) because the production driver (neon-http) has no interactive transactions. If the pool driver (#139) lands, this can become a transaction with no change in behaviour.
+
+## Acknowledge and dispute defaults (backend-1 slice 7, 7 December 2026)
+
+Defaults taken, for the founder to overrule. Built in `src/server/acknowledgement/`.
+
+- **Window clock.** The 7 days (`ACKNOWLEDGEMENT_WINDOW_DAYS`) run from the newest `founder_marked_paid` row of the deal (`payment_confirmations.created_at`). `deals` has no `paid_marked_at` column and none was added. A creator can answer while the deal was marked paid strictly less than 7 days ago; at exactly 7 days the window has elapsed and the tick takes it. The two conditions are exact complements in SQL, so a deal is never both.
+- **Late answers.** After 7 days an acknowledge or dispute answers `409 state_conflict`, including in the gap before the tick runs. The ruling-1 proposal (late acknowledge with a receipt) needs PRD change control and is not built.
+- **Where the dispute note lives.** `payment_confirmations` has a `reason` column but no note column. `reason` holds the enum value (`not_received`, `wrong_amount`, `other`); the note (at most 300 characters, trimmed, control characters including line breaks removed, counted in code points) is stored in the `deal.dispute` audit row (`after.note`). It is not copied into any email. A `note` column would be cleaner; that is a migration and needs the founder's go-ahead.
+- **Notices.** A dispute queues three `E-18` outbox rows (creator, founder, `SUPPORT_EMAIL` = hello@Brasspin.co, ruling 11) in the same statement as the state change. Payload keys: `deal_id`, `settlement_id`, `confirmation_id`, `recipient`. Idempotency key `E-18:deal:<deal>:<confirmation>:<role>`. Acknowledging queues no email; silence (`completed_unacknowledged`) queues no email. The pre-deadline nudge from ruling 1 and the sender for `E-18` are not part of this slice.
+- **Rate limit.** `DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR` = 20 per signed-in user per action (assumed; the PRD gives no figure).
+- **Roles.** The deal's creator answers. The deal's founder gets 403, anyone else 404, so deal ids cannot be probed.
+- **Tick.** Step `acknowledgement_window` runs last in the plan, in batches of `TICK_BATCH_SIZE`, oldest first, with `FOR UPDATE SKIP LOCKED`. It writes an `auto_unacknowledged` confirmation row, an audit row (actor `system`) and no receipt. No reliability event is written (the PRD names none for silence).
+- **Dispute count.** US-11 says "the dispute count is recorded": a dispute writes one `dispute_raised` reliability event against the founder (`subject_id` = the startup owner's user id, as `no_response_7d` does), in the same statement. Acknowledging and silence write none.

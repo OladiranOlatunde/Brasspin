@@ -137,6 +137,8 @@ Each scenario states what the record shows, what to say, and what **not** to do.
 
 ### 8. A listing fee is refunded or charged back
 
+*Note, 7 Dec 2026: the $39 listing fee is replaced by passes (ADR-035). Pass refunds follow `docs/legal-drafts/refunds.md` once the founder approves it. The text below describes the old listing model.*
+
 - **Record:** the offer is set to `paused`. Applications stay visible to creators who already applied. An operator alert is raised (US-02, EC-23).
 - **Do:** check the offer's state and tell the founder it is paused. No deal money is involved.
 - **Open:** whether and when a listing refund is granted is not defined (see `support.md`, open item 2).

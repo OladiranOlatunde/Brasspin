@@ -12,11 +12,12 @@ export const metadata: Metadata = { title: "Invite preview", robots: { index: fa
 // route /invite/[token] waits on the Backend contract (see the PR).
 export default async function InvitePreviewPage({ params }: PreviewPageProps) {
   if (process.env.NODE_ENV === "production") notFound();
-  const view = findMockAccept((await params).state);
+  const { state } = await params;
+  const view = findMockAccept(state);
   if (!view) notFound();
   return (
     <main id="main" className="mx-auto w-full max-w-form px-4 py-6">
-      <AcceptPreview view={view} />
+      <AcceptPreview view={view} needsProfile={state === "needs-profile"} />
     </main>
   );
 }
