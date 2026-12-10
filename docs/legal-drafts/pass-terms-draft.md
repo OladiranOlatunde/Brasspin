@@ -47,7 +47,6 @@ Decisions these drafts rest on: Campaign Pass $49.00, one launch, one offer, up 
 
 - I cannot fill the brackets. They are legal and tax facts about your company. Please give them to me or Content.
 - The disclosure must match what Polar shows at checkout. If they disagree, Polar's checkout is what the buyer sees last.
-- Do not describe the pass as an investment, "lifetime" access, or "best value". The copy rules ban those words.
 
 ---
 
