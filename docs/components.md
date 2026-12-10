@@ -81,6 +81,7 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 | `OfferCard` | One offer on the board: pay, then what, then who, then slots. One link covers the card. | live, full, ended | `offer-builder.render.test.tsx` |
 | `OfferDetail` | The offer page body. The builder preview and the public page render this same component. | live, full, ended | `offer-builder.render.test.tsx` |
 | `OffersLoading` | Skeleton cards with the geometry of OfferCard. | loading | `discover.render.test.tsx` |
+| `OfferBoard` | The public board: reads live offers from `/api/v1/offers` in the browser, with the hero, filters and cards. | loading, ready, filtered empty, first empty, error | `discover.render.test.tsx` |
 
 ## Dashboards (`src/components/dashboard`)
 

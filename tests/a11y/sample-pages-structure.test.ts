@@ -34,6 +34,15 @@ import CreatorProfilePage from "@/app/(app)/creator/profile/page";
  */
 
 vi.mock("@/auth", () => ({ getSession: vi.fn(async () => null) }));
+vi.mock("@/components/offers/load-offer", async () => {
+  const { findMockOffer } = await import("@/components/offers/mock-offers");
+  return {
+    loadOffer: async (slug: string) => {
+      const found = findMockOffer(slug);
+      return found ? { state: "ready", offer: found.offer } : { state: "missing" };
+    },
+  };
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => "/offers",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),

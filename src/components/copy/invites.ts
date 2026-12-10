@@ -17,6 +17,7 @@ export const INVITES_COPY = {
   "invite.terms.make": "What you'll make", // spec
   "invite.terms.due": "Due", // spec
   "invite.terms.rights": "Usage rights", // spec
+  "invite.terms.due.unset": "Set in the agreed terms", // unworded: the offer read gives no calendar date
   "invite.terms.payment": "Payment", // spec
   "invite.terms.bonus": "Bonus conditions", // unworded
   "invite.terms.bonus.none": "There are no bonus conditions. The base fee is the whole payment.", // unworded
