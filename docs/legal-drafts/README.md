@@ -23,6 +23,21 @@ Entity name: Brasspin. Postal address: none (contact by email). Support: hello@B
 | Passes: $49 one launch up to 5 deals; $199, 12 months, up to 30 deals, 20 seats; no auto-renewal | `src/config/constants.ts`, ADR-035, ADR-039 |
 | Disputes: reasons not received, wrong amount, other; seven days to acknowledge | PRD §10.5.3, US-11 |
 | Invite links expire after 7 days | ADR-038 |
+| Receipts are private by default; none is issued for silence; one is issued when a dispute is resolved | `receipts` flags (`is_public` etc.), founder ruling 1 of 7 Dec, `docs/architecture/review-b9-money-decisions.md` (R9, R26). **Not built yet** (B9) |
+| Sign-in is by emailed link only, no passwords | `src/auth/config.ts` (Resend provider only) |
+| The link page sets no cookies | Source search of `src/app/try` and `src/server/tracking` found no cookie writes. **No test pins it** (go/no-go L-04 is still OPEN) |
+| Founder tracking keys are stored encrypted | PRD §10.6 `secret_enc`, AES-256-GCM. **Ingest is not built yet** |
+
+## Review of 7 December (Content), claims changed
+
+1. `terms.md`: removed "We fix security and money-record bugs first" (a promise I cannot show). Softened the encryption sentence to what is true.
+2. `privacy.md`: "short-lived technical logs" changed to the hosting provider's logs (retention is not ours to state); "secrets are encrypted at rest" changed to the founder tracking keys, which is the specific thing the code encrypts.
+3. `dispute-handling.md`: added that a receipt is issued when a dispute is resolved (R9, R26), and that silence earns none.
+4. Added three rows to the claims table that were stated but not listed. Two are **not yet true in running code**: receipts and ingest are unbuilt. Do not publish these pages until B9 and ingest are on `main` and QA has tested the statements.
+
+## Promises the founder must be willing to keep
+
+"We answer within 2 business days" (refunds, disputes) and "within 30 days" (data requests) are commitments I wrote from the old draft's brackets, not facts. Change or remove them if you cannot keep them.
 
 ## Open items for the founder (not invented by me)
 

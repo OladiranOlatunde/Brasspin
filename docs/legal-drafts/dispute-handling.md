@@ -7,7 +7,7 @@ Brasspin records deals. It does not hold or move the money, and it does not deci
 1. The founder marks a deal as paid with the method, a reference, and the amount.
 2. The creator has 7 days to confirm. If the creator agrees, the deal completes and a receipt is issued.
 3. If the creator disagrees, they open a dispute and choose a reason: **I did not receive it**, **the amount is wrong**, or **other**, with a note of up to 300 characters.
-4. The creator and the founder settle it between themselves. When the creator says it is resolved the deal completes. When the founder says it is resolved the deal completes without the creator's acknowledgement, and no signed receipt is issued for silence.
+4. The creator and the founder settle it between themselves. When the creator says it is resolved the deal completes. When the founder says it is resolved the deal completes without the creator's acknowledgement. A receipt is issued when a dispute is resolved. If the creator never responds at all within 7 days, the deal completes without a receipt: silence does not earn one.
 5. Every step is written to the deal's record.
 
 ## Help by email
