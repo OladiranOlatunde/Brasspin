@@ -180,6 +180,9 @@ export const PASS_CHECKOUTS_PER_FOUNDER_PER_DAY = 10;
 // ---- Database pool (ADR-041). One pool per process, created on first use.
 // 10 connections: one Node process serving requests plus the tick, well under a small managed Postgres limit (about 97).
 export const DB_POOL_MAX = 10;
+// The second pool, for the bp_system login (ADR-042 section 3.2): webhooks, the tick, ingest, token pages. Kept small so
+// the two pools together stay far below the managed Postgres connection limit.
+export const DB_SYSTEM_POOL_MAX = 4;
 // Idle connections close after 30 seconds, so a quiet instance gives them back.
 export const DB_POOL_IDLE_TIMEOUT_MS = 30_000;
 // Waiting for a free connection fails after 5 seconds, so a saturated pool shows as an error and not a hang.
