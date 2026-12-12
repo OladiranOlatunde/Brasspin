@@ -14,6 +14,7 @@ type ApplyClosedProps = {
   reason: ClosedReason;
   similar: readonly OfferView[];
   keptText?: string;
+  boardOpen: boolean; // false: no similar offers and no board links (BOARD_ENABLED off)
 };
 
 const TITLE: Record<ClosedReason, string> = {
@@ -24,7 +25,8 @@ const TITLE: Record<ClosedReason, string> = {
 
 // An offer that cannot take an application: full or ended when the page loads, or closed while the creator wrote.
 // The creator never loses what they typed (PRD US-04 edge case).
-export function ApplyClosed({ reason, similar, keptText }: ApplyClosedProps) {
+export function ApplyClosed({ reason, similar: similarOffers, keptText, boardOpen }: ApplyClosedProps) {
+  const similar = boardOpen ? similarOffers : [];
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -68,11 +70,11 @@ export function ApplyClosed({ reason, similar, keptText }: ApplyClosedProps) {
             {offersCopy["of.back"]}
           </Link>
         </section>
-      ) : (
+      ) : boardOpen ? (
         <Link href="/offers" className={buttonStyles({ className: "self-start" })}>
           {offersCopy["of.notfound.action"]}
         </Link>
-      )}
+      ) : null}
     </div>
   );
 }

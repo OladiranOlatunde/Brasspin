@@ -29,9 +29,9 @@ Use these commands from a clean checkout of the exact commit intended for releas
 
 - [ ] Written Polar approval of the exact marketplace model is on file, or an approved fallback (Paddle or another merchant of record) is live. **Founder.** PRD D-29, R28, O-18, Appendix I.
 - [ ] Checkout copy says "secure checkout" and does not name Polar unless that approval is recorded. **Content, Frontend.** PRD O-20, FES-001 §16.3.
-- [ ] If paid checkout is **not** approved: only founding-cohort (free) listings are offered, and no copy presents the $39 listing as purchasable. **Founder, Content.** PRD R28.
+- [ ] While checkout is in the Polar sandbox: no copy presents a pass as purchasable with real money, and the first invited founders receive a complimentary Campaign Pass recorded by an operator. (Replaces the old "founding-cohort free listings, $39 listing" line, superseded 7 Dec 2026.) **Founder, Content.** PRD R28, ADR-035.
 - [ ] Seller-of-record responsibilities are written down (individual seller), and an accountant has been consulted about payouts. **Founder.** PRD K2, O-7, R15.
-- [ ] Founder and creator Terms, Privacy notice, content rules and cookie notice are published, and counsel has reviewed them, or they are clearly marked as templates. **Founder.** PRD O-9, S-21. **[COUNSEL O-21]**
+- [ ] Founder and creator Terms, Privacy notice, content rules and cookie notice are published, and counsel has reviewed them, or they are clearly marked as templates. **Founder.** PRD O-9, S-21. **[COUNSEL O-21]** *(7 Dec 2026: the founder excluded counsel. Drafts adapted from Basecamp's CC BY 4.0 policies are in `docs/legal-drafts/`; they stay marked draft until the founder approves them.)*
 - [ ] Disclosure explainers are reviewed by counsel before launch. Until then any disclosure copy is marked draft. **Founder.** PRD O-21, FES-001 §19.2. **[COUNSEL O-21]**
 - [ ] The Terms state that {{brand}} is not a party to deals, does not promise payment, does not mediate disputes, and that records are informational. **Founder.** PRD §11.5. **[COUNSEL O-21]**
 - [ ] Pixel consent guidance is reviewed and the link page sets no cookies. **Founder, QA.** PRD O-6, Appendix I.
@@ -135,6 +135,16 @@ PRD §15.4: onboard founders by hand (the one allowed manual effort), watch the 
 2. **Who ticks what.** Appendix I has no owners. The owners above are proposals based on `docs/LANES.md`.
 3. **Soft-launch scope.** Which Appendix I items must be ticked before the first 10 founders are invited on 15 December, as opposed to before the public announcement. The PRD words Appendix I as "before the public announcement" and does not split them. Paid checkout approval is a launch blocker for paid checkout (D-29); the free founding listing can ship without it (R28). Decide where to draw the line.
 4. **Counsel (O-9, O-21).**
+
+## Disputes handled by email (founder ruling, 7 December 2026)
+
+Support and dispute help go through **hello@Brasspin.co**. Brasspin does not hold or move the money and does not decide who owes what; the creator and the founder settle it (PRD §10.5.3). Our job is to make sure both people can see the record.
+
+- [ ] **Ops:** hello@Brasspin.co receives mail, is read every business day, and replies leave from the same address. Send one test message in and one out, and note the date and the result here. *(Not run on 7 December: no mail access from the agent environment.)*
+- [ ] **Ops:** SPF and DKIM for the sending domain pass (check with the mail provider's tool or a message header). *(NOT RUN on 7 December: the agent environment could not query DNS.)*
+- [ ] **Support, per dispute email:** (1) find the deal by the reference in the email; (2) check the dispute reason (`not_received`, `wrong_amount`, `other`) and note on the deal; (3) check both parties were notified (outbox); (4) reply to both with the facts on the record and the statement; (5) do **not** promise a payment, order one, or mark anything resolved for either party; (6) if a party asks us to do so, say the platform cannot, and point them to their own resolve button.
+- [ ] **Support:** reply within the time the founder publishes (`docs/legal-drafts/dispute-handling.md` says 2 business days; the founder must confirm they can keep it).
+- [ ] **Support:** a dispute that sits for more than 14 days is noted for the founder, with both people's last message, but the platform still does not decide it.
 
 ## Sources
 

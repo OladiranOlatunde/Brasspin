@@ -4,6 +4,7 @@ import { createOfferSchema, issuesToDetails } from "@/server/domain/offer-input"
 import { errorResponse, newRequestId, type ApiErrorCode } from "@/server/http/error-response";
 import { invalid, json, readJson } from "@/server/http/json";
 import { checkSameOrigin, hasJsonContentType } from "@/server/http/same-origin";
+import type { IdempotencyRunner } from "@/server/idempotency/runner";
 import { decodeCursor } from "@/server/offers/cursor";
 import type { OfferService, ServiceFailure } from "@/server/offers/service";
 
@@ -15,6 +16,8 @@ export type OfferHandlerDeps = {
   // The signed-in user's id, or null. Never throws for "not signed in".
   getUserId: (request: Request) => Promise<string | null>;
   appOrigin: string;
+  // Idempotency-Key (OQ-56). Required on publish.
+  idempotency: IdempotencyRunner;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,14 +74,17 @@ export function createOfferHandlers(deps: OfferHandlerDeps) {
           { field: "content-type", rule: "content_type", message: "Send the request as application/json." },
         ]);
       }
-      const body = await readJson(request);
-      if (!body.ok) return invalid(requestId, [body.detail]);
+      // Honoured when sent (OQ-56 route audit): a retry of a lost answer must not create a second draft.
+      return deps.idempotency({ userId, request, requestId, required: false }, async () => {
+        const body = await readJson(request);
+        if (!body.ok) return invalid(requestId, [body.detail]);
 
-      const parsed = createOfferSchema.safeParse(body.value);
-      if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
+        const parsed = createOfferSchema.safeParse(body.value);
+        if (!parsed.success) return invalid(requestId, issuesToDetails(parsed.error));
 
-      const result = await deps.service.createOffer(userId, parsed.data, requestId);
-      return result.ok ? json(201, result.value) : failure(result, requestId);
+        const result = await deps.service.createOffer(userId, parsed.data, requestId);
+        return result.ok ? json(201, result.value) : failure(result, requestId);
+      });
     },
 
     // GET /api/v1/offers
@@ -125,8 +131,10 @@ export function createOfferHandlers(deps: OfferHandlerDeps) {
       if (userId === null) return notSignedIn(requestId);
       if (!UUID.test(id)) return errorResponse({ code: "not_found", message: "Offer not found.", requestId });
 
-      const result = await deps.service.publishOffer(userId, id, requestId);
-      return result.ok ? json(200, result.value) : failure(result, requestId);
+      return deps.idempotency({ userId, request, requestId, required: true }, async () => {
+        const result = await deps.service.publishOffer(userId, id, requestId);
+        return result.ok ? json(200, result.value) : failure(result, requestId);
+      });
     },
   };
 }

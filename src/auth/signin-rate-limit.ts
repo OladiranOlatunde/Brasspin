@@ -109,7 +109,7 @@ async function formEmail(request: Request): Promise<string | null> {
 // The client address as the platform reports it. Vercel sets `x-forwarded-for` and overwrites
 // any value the client sent. A request that reaches the origin directly could forge the header;
 // see the PR for that limitation. An address that is not an IP is ignored rather than keyed.
-function clientIp(request: Request): string | null {
+export function clientIp(request: Request): string | null {
   const forwarded = request.headers.get("x-forwarded-for");
   const candidate = (forwarded?.split(",")[0] ?? request.headers.get("x-real-ip") ?? "").trim();
   if (candidate === "" || candidate.length > 45) return null;

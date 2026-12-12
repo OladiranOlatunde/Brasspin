@@ -3,6 +3,7 @@ import {
   bigserial,
   boolean,
   check,
+  index,
   integer,
   jsonb,
   primaryKey,
@@ -68,8 +69,17 @@ export const notificationsOutbox = pgTable(
     attempts: smallint("attempts").notNull().default(0),
     sentAt: tstz("sent_at"),
     providerMessageId: text("provider_message_id"),
+    // Why the last attempt failed, or why a row was suppressed: a short code such as `unknown_kind`.
+    // Never an error message, an address or a token (checked below).
+    failureClass: text("failure_class"),
   },
-  (t) => [check("notifications_outbox_status_check", inList(t.status, OUTBOX_STATUSES))],
+  (t) => [
+    check("notifications_outbox_status_check", inList(t.status, OUTBOX_STATUSES)),
+    check("notifications_outbox_failure_class_check", sql`${t.failureClass} is null or ${t.failureClass} ~ '^[a-z][a-z0-9_]{0,39}$'`),
+    // The sender's two queries: the next due queued row, and today's sends (the daily cap).
+    index("notifications_outbox_due_idx").on(t.sendAfter).where(sql`${t.status} = 'queued'`),
+    index("notifications_outbox_sent_at_idx").on(t.sentAt).where(sql`${t.status} = 'sent'`),
+  ],
 );
 
 export const webhookEvents = pgTable(
@@ -168,5 +178,39 @@ export const rateLimitCounters = pgTable(
   (t) => [
     primaryKey({ columns: [t.key, t.windowStart] }),
     check("rate_limit_counters_count_check", sql`${t.count} >= 0`),
+  ],
+);
+
+// OQ-56 (approved), ADR-016 section 2.3: one row per (user, route, Idempotency-Key). Not
+// append-only: a claim is released on failure and expired rows are purged, so the application role
+// needs UPDATE and DELETE here. `request_hash` is the SHA-256 of the canonical request body; the
+// same key with a different body is refused. A completed row holds the 2xx response to replay.
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The concrete request path, so one key on two offers is two scopes.
+    route: text("route").notNull(),
+    key: text("key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    status: text("status").notNull().default("in_progress"),
+    responseStatus: smallint("response_status"),
+    responseBody: text("response_body"),
+    responseContentType: text("response_content_type"),
+    createdAt: createdAt(),
+    expiresAt: tstz("expires_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.route, t.key] }),
+    check("idempotency_keys_status_check", sql`${t.status} in ('in_progress', 'completed')`),
+    check("idempotency_keys_key_length_check", sql`char_length(${t.key}) between 1 and 255`),
+    // A completed row has a response to replay; an in-progress row has none.
+    check(
+      "idempotency_keys_response_check",
+      sql`(${t.status} = 'completed') = (${t.responseStatus} is not null and ${t.responseBody} is not null)`,
+    ),
+    index("idempotency_keys_expires_idx").on(t.expiresAt),
   ],
 );

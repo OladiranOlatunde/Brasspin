@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isActivePath, NAV_ITEMS, type Role } from "./nav-config";
+import { isActivePath, NAV_ITEMS, navItemsFor, type Role } from "./nav-config";
 
 const roles: Role[] = ["creator", "founder"];
 
@@ -54,5 +54,16 @@ describe("isActivePath", () => {
     expect(isActivePath("/offers", browse!)).toBe(true);
     expect(isActivePath("/offers/launch-week-push", browse!)).toBe(true);
     expect(isActivePath("/creator/deals", browse!)).toBe(false);
+  });
+});
+
+describe("navItemsFor (feature flags)", () => {
+  const off = { boardEnabled: false, applicationsEnabled: false };
+  it("drops Browse for creators while the board is off, and nothing else", () => {
+    expect(navItemsFor("creator", off).map((item) => item.label)).toEqual(["Deals", "Earnings", "Profile"]);
+    expect(navItemsFor("founder", off)).toHaveLength(4);
+  });
+  it("keeps all four creator items when the board is on", () => {
+    expect(navItemsFor("creator", { ...off, boardEnabled: true })).toHaveLength(4);
   });
 });

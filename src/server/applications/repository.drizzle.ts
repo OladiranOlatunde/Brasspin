@@ -1,5 +1,4 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "@/db/client";
 import { applications, auditLog, creators, deals, offers, socialAccounts, startups, users } from "@/db/schema";
 import { auditRow, uniqueViolationOf } from "@/server/offers/repository.drizzle";
@@ -15,12 +14,15 @@ import type {
   SocialAccountRef,
 } from "@/server/applications/repository";
 
-// The only module that writes SQL for applications. The driver is neon-http, which has no
-// interactive transactions: `db.batch` and a single statement are how a change and its audit
-// rows stay together (PRD 10.5).
+// The only module that writes SQL for applications. The driver is node-postgres (ADR-041):
+// `db.transaction` and a single statement are how a change and its audit rows stay together
+// (PRD 10.5).
 
 const rowsOf = (result: unknown): Record<string, unknown>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, unknown>[] }).rows ?? []);
+
+// The handle the transaction callback receives.
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export function createDrizzleApplicationRepository(db: Database): ApplicationRepository {
   return {
@@ -66,23 +68,24 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
       return rows[0] ?? null;
     },
 
-    // One transaction (db.batch): the profile (new or updated), the handle, the application and
+    // One transaction (db.transaction): the profile (new or updated), the handle, the application and
     // the audit rows are written together or not at all. Statement order is the FK order.
     async createApplication(input: CreateApplication): Promise<ApplicationRow> {
       const audit = input.audit.map(auditRow);
       const { profile, newCreator } = input;
-      const statements: BatchItem<"pg">[] = [];
+      const steps: ((tx: Tx) => PromiseLike<unknown>)[] = [];
 
       if (newCreator) {
         const { row, adultAttestedAt } = newCreator;
-        statements.push(
-          db.insert(creators).values({
-            ...row,
-            formats: profile.formats,
-            audienceCountries: profile.audienceCountries,
-            activeDealsBand: profile.activeDealsBand,
-          }),
-          db.update(users).set({ adultAttestedAt }).where(eq(users.id, row.userId)),
+        steps.push(
+          (tx) =>
+            tx.insert(creators).values({
+              ...row,
+              formats: profile.formats,
+              audienceCountries: profile.audienceCountries,
+              activeDealsBand: profile.activeDealsBand,
+            }),
+          (tx) => tx.update(users).set({ adultAttestedAt }).where(eq(users.id, row.userId)),
         );
       } else {
         const changes: Partial<typeof creators.$inferInsert> = {};
@@ -90,17 +93,22 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
         if (profile.audienceCountries.length > 0) changes.audienceCountries = profile.audienceCountries;
         if (profile.activeDealsBand !== null) changes.activeDealsBand = profile.activeDealsBand;
         if (Object.keys(changes).length > 0) {
-          statements.push(db.update(creators).set(changes).where(eq(creators.id, input.application.creatorId)));
+          steps.push((tx) => tx.update(creators).set(changes).where(eq(creators.id, input.application.creatorId)));
         }
       }
 
-      if ("row" in input.socialAccount) statements.push(db.insert(socialAccounts).values(input.socialAccount.row));
-      const applicationAt = statements.length;
-      statements.push(db.insert(applications).values(input.application).returning(), db.insert(auditLog).values(audit));
+      if ("row" in input.socialAccount) {
+        const socialRow = input.socialAccount.row;
+        steps.push((tx) => tx.insert(socialAccounts).values(socialRow));
+      }
 
       try {
-        const results = await db.batch(statements as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
-        const created = (results[applicationAt] as ApplicationRow[])[0];
+        const created = await db.transaction(async (tx) => {
+          for (const step of steps) await step(tx);
+          const [inserted] = await tx.insert(applications).values(input.application).returning();
+          await tx.insert(auditLog).values(audit);
+          return inserted;
+        });
         if (!created) throw new Error("insert returned no row");
         return created;
       } catch (error) {
@@ -179,12 +187,12 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
           ),
           deal as (
             insert into deals (
-              id, offer_id, application_id, startup_id, creator_id, status, terms_snapshot, terms_hash,
+              id, offer_id, application_id, startup_id, creator_id, status, terms_snapshot, terms_hash, canon_version,
               measurement_days, attribution_days, accepted_at, promo_code, link_mode, confirm_by
             )
             select ${change.dealId}::uuid, ${change.offerId}::uuid, app.id, ${change.startupId}::uuid,
                    ${change.creatorId}::uuid, ${change.dealStatus}, ${JSON.stringify(change.termsSnapshot)}::jsonb,
-                   ${change.termsHash}, ${change.measurementDays}::smallint, ${change.attributionDays}::smallint,
+                   ${change.termsHash}, ${change.canonVersion}::smallint, ${change.measurementDays}::smallint, ${change.attributionDays}::smallint,
                    ${at}::timestamptz, ${change.promoCode}, ${change.linkMode}, ${change.confirmBy.toISOString()}::timestamptz
             from app
             returning id
@@ -203,6 +211,7 @@ export function createDrizzleApplicationRepository(db: Database): ApplicationRep
                    jsonb_build_object(
                      'status', ${change.dealStatus}::text,
                      'terms_hash', ${change.termsHash}::text,
+                     'canon_version', ${change.canonVersion}::int,
                      'application_id', ${change.applicationId}::text,
                      'offer_id', ${change.offerId}::text
                    ),

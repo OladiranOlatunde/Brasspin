@@ -46,7 +46,7 @@ Severity labels come from PRD §10.14: **P1** page now (payments broken, tick st
 |---|---|---|---|---|
 | Sign-in link didn't arrive or expired | Outbox status for the address; spam folder; whether the address was suppressed after a bounce | Link works once for 15 minutes (C-24). Resend is allowed after 30 seconds. Limits: 5 per hour per email, 20 per hour per IP | Reply with template S-1. If many users report it, treat as email deliverability (R11) and tell the founder | P3. P1 if widespread |
 | Paid for a listing but it isn't live | `webhook_events` for the checkout; offer status `pending_payment` | Webhook activates the offer. A reconciliation job checks pending offers every 15 minutes (T14, US-02). INV-07 alerts on events unprocessed for more than 15 minutes | Template S-2. If still not live after reconciliation, escalate to the founder and Backend with the offer ID | P1 if payments are broken |
-| Asked for a refund of the $39 | Whether the listing was refunded through the payment provider | A refund or chargeback sets the offer to `paused` and raises an operator alert (US-02, EC-23) | **No refund rule exists.** Do not promise one. Escalate to the founder (open item 2). The zero-applicant extension is not a refund | P3 |
+| Asked for a refund (the old $39 listing; passes now follow `docs/legal-drafts/refunds.md`: billing errors, or 14 days if the pass is unused) | Whether the listing was refunded through the payment provider | A refund or chargeback sets the offer to `paused` and raises an operator alert (US-02, EC-23) | **No refund rule exists.** Do not promise one. Escalate to the founder (open item 2). The zero-applicant extension is not a refund | P3 |
 | "Nobody applied" | Listing age; applications count | Extension once for 30 days on a paid listing with no complete applications at day 30 (US-15, C-04) | Template S-3. No operator action | P3 |
 | Creator: founder hasn't replied | Application age | Reminders to the founder at day 3 and day 6. At day 7 the application auto-closes with a notice (T1, C-05) | Template S-4. No operator action | P3 |
 | Founder: creator hasn't confirmed terms or posted | Deal state and due date | Unconfirmed terms expire after 72 hours and the spot reopens (C-53). Late deliverable: 3-day grace, lapse at 7 days past due (C-08, C-09) | Template S-5. No operator action | P3 |
@@ -133,7 +133,7 @@ If `/ops` or an action named above doesn't exist yet, or fails: do not edit the 
 ## Open items for the founder
 
 1. **Support contact.** PRD §10.16 says "one inbox" and names none. `{support_contact}` stays a placeholder.
-2. **Listing refund policy.** None exists. The PRD covers the zero-applicant extension, the automatic pause on a provider refund, and "no refunds of deal money" (K3), but not whether a founder can ask for the $39 back.
+2. **Listing refund policy.** None exists. The PRD covers the zero-applicant extension, the automatic pause on a provider refund, and "no refunds of deal money" (K3), but not whether a founder can ask for the $39 back. *(Superseded 7 Dec 2026: the $39 listing is replaced by passes; the pass refund rule is `docs/legal-drafts/refunds.md`, awaiting founder approval.)*
 3. **Response expectations.** No support response time is defined. Decide whether to publish one. This runbook promises none.
 4. **Handle disputes.** What evidence decides a contested handle beyond "first verified claim wins".
 5. **Identity check for data requests** beyond signing in with the account email.

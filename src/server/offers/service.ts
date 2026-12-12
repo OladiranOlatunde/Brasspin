@@ -1,4 +1,3 @@
-import { FOUNDING_COHORT_SIZE, LISTING_DAYS, LISTING_PRICE_CENTS } from "@/config/constants";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import type { CreateOfferInput, ValidationDetail } from "@/server/domain/offer-input";
 import { issuesToDetails } from "@/server/domain/offer-input";
@@ -14,6 +13,7 @@ import {
 import { allowedEvents, offerMachine, transitionOffer } from "@/server/domain/states";
 import type { OfferStatus } from "@/server/domain/enums";
 import { can } from "@/server/policy/can";
+import type { PassService } from "@/server/passes/service";
 import { encodeCursor, type Cursor } from "@/server/offers/cursor";
 import { toOwnerOffer, toPublicOffer } from "@/server/offers/presenter";
 import {
@@ -39,10 +39,14 @@ export type OfferServiceDeps = {
   now: () => Date;
   newId: () => string;
   randomSuffix: () => string;
+  // Passes (ADR-035, founder-approved): publishing needs an active pass. There is no other path.
+  passes: Pick<PassService, "checkPublish" | "publishUnderPass">;
+  // BOARD_ENABLED. While off, only the owner can read an offer by its slug: nobody can browse the
+  // board. Left out, the board is on (tests build the service directly; the runtime always passes it).
+  boardEnabled?: () => boolean;
 };
 
 const SLUG_ATTEMPTS = 5;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const fail = (
   code: ApiErrorCode,
@@ -77,7 +81,7 @@ export function allowedActions(status: OfferStatus): string[] {
 
 export type CreatedOffer = { id: string; status: "draft"; slug: string; summary: string };
 export type OfferPage = { items: ReturnType<typeof toPublicOffer>[]; next_cursor: string | null };
-export type PublishedOffer = { status: "live"; founding_partner_number: number };
+export type PublishedOffer = { status: "live"; founding_partner_number: number | null };
 
 export function createOfferService(deps: OfferServiceDeps) {
   const { repo } = deps;
@@ -160,7 +164,9 @@ export function createOfferService(deps: OfferServiceDeps) {
     const user = userId === null ? null : { id: userId };
     const resource = { ownerUserId: row.startup.ownerUserId, status: row.offer.status as OfferStatus };
     if (!can(user, "offer:read", resource)) return fail("not_found", "Offer not found.");
-    return ok(user !== null && user.id === row.startup.ownerUserId ? toOwnerOffer(row) : toPublicOffer(row));
+    const isOwner = user !== null && user.id === row.startup.ownerUserId;
+    if (!isOwner && deps.boardEnabled && !deps.boardEnabled()) return fail("not_found", "Offer not found.");
+    return ok(isOwner ? toOwnerOffer(row) : toPublicOffer(row));
   }
 
   async function listOffers(filters: ListFilters, cursor: Cursor | null, limit: number): Promise<ServiceResult<OfferPage>> {
@@ -229,65 +235,34 @@ export function createOfferService(deps: OfferServiceDeps) {
       return fail("validation_error", detail.message, [detail]);
     }
 
-    // Guard "free slot claimed or no payment needed". A startup's first listing is free
-    // while the founding cohort has room (C-01). A startup that already holds a founding
-    // number but has not used its free listing (an earlier publish was interrupted) keeps it.
-    let foundingNumber = row.startup.foundingPartnerNumber;
-    let freeListing: boolean;
-    if (foundingNumber !== null) {
-      freeListing = !(await repo.hasFoundingListing(row.startup.id));
-    } else {
-      foundingNumber = await repo.claimFoundingNumber(row.startup.id, FOUNDING_COHORT_SIZE);
-      freeListing = foundingNumber !== null;
-    }
-
-    if (!freeListing || foundingNumber === null) {
-      // draft -> pending_payment needs a Polar checkout, which does not exist yet. Nothing
-      // is changed, so the offer stays a draft and nothing is left half done.
-      return fail("payment_required", "This listing needs payment.", undefined, { amount_cents: LISTING_PRICE_CENTS });
-    }
-
-    const verdict = transitionOffer(resource.status, "publish_free", "founder", {
+    // ADR-035: a Campaign Pass (bound to this offer now) or an active Founding Annual Pass. No
+    // listing clock and no free listing. Nothing is changed when the check fails.
+    const entitled = await deps.passes.checkPublish(row.startup.id, { id: row.offer.id, slotsTotal: row.offer.slotsTotal });
+    if (!entitled.ok) return entitled;
+    const passVerdict = transitionOffer(resource.status, "publish_free", "founder", {
       termsValid: true,
       noPaymentNeeded: true,
       pixelVerifiedIfConversionBonus: true,
     });
-    if (!verdict.ok) {
-      return fail("state_conflict", `An offer that is ${resource.status} cannot be published.`, {
-        allowed: allowedActions(resource.status),
-      });
+    if (!passVerdict.ok) {
+      return fail("state_conflict", `An offer that is ${resource.status} cannot be published.`, { allowed: allowedActions(resource.status) });
     }
-
-    const startsAt = deps.now();
-    const endsAt = new Date(startsAt.getTime() + LISTING_DAYS * DAY_MS);
-    const published = await repo.publishOffer({
+    const done = await deps.passes.publishUnderPass({
       offerId: row.offer.id,
-      listingStartsAt: startsAt,
-      listingEndsAt: endsAt,
-      isFoundingListing: true,
-      audit: {
-        actorUserId: userId,
-        action: "offer.transition",
-        entityType: "offer",
-        entityId: row.offer.id,
-        before: { status: verdict.from },
-        after: {
-          status: verdict.to,
-          is_founding_listing: true,
-          founding_partner_number: foundingNumber,
-          listing_ends_at: endsAt.toISOString(),
-        },
-        requestId,
-      },
+      from: passVerdict.from,
+      to: passVerdict.to,
+      campaignPassId: entitled.value.campaignPassId,
+      userId,
+      requestId,
     });
-    if (!published) {
+    if (!done) {
       const current: OfferWithStartup | null = await repo.findOfferById(offerId);
       const status = (current?.offer.status ?? resource.status) as OfferStatus;
       return fail("state_conflict", "The offer changed while it was being published. Check its status and try again.", {
         allowed: allowedActions(status),
       });
     }
-    return ok({ status: "live", founding_partner_number: foundingNumber });
+    return ok({ status: "live", founding_partner_number: row.startup.foundingPartnerNumber });
   }
 
   return { createOffer, readOffer, listOffers, publishOffer };
