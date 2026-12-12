@@ -13,6 +13,12 @@ export type BodySeal = {
 const VERSION = "v1";
 const INFO = "idempotency-response-v1";
 
+// Node ignores padding and unused trailing bits. Require the exact spelling emitted by seal.
+function decodeCanonical(part: string): Buffer | null {
+  const bytes = Buffer.from(part, "base64url");
+  return bytes.toString("base64url") === part ? bytes : null;
+}
+
 export function createBodySeal(secret: string): BodySeal {
   const key = Buffer.from(hkdfSync("sha256", secret, "", INFO, 32));
   return {
@@ -26,9 +32,11 @@ export function createBodySeal(secret: string): BodySeal {
       const parts = sealed.split(".");
       if (parts.length !== 4 || parts[0] !== VERSION) return null;
       try {
-        const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(parts[1] as string, "base64url"));
-        decipher.setAuthTag(Buffer.from(parts[2] as string, "base64url"));
-        return Buffer.concat([decipher.update(Buffer.from(parts[3] as string, "base64url")), decipher.final()]).toString("utf8");
+        const [iv, tag, body] = parts.slice(1).map(decodeCanonical);
+        if (!iv || !tag || !body) return null;
+        const decipher = createDecipheriv("aes-256-gcm", key, iv);
+        decipher.setAuthTag(tag);
+        return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
       } catch {
         return null;
       }
