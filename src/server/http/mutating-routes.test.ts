@@ -14,6 +14,10 @@ import { describe, expect, it } from "vitest";
 //  origin+token Origin check; the secret in the URL is the credential (invite decline and stop).
 //  secret       Bearer secret, exempt from Origin (OQ-60, approved): the cron tick and the operator comp pass.
 //  signature    Signed delivery from the payment provider; no browser involved.
+//  signature|origin  Event ingest (PRD 10.6.2, "origin/HMAC checked"): a machine endpoint called cross-origin by the
+//               founder's own site, so the same-origin check cannot apply. The header X-BD-Signature (HMAC, server path) or a
+//               browser Origin in the startup's registered domains (pixel path) is the credential; it carries no cookie
+//               and no session, so there is no CSRF to defend. Idempotent by event_id (a repeat answers `duplicate`).
 //  authjs       Auth.js: its own CSRF token, plus the sign-in rate limit.
 const PROTECTION: Record<string, string> = {
   "cron/tick": "secret",
@@ -47,6 +51,7 @@ const PROTECTION: Record<string, string> = {
   "v1/offers/[offerRef]/publish": "origin+key",
   "v1/passes": "origin+key",
   "v1/startups/me": "origin",
+  "track/event": "signature|origin",
   "webhooks/polar": "signature",
 };
 

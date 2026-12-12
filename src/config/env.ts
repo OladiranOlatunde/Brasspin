@@ -170,6 +170,22 @@ export function readOperatorEnv(source: Source = process.env): OperatorEnv {
   return { operatorSecret: parsed.data.OPERATOR_SECRET, databaseUrl: parsed.data.DATABASE_URL };
 }
 
+export type IngestEnv = { secretKey: string; databaseUrl: string };
+
+const ingestSchema = z.object({ PIXEL_SECRET_KEY: z.string().min(32), DATABASE_URL: z.url() });
+
+// The key material the per-startup signing secrets (pixel_sites.secret_enc) are encrypted under, AES-256-GCM
+// (PRD 10.4.2, 10.8.4). Read per request, never at import. Names the variable, never its value. Changing it makes
+// every stored secret unreadable, so it is set once per environment and never reused across environments.
+export function readIngestEnv(source: Source = process.env): IngestEnv {
+  const parsed = ingestSchema.safeParse({ PIXEL_SECRET_KEY: source.PIXEL_SECRET_KEY, DATABASE_URL: source.DATABASE_URL });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  return { secretKey: parsed.data.PIXEL_SECRET_KEY, databaseUrl: parsed.data.DATABASE_URL };
+}
+
 export type InviteEnv = { hashSecret: string; databaseUrl: string };
 
 const inviteSchema = z.object({ INVITE_HASH_SECRET: z.string().min(32), DATABASE_URL: z.url() });
