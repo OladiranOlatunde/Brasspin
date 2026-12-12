@@ -54,3 +54,20 @@ export function divideCentsRounded(cents: number, count: number): number {
   }
   return Math.floor((cents * 2 + count) / (count * 2));
 }
+
+// Whole cents over a positive count, rounded UP to the next cent: what "about $X per deal" shows,
+// so a displayed price per deal is never below the true one. Integer maths only.
+export function divideCentsCeil(cents: number, count: number): number {
+  if (!Number.isSafeInteger(cents) || cents < 0 || !Number.isSafeInteger(count) || count <= 0) {
+    throw new RangeError("Divide whole cents by a positive whole count.");
+  }
+  return Math.floor((cents + count - 1) / count);
+}
+
+// Whole cents over a positive whole number, rounded DOWN. Integer maths only.
+export function divideCentsFloor(cents: number, count: number): number {
+  if (!Number.isSafeInteger(cents) || cents < 0 || !Number.isSafeInteger(count) || count <= 0) {
+    throw new RangeError("Divide whole cents by a positive whole count.");
+  }
+  return Math.floor(cents / count);
+}

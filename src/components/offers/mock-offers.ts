@@ -1,11 +1,8 @@
-import type { OfferView } from "./offer-types";
+import type { OfferListItem } from "./offer-types";
 
 // Sample offers for the board and offer pages until the /api/v1 read endpoints exist (founder ruling).
 // Every startup here is invented. Nothing on these pages is a real offer.
-export type MockOffer = {
-  offer: OfferView;
-  publishedAt: string; // YYYY-MM-DD
-};
+export type MockOffer = OfferListItem;
 
 export const MOCK_OFFERS: readonly MockOffer[] = [
   {
