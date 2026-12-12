@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed.** Not approved by the founder. |
+| **Status** | **Accepted.** Founder ruling 5 of 7 December 2026 (`docs/architecture/founder-rulings-2026-12-07-b9.md`): `pg` pool, Node.js middleware. Built and merged in #139 (`907a134`). Status line updated by the Architect on 12 December 2026; the body is unchanged. |
 | **Date** | 7 December 2026 |
 | **Author** | Backend Engineer |
 | **Resolves** | The hosting ruling of 7 December (ADR-033 Option A: a Node web service plus Render Postgres) cannot work with `@neondatabase/serverless` |
