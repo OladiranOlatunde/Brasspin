@@ -12,6 +12,8 @@ import { buildEntitlementService } from "@/server/passes/runtime";
 import { createDrizzleMeasuringRepository } from "@/server/measuring/repository.drizzle";
 import { createMeasuringStart } from "@/server/measuring/run";
 import { createDrizzleStatementRunRepository } from "@/server/statements/repository.drizzle";
+import { createDrizzlePaymentReminderRepository } from "@/server/statements/payment-reminders.drizzle";
+import { createPaymentReminders } from "@/server/statements/payment-reminders";
 import { createStatementRun } from "@/server/statements/run";
 import { createYoutubeClient } from "@/server/youtube/client";
 import { createDrizzleLiveCheckRepository } from "@/server/youtube/repository.drizzle";
@@ -44,6 +46,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
           measuring: createMeasuringStart({ repo: createDrizzleMeasuringRepository(db) }),
           acknowledgementWindow: createAcknowledgementElapse({ repo: createDrizzleAcknowledgementRepository(db) }),
           statements: createStatementRun({ repo: createDrizzleStatementRunRepository(db), newSettlementId: () => crypto.randomUUID() }),
+          paymentReminders: createPaymentReminders({ repo: createDrizzlePaymentReminderRepository(db) }),
           applicationsEnabled: () => isFeatureEnabled("applications"),
           passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },
