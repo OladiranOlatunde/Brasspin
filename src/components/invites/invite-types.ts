@@ -46,6 +46,7 @@ export type Session = "signed_out" | "signed_in" | "wrong_account";
 export type AcceptView =
   | { state: "loading" }
   | { state: "valid"; preview: InvitePreview; session: Session }
+  | { state: "sign_in_sent"; preview: InvitePreview } // a sign-in link was asked for; the screen says so, whatever the server knows
   | { state: "accepted"; dealHref: string }
   | { state: "already_accepted"; dealHref: string }
   | { state: "declined" }
@@ -66,6 +67,10 @@ export type AcceptResult =
   | { ok: false; reason: "network" | "closed" | "error" | "wrong_account" | "unavailable" }
   | { ok: false; reason: "needs_profile"; fields: readonly ProfileField[] };
 
+// POST /api/v1/invites/{token}/signin-link answers 202 for every token and every outcome, so "ok" means only that the
+// request was made. It never says whether an email was sent.
+export type SignInLinkResult = { ok: true } | { ok: false; reason: "network" | "error" };
+
 export type DeclineResult = { ok: true } | { ok: false; reason: "network" | "closed" | "error" };
 
 export type AcceptActions = {
@@ -73,6 +78,8 @@ export type AcceptActions = {
   decline: () => Promise<DeclineResult>;
   // Where "Sign in" goes: the sign-in page, which returns here. Opening it changes nothing.
   signInHref: string;
+  // Asks the server to email a sign-in link to the address on the invitation. The screen never learns whether one was sent.
+  requestSignInLink: () => Promise<SignInLinkResult>;
 };
 
 export type FounderInviteView =

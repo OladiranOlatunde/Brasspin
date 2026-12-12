@@ -33,9 +33,16 @@ describe("invite: keyboard order", () => {
     expect(tabOrder(container)).toEqual(["Accept invite", "Decline invite"]);
   });
 
-  it("signed out: one way forward, the sign-in link, and no Accept to reach", () => {
+  it("signed out: one way forward, the emailed-link button, and no Accept to reach", () => {
     const { container } = render(<AcceptView view={findMockAccept("signed-out")!} actions={sampleAcceptActions} />);
-    expect(tabOrder(container)).toEqual(["Sign in to accept"]);
+    expect(tabOrder(container)).toEqual(["Email me a sign-in link"]);
+  });
+
+  it("sign-in link sent: the focus moves to the heading and the only stop is Send it again", async () => {
+    const { container } = render(<AcceptView view={findMockAccept("signed-out")!} actions={sampleAcceptActions} />);
+    fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Check your email"));
+    expect(tabOrder(container)).toEqual(["Send it again"]);
   });
 
   it("wrong account: Switch account only", () => {
