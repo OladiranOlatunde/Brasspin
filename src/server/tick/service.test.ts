@@ -90,6 +90,7 @@ describe("tick service", () => {
       { step: "invite_expiry", status: "done", count: 0 },
       { step: "pass_reconcile", status: "done", count: 0 },
       { step: "extension_auto_grant", status: "done", count: 0 },
+      { step: "deal_lapse", status: "done", count: 0 },
       { step: "statement_run", status: "done", count: 0 },
       { step: "statement_review_deadline", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
@@ -162,7 +163,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
@@ -187,6 +188,58 @@ describe("tick: pass_reconcile", () => {
     expect((await base.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 0 });
     const withPasses = build({}, () => 0, undefined, undefined, { reconcile: async () => ({ released: 2, failed: 3, ended: 4 }) });
     expect((await withPasses.service.run()).steps.find((s) => s.step === "pass_reconcile")).toEqual({ step: "pass_reconcile", status: "done", count: 9 });
+  });
+});
+
+describe("tick: deal_lapse (PRD 10.5.3 active -> lapsed)", () => {
+  it("runs before the statement run, hands the batch size and request id over, and reports the count", async () => {
+    const order: string[] = [];
+    const seen: { limit: number; requestId: string }[] = [];
+    const lapse = {
+      async run(input: { limit: number; requestId: string }) {
+        order.push("deal_lapse");
+        seen.push(input);
+        return 3;
+      },
+    };
+    const statements: StatementRun = {
+      async run() {
+        order.push("statement_run");
+        return { lapsed: 0, routed: 0, issued: 0, blocked: 0 };
+      },
+    };
+    const service = createTickService({
+      repo: { autoCloseApplications: async () => [], expireOffers: async () => [], extendOffers: async () => [] },
+      deals: new FakeDealRepository(),
+      deliverables: new FakeDeliverableRepository(),
+      lapse,
+      statements,
+      clock: { now: () => NOW, elapsedMs: () => 0 },
+      newRequestId: () => "tick-req",
+      batchSize: 50,
+    });
+    const report = await service.run();
+    expect(order).toEqual(["deal_lapse", "statement_run", "statement_run"]);
+    expect(seen).toEqual([{ limit: 50, requestId: "tick-req" }]);
+    expect(report.steps.find((s) => s.step === "deal_lapse")).toEqual({ step: "deal_lapse", status: "done", count: 3 });
+  });
+
+  it("without the lapse dependency the step does nothing, and a failing step is reported by name and code while the others run", async () => {
+    const failing = createTickService({
+      repo: { autoCloseApplications: async () => [], expireOffers: async () => [], extendOffers: async () => [] },
+      deals: new FakeDealRepository(),
+      deliverables: new FakeDeliverableRepository(),
+      lapse: {
+        async run() {
+          throw Object.assign(new Error("row values"), { name: "DatabaseError", code: "57014" });
+        },
+      },
+      clock: { now: () => NOW, elapsedMs: () => 0 },
+      newRequestId: () => "tick-req",
+    });
+    const report = await failing.run();
+    expect(report.steps.find((s) => s.step === "deal_lapse")).toEqual({ step: "deal_lapse", status: "failed", error: { name: "DatabaseError", code: "57014" } });
+    expect(report.steps.find((s) => s.step === "offer_expiry")?.status).toBe("done");
   });
 });
 
