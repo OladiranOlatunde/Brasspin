@@ -339,9 +339,10 @@ describe("hostile bodies are refused before anything is written", () => {
     const deal = await ACTIONS[2]!.deal();
     const response = await dispute(deal.dealId, { user: deal.creator, body: { reason: "other", note: "<script>x</script>\u0007\n  hi " } });
     expect(response.status).toBe(200);
-    const rows = (await owner.client.query("select c.reason from payment_confirmations c join settlements s on s.id=c.settlement_id where s.deal_id=$1 and c.kind like '%disput%'", [deal.dealId])).rows as Array<{ reason: string | null }>;
-    expect(rows).toHaveLength(1);
-    expect(JSON.stringify(rows[0])).not.toMatch(/\\u0007|\\n/);
+    const audit = (await owner.client.query("select after from audit_log where entity_id=$1 and after->>'status'='disputed'", [deal.dealId])).rows as Array<{ after: { note: string | null; reason: string } }>;
+    expect(audit).toHaveLength(1);
+    // control characters and line breaks are removed, the ends trimmed; the markup is kept as plain text, never executed
+    expect(audit[0]!.after).toMatchObject({ reason: "other", note: "<script>x</script>  hi" });
   });
 });
 
