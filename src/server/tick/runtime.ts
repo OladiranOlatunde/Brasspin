@@ -10,6 +10,8 @@ import { errorResponse, newRequestId } from "@/server/http/error-response";
 import { createDrizzleInviteRepository } from "@/server/invites/repository.drizzle";
 import { buildEntitlementService } from "@/server/passes/runtime";
 import { createDrizzleStatementRunRepository } from "@/server/statements/repository.drizzle";
+import { createDrizzlePaymentReminderRepository } from "@/server/statements/payment-reminders.drizzle";
+import { createPaymentReminders } from "@/server/statements/payment-reminders";
 import { createStatementRun } from "@/server/statements/run";
 import { createYoutubeClient } from "@/server/youtube/client";
 import { createDrizzleLiveCheckRepository } from "@/server/youtube/repository.drizzle";
@@ -41,6 +43,7 @@ export async function withTickHandler(run: (handler: TickHandler) => Promise<Res
           invites: createDrizzleInviteRepository(db),
           acknowledgementWindow: createAcknowledgementElapse({ repo: createDrizzleAcknowledgementRepository(db) }),
           statements: createStatementRun({ repo: createDrizzleStatementRunRepository(db), newSettlementId: () => crypto.randomUUID() }),
+          paymentReminders: createPaymentReminders({ repo: createDrizzlePaymentReminderRepository(db) }),
           applicationsEnabled: () => isFeatureEnabled("applications"),
           passes: buildEntitlementService(db, readRuntimeEnv().appOrigin),
           clock: { now: () => new Date(), elapsedMs: () => Date.now() - started },

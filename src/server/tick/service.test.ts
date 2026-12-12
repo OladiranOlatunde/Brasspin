@@ -92,6 +92,8 @@ describe("tick service", () => {
       { step: "extension_auto_grant", status: "done", count: 0 },
       { step: "statement_run", status: "done", count: 0 },
       { step: "statement_review_deadline", status: "done", count: 0 },
+      { step: "payment_reminder", status: "done", count: 0 },
+      { step: "payment_overdue", status: "done", count: 0 },
       { step: "terms_expiry", status: "done", count: 0 },
       { step: "offer_extension", status: "done", count: 0 },
       { step: "offer_expiry", status: "done", count: 1 },
@@ -162,7 +164,7 @@ describe("tick service", () => {
     );
     const report = await service.run();
     expect(calls).toEqual([]);
-    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    expect(report.steps.map((step) => step.status)).toEqual(["done", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
     expect(report.complete).toBe(false);
   });
 
@@ -216,6 +218,27 @@ describe("tick: statement run (T8, T9)", () => {
     const report = await service.run();
     expect(report.steps.find((s) => s.step === "statement_run")).toEqual({ step: "statement_run", status: "failed", error: { name: "DatabaseError", code: "57014" } });
     expect(report.steps.find((s) => s.step === "offer_expiry")?.status).toBe("done");
+  });
+});
+
+describe("tick: payment reminder and overdue (T10)", () => {
+  it("runs the reminder then the overdue stage against statement_issued and counts each", async () => {
+    const seen: [string, string][] = [];
+    const paymentReminders = { run: async (stage: "reminder" | "overdue", status: string) => (seen.push([stage, status]), stage === "reminder" ? 3 : 1) };
+    const { service } = build();
+    expect((await service.run()).steps.find((s) => s.step === "payment_reminder")).toEqual({ step: "payment_reminder", status: "done", count: 0 });
+    const calls = createTickService({
+      repo: { autoCloseApplications: async () => [], expireOffers: async () => [], extendOffers: async () => [] },
+      deals: new FakeDealRepository(),
+      deliverables: new FakeDeliverableRepository(),
+      paymentReminders,
+      clock: { now: () => NOW, elapsedMs: () => 0 },
+      newRequestId: () => "r",
+    });
+    const report = await calls.run();
+    expect(seen).toEqual([["reminder", "statement_issued"], ["overdue", "statement_issued"]]);
+    expect(report.steps.find((s) => s.step === "payment_reminder")).toMatchObject({ status: "done", count: 3 });
+    expect(report.steps.find((s) => s.step === "payment_overdue")).toMatchObject({ status: "done", count: 1 });
   });
 });
 

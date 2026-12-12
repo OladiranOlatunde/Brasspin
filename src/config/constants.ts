@@ -118,6 +118,10 @@ export const LATE_EVENT_GRACE_HOURS = 48;
 // PRD 10.5.3 and 10.7.2: the founder has 3 days to accept or exclude creator-reported numbers; on
 // silence the decision is "exclude" (tick T9). The PRD gives the 3 no C-number.
 export const STATEMENT_REVIEW_DAYS = 3;
+// PRD C-12, C-13 and tick T10: an unpaid statement gets a reminder (E-17) 7 days after it was issued,
+// and a `payment_overdue` reliability event plus an overdue notice at 14 days.
+export const PAYMENT_REMINDER_DAYS = 7;
+export const PAYMENT_OVERDUE_DAYS = 14;
 
 // Founder decision (5 Dec 2026): only YouTube posts are checked automatically, through the
 // official API. A post is checked while it is younger than 7 days; a check that did not find it
