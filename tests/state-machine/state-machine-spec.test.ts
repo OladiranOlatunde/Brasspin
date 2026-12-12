@@ -255,6 +255,22 @@ describe("harness sanity: an unreachable-pair probe stays unreachable", () => {
 
 MACHINES.forEach(behaviour);
 
+describe("resolved state-machine gaps", () => {
+  it("allows both ruled dispute exits with their respective parties (R9, R26, #150)", () => {
+    expect(attempt("deal", "disputed", "resolve_dispute_creator", "creator", {}).stateAfter).toBe("completed");
+    expect(attempt("deal", "disputed", "resolve_dispute_founder", "founder", {}).stateAfter).toBe("completed_unacknowledged");
+  });
+
+  it("allows a creator to log a post even when a draft link was required (G-DELIV-2)", () => {
+    const result = attempt("deliverable", "pending", "log_post", "creator", {
+      draftLinkRequired: true,
+      postUrlValid: true,
+      disclosureAttestedIfRequired: true,
+    });
+    expect(result).toMatchObject({ ok: true, stateAfter: "posted" });
+  });
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Gaps and work that needs another layer
 // ---------------------------------------------------------------------------------------------------------------
@@ -262,12 +278,10 @@ MACHINES.forEach(behaviour);
 describe("PRD gaps: silent or contradictory, so nothing is asserted (each is listed in the PR)", () => {
   it.todo("SM-GAP-01 offer: exits from expired and closed. Terminal, or can a founder reopen? Effect on submitted applications (OQ-38)");
   it.todo("SM-GAP-02 offer: filled -> live when a slot reopens (expired_unconfirmed, cancelled, lapsed all say 'slot reopens'; INV-01)");
-  it.todo("SM-GAP-03 deal and payment: disputed has no exit. Can it be resolved, and by whom? Dispute is recorded, never mediated (US-11)");
   it.todo("SM-GAP-04 deal and payment: can completed_unacknowledged / auto_unacknowledged later become completed / creator_acknowledged if the creator acts late? (US-11 says it does not count as confirmed)");
   it.todo("SM-GAP-05 deal: awaiting_confirmation -> cancelled. Cancel is drawn from active only; can either party cancel before confirmation?");
   it.todo("SM-GAP-06 deal: an invite that expires has no state. US-14 covers a declined rebook only (decline is SM-DEF-01); expiry is unspecified");
   it.todo("SM-GAP-07 deliverable: (any non-terminal) -> cancelled when the deal is cancelled is implied, not drawn (OQ-37)");
-  it.todo("SM-GAP-08 deliverable: pending -> posted when require_draft_link is true. The diagram allows pending|draft_approved -> posted; can the creator skip a required draft? (shipped as G-DELIV-2: allowed)");
   it.todo("SM-GAP-09 deliverable: the 10.5.4 diagram chains 'draft_submitted <--> changes_requested --> draft_approved' ambiguously. The data-model.md table (draft_submitted -> draft_approved) is used here");
   it.todo("SM-GAP-10 payment: revise after founder_marked_paid, creator_acknowledged or creator_disputed. Allowed? What happens to the earlier founder_marked_paid and to the receipt (OQ-39)");
   it.todo("SM-GAP-11 payment: a second founder_marked_paid (partial payment, 'Partial payment -> founder enters the amount') is neither allowed nor forbidden");
@@ -290,7 +304,6 @@ describe("work that needs the service layer or a database (not testable on the p
   it.todo("NEEDS-SERVICE revise once with a reason: a second revision and an empty reason are refused (US-11, data-model 5.5)");
   it.todo("NEEDS-DB a rejected attempt writes no audit_log row and enqueues no outbox email; an accepted one writes exactly one audit_log row in the same transaction (AGENTS 4.5, PRD 10.5). Needs the real-Postgres integration harness");
   it.todo("NEEDS-DB two actors race on one row (for example founder cancel and creator post): exactly one wins, the other gets 409 (FOR UPDATE SKIP LOCKED, PRD 10.11)");
-  it.todo("NEEDS-DB double-click accept is idempotent by application_id and creates one deal (US-05 edge case)");
   it.todo("NEEDS-DB no direct UPDATE of any status column bypasses the transition functions: CHECK constraints reject unknown values; a grep or lint rule rejects 'set status' outside the named functions (AGENTS 4.5, 17)");
   it.todo("NEEDS-DB append-only tables: UPDATE and DELETE on settlements, payment_confirmations, audit_log, click_events and conversion_events are refused for the application role (data-model 9)");
 });
