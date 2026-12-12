@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { apiCall, errorCodeOf, errorFieldsOf, errorReasonOf } from "./api-call";
+import { apiCall, errorAllowedOf, errorCodeOf, errorDetailsOf, errorFieldsOf, errorReasonOf } from "./api-call";
 
 const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
@@ -25,11 +25,21 @@ describe("apiCall", () => {
   it("answers 'network' when the request itself fails", async () => {
     expect(await apiCall("/x", { method: "GET" }, vi.fn(async () => { throw new TypeError("offline"); }))).toBe("network");
   });
+
+  it("retains Retry-After for rate limited responses", async () => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ error: { code: "rate_limited" } }), { status: 429, headers: { "Retry-After": "30" } }));
+    expect(await apiCall("/api/v1/x", { method: "POST", body: {}, idempotencyKey: "key" }, send)).toEqual({
+      status: 429,
+      body: { error: { code: "rate_limited" } },
+      retryAfter: "30",
+    });
+  });
 });
 
 describe("error envelope readers", () => {
   const body = { error: { code: "state_conflict", details: { reason: "seats_taken" } } };
   const invalid = { error: { code: "validation_error", details: [{ field: "display_name" }, { field: "adult_attested" }, { nope: 1 }] } };
+  const fieldErrors = { error: { code: "validation_error", details: [{ field: "reference", rule: "min", message: "Enter a reference." }, { field: "amount_cents", message: "Enter a positive amount." }] } };
 
   it("reads the code, the reason and the field names, and tolerates anything else", () => {
     expect(errorCodeOf(body)).toBe("state_conflict");
@@ -39,6 +49,15 @@ describe("error envelope readers", () => {
       expect(errorCodeOf(junk)).toBeNull();
       expect(errorReasonOf(junk)).toBeNull();
       expect(errorFieldsOf(junk)).toEqual([]);
+      expect(errorDetailsOf(junk)).toEqual([]);
+      expect(errorAllowedOf(junk)).toEqual([]);
     }
+    expect(errorDetailsOf(invalid)).toEqual([]);
+    expect(errorDetailsOf(fieldErrors)).toEqual([
+      { field: "reference", rule: "min", message: "Enter a reference." },
+      { field: "amount_cents", message: "Enter a positive amount." },
+    ]);
+    expect(errorAllowedOf({ allowed: ["acknowledge", 1, "dispute"] })).toEqual(["acknowledge", "dispute"]);
+    expect(errorAllowedOf({ allowed: [] })).toEqual([]);
   });
 });
