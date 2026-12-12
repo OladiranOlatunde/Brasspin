@@ -39,6 +39,12 @@ describe("offer builder, first render", () => {
     expect(count(html, 'aria-labelledby="ob-section-')).toBe(8);
   });
 
+  it("names the progress bar from the visible count (axe: aria-progressbar-name)", () => {
+    const id = /role="progressbar" aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toMatch(new RegExp(`<p id="${id}"[^>]*>0 of 8 ready</p>`));
+  });
+
   it("opens only the first section on a phone-width render", () => {
     expect(count(html, 'aria-expanded="true"')).toBe(1);
     expect(count(html, 'aria-expanded="false"')).toBe(7);
