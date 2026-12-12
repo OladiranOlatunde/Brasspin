@@ -5,11 +5,11 @@ import { missingToPublish } from "@/server/domain/offer-completeness";
 import {
   describeTerms,
   hasConversionBonus,
-  hasCommercialLadder,
   termsSchema,
   validateOfferTerms,
   type Terms,
 } from "@/server/domain/terms";
+import { unverifiedSourceIssues } from "@/server/domain/settlement/verified-source";
 import { allowedEvents, offerMachine, transitionOffer } from "@/server/domain/states";
 import type { OfferStatus } from "@/server/domain/enums";
 import { can } from "@/server/policy/can";
@@ -220,9 +220,10 @@ export function createOfferService(deps: OfferServiceDeps) {
       deliverableType,
       commercialSource: row.offer.commercialSource,
     });
-    if (issues.length > 0) return fail("validation_error", issues[0]?.message ?? "The terms are not valid.", issues);
-
-    if (hasCommercialLadder(terms)) return fail("validation_error", "Verify a commercial source before publishing.", [{ field: "commercial_source", rule: "not_verified", message: "Verify a commercial source before publishing." }]);
+    // Founder ruling (8 Dec 2026, OQ-S4): a metric with no verified source cannot be paid on. Listed
+    // with the other issues so the stable rule is always in the answer.
+    const blocked = [...unverifiedSourceIssues(terms), ...issues];
+    if (blocked.length > 0) return fail("validation_error", blocked[0]?.message ?? "The terms are not valid.", blocked);
 
     // Guard "pixel verified if conversion bonus" (PRD 10.5.1).
     const pixelVerified = !hasConversionBonus(terms) || (await repo.isPixelVerified(row.startup.id));
