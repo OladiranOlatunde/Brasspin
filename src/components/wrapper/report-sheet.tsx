@@ -20,7 +20,7 @@ export function ReportSheet({ action }: { action: string }) {
             {REASONS.map((reason, index) => (
               <label
                 key={reason}
-                className="press flex min-h-11 cursor-pointer items-center rounded-full border border-field-edge bg-surface px-4 text-label text-ink has-checked:border-brand has-checked:bg-brand-tint has-checked:text-brand-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+                className="press flex min-h-11 cursor-pointer items-center rounded-full border border-field-edge bg-surface px-4 text-label text-ink has-checked:border-brand has-checked:ring-2 has-checked:ring-brand has-checked:bg-brand-tint has-checked:text-brand-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
               >
                 <input type="radio" name="reason" value={reason} required={index === 0} className="sr-only" />
                 {copy[`wr.report.reason.${reason}`]}

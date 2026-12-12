@@ -144,6 +144,18 @@ describe("readRateLimitEnv", () => {
   });
 });
 
+import { readYoutubeApiKey } from "./env";
+
+describe("readYoutubeApiKey", () => {
+  it("is null when unset or blank, so no post is checked", () => {
+    expect(readYoutubeApiKey({})).toBeNull();
+    expect(readYoutubeApiKey({ YOUTUBE_API_KEY: "   " })).toBeNull();
+  });
+  it("returns the trimmed key", () => {
+    expect(readYoutubeApiKey({ YOUTUBE_API_KEY: " abc " })).toBe("abc");
+  });
+});
+
 describe("readReturnToEnv", () => {
   it("returns the signing secret", () => {
     expect(readReturnToEnv({ RETURN_TO_SECRET: "r".repeat(32) })).toEqual({ secret: "r".repeat(32) });

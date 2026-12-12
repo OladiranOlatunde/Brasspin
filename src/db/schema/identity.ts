@@ -77,6 +77,9 @@ export const pixelSites = pgTable(
     domains: text("domains").array().notNull(),
     // AES-256-GCM ciphertext; used for HMAC server events.
     secretEnc: bytea("secret_enc").notNull(),
+    // PRD 10.8.4: after a rotation the old secret keeps verifying for 24 hours. Both are null until the first rotation.
+    secretPrevEnc: bytea("secret_prev_enc"),
+    secretRotatedAt: tstz("secret_rotated_at"),
     verifiedAt: tstz("verified_at"),
     lastEventAt: tstz("last_event_at"),
     createdAt: createdAt(),

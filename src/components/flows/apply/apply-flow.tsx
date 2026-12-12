@@ -15,6 +15,7 @@ type ApplyFlowProps = {
   offer: OfferView;
   similar: readonly OfferView[];
   context?: ApplyContext;
+  boardOpen: boolean;
 };
 
 type Phase =
@@ -25,7 +26,7 @@ type Phase =
   | { name: "duplicate"; existing: ExistingApplication };
 
 // US-04 against sample data. The one write goes through mock-applications until the /api/v1 endpoint is wired.
-export function ApplyFlow({ offer, similar, context = SAMPLE_CONTEXT }: ApplyFlowProps) {
+export function ApplyFlow({ offer, similar, context = SAMPLE_CONTEXT, boardOpen }: ApplyFlowProps) {
   const online = useOnline();
   const [draft, setDraft] = useState<ApplyDraft>(INITIAL_APPLY_DRAFT);
   const [touched, setTouched] = useState<ReadonlySet<ApplyField>>(() => new Set());
@@ -86,10 +87,10 @@ export function ApplyFlow({ offer, similar, context = SAMPLE_CONTEXT }: ApplyFlo
     }
   }
 
-  if (phase.name === "sent") return <ApplySent startupName={offer.startupName} />;
+  if (phase.name === "sent") return <ApplySent startupName={offer.startupName} boardOpen={boardOpen} />;
   if (phase.name === "duplicate") return <ApplyExisting startupName={offer.startupName} existing={phase.existing} />;
   if (phase.name === "closed") {
-    return <ApplyClosed reason="closed-while-writing" similar={similar} keptText={draft.pitch.trim()} />;
+    return <ApplyClosed reason="closed-while-writing" similar={similar} keptText={draft.pitch.trim()} boardOpen={boardOpen} />;
   }
 
   return (

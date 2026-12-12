@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SHELL_COPY } from "@/components/copy/shell";
 import { cn } from "@/components/cn";
-import { isActivePath, NAV_ITEMS, type Role } from "./nav-config";
+import { isActivePath, NAV_ITEMS, type NavItem, type Role } from "./nav-config";
 import { NavIcon } from "./nav-icon";
 
 type BottomTabsProps = {
   role: Role;
+  // Already filtered by the feature flags on the server. Defaults to every item.
+  items?: readonly NavItem[];
 };
 
-export function BottomTabs({ role }: BottomTabsProps) {
+export function BottomTabs({ role, items = NAV_ITEMS[role] }: BottomTabsProps) {
   const pathname = usePathname();
   return (
     <nav
@@ -19,7 +21,7 @@ export function BottomTabs({ role }: BottomTabsProps) {
       className="pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface lg:hidden"
     >
       <ul className="flex">
-        {NAV_ITEMS[role].map((item) => {
+        {items.map((item) => {
           const active = isActivePath(pathname, item);
           return (
             <li key={item.href} className="flex-1">

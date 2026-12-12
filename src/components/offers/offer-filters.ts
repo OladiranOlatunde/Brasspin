@@ -4,7 +4,7 @@ import {
   type Objective,
   type UsageRights,
 } from "./offer-types";
-import type { MockOffer } from "./mock-offers";
+import type { OfferListItem } from "./offer-types";
 
 // FES-001 section 17.7: filter by format, pay range, objective and usage rights. State lives in the URL.
 export type PayBucketId = "low" | "mid" | "high";
@@ -83,7 +83,7 @@ function inBucket(payCents: number | null, bucketId: PayBucketId): boolean {
   return payCents >= bucket.minCents && (bucket.belowCents === null || payCents < bucket.belowCents);
 }
 
-export function matchesFilters({ offer }: MockOffer, filters: BoardFilters): boolean {
+export function matchesFilters({ offer }: OfferListItem, filters: BoardFilters): boolean {
   if (
     filters.format !== null &&
     !offer.deliverables.some((row) => row.format.toLowerCase() === filters.format?.toLowerCase())
@@ -96,7 +96,7 @@ export function matchesFilters({ offer }: MockOffer, filters: BoardFilters): boo
   return true;
 }
 
-export function formatsOf(items: readonly MockOffer[]): string[] {
+export function formatsOf(items: readonly OfferListItem[]): string[] {
   const seen = new Map<string, string>();
   for (const { offer } of items) {
     for (const row of offer.deliverables) {
@@ -108,7 +108,7 @@ export function formatsOf(items: readonly MockOffer[]): string[] {
 }
 
 // The board lists live and full offers: newest first, full ones last (PRD US-03). Ended offers are off the board.
-export function listBoard(items: readonly MockOffer[], filters: BoardFilters): MockOffer[] {
+export function listBoard(items: readonly OfferListItem[], filters: BoardFilters): OfferListItem[] {
   return items
     .filter(({ offer }) => offer.status === "live" || offer.status === "full")
     .filter((item) => matchesFilters(item, filters))
@@ -124,7 +124,7 @@ export function listBoard(items: readonly MockOffer[], filters: BoardFilters): M
 export const MIN_LIVE_OFFERS_FOR_RANGE = 3; // FES-001 section 17.12
 
 // "Offers pay {min} to {max}": only from currently live offers, hidden below three (never one data point).
-export function payRange(items: readonly MockOffer[]): { minCents: number; maxCents: number } | null {
+export function payRange(items: readonly OfferListItem[]): { minCents: number; maxCents: number } | null {
   const pays = items
     .filter(({ offer }) => offer.status === "live")
     .map(({ offer }) => offer.payCents)
