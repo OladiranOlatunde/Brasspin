@@ -6,6 +6,7 @@ export type DealEvent =
   | "confirm"
   | "expire_unconfirmed"
   | "accept_invite"
+  | "decline_invite"
   | "deliverables_finished"
   | "route_to_review"
   | "issue_statement"
@@ -15,6 +16,8 @@ export type DealEvent =
   | "mark_paid"
   | "acknowledge"
   | "dispute"
+  | "resolve_dispute_creator"
+  | "resolve_dispute_founder"
   | "acknowledgement_window_elapsed"
   | "cancel"
   | "lapse";
@@ -41,6 +44,8 @@ export type DealGuard =
 // inserts a deal must set one of these explicitly.
 export const DEAL_INITIAL_STATE = {
   applicationAccepted: "awaiting_confirmation",
+  // ADR-038 (proposed): a creator who accepts an invitation goes through the same confirmation (R22).
+  inviteAccepted: "awaiting_confirmation",
   rebookInvite: "invited",
 } as const satisfies Record<string, DealStatus>;
 
@@ -70,6 +75,17 @@ const transitions: readonly Transition<DealStatus, DealEvent, DealGuard>[] = [
     actors: ["creator"],
     guards: [],
     source: "PRD 10.5.3: (invited) --creator accepts--> active (free rebooks only)",
+  },
+  {
+    // US-14 "Creator declines a rebook" and PRD 10.6.2 `decline-invite`. The PRD draws no arrow
+    // for it (QA SM-DEF-01), so the destination is the one state that fits: `cancelled`. An invite
+    // that expires is a different, unspecified case (SM-GAP-06).
+    event: "decline_invite",
+    from: ["invited"],
+    to: "cancelled",
+    actors: ["creator"],
+    guards: [],
+    source: "US-14 'Creator declines a rebook'; PRD 10.6.2 decline-invite",
   },
   {
     event: "deliverables_finished",
@@ -151,6 +167,23 @@ const transitions: readonly Transition<DealStatus, DealEvent, DealGuard>[] = [
     actors: ["creator"],
     guards: ["withinAcknowledgementWindow"],
     source: "PRD 10.5.3: paid_marked --creator disputes--> disputed",
+  },
+  {
+    // R9, R26, ADR-010, ADR-027. The applier is the deals repository resolveDispute, which writes the audit row.
+    event: "resolve_dispute_creator",
+    from: ["disputed"],
+    to: "completed",
+    actors: ["creator"],
+    guards: [],
+    source: "PRD 10.5.3: disputed --creator resolves--> completed (R9, R26; writes an audit row)",
+  },
+  {
+    event: "resolve_dispute_founder",
+    from: ["disputed"],
+    to: "completed_unacknowledged",
+    actors: ["founder"],
+    guards: [],
+    source: "PRD 10.5.3: disputed --founder resolves--> completed_unacknowledged (R9, R26; writes an audit row)",
   },
   {
     event: "acknowledgement_window_elapsed",
