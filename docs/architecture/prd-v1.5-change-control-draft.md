@@ -208,3 +208,52 @@ Edge cases: a typo in the address (the creator never gets the email; the founder
 |---|---|---|---|
 | 1814 (E-23) | "A bonus unlocked: $X (provisional)" with the meter | "Bonus reached: $X (provisional)" with the meter | FES-001 §19.4 bans "unlock(ed)" in product copy. The founder ruled on 7 December 2026 to reword the email. The PRD is **not** edited here; this row is the instruction for the change-control pass. The template in `src/server/emails/templates.ts` changes with PR #64 |
 
+
+## Addendum, 12 December 2026: payment handshake as built (five items)
+
+**Status:** draft for the founder; the PRD, FES-001 and `AGENTS.md` are **not** edited. Each row is an instruction for the change-control pass that follows approval. Evidence for "as built" is the merged code on `main` `b7491e3` (routes list under `src/app/api/v1/deals/`) and the open PRs named; line numbers refer to `docs/Brasspin_PRD.md` on `main` and will move.
+
+### (a) Paths and response shapes of acknowledge, dispute and mark-paid (§10.6.2, §10.6.3)
+
+| PRD text | As built | Proposed PRD text | Decision |
+|---|---|---|---|
+| §10.6.2: `POST /deals/{id}/statement/acknowledge` · `/dispute` | `POST /api/v1/deals/{id}/acknowledge` and `POST /api/v1/deals/{id}/dispute` (route files `src/app/api/v1/deals/[dealId]/acknowledge/route.ts`, `.../dispute/route.ts`). `mark-paid` stays at `/deals/{id}/statement/mark-paid`. | Change the two paths to `/deals/{id}/acknowledge` and `/deals/{id}/dispute`. Keep `mark-paid` and `revise` under `/statement/`. | **Keep the built paths** (Architect stand-in; founder may overrule). Moving them costs routes, tests, screens and API docs for no behaviour gain. |
+| §10.6.3: acknowledge → `200 { "deal_status": "completed", "receipt_id": "..." }` | `200 { "deal_id", "status" }` (`Answered` in `src/server/acknowledgement/service.ts`). The receipt is read with `GET /api/v1/deals/{id}/receipt` (#178, open). | `200 { "deal_id", "status" }`; the receipt id is returned by `GET /deals/{id}/receipt`. | Keep as built. If the founder wants `receipt_id` in the answer, it is one field once #178 merges. |
+| §10.6.3: dispute body `{ "reason", "note": "≤ 300 chars" }` | Same fields, `strict` (unknown fields refused), `reason` in `not_received`, `wrong_amount`, `other`; the note is cleaned of control characters and capped by `DISPUTE_NOTE_MAX_CHARS`. Response `200 { "deal_id", "status" }`. | State the cap as the constant name; state that unknown fields are refused. | Keep. |
+| §10.6.3: mark-paid body `{ "method": "paypal", ... }` | `method` is one of `PayPal`, `Wise`, `bank`, `Stripe`, `other`, matched case-insensitively; `reference` 1 to 100 characters after trimming and removing control and invisible characters; `amount_cents` an integer from 1 to 2,147,483,647. Response `201` with `deal_id`, `status`, `confirmation_id`, `settlement_version`, `method`, `amount_cents`, `statement_total_cents`, `marked_at`. | Replace the example with the allowed list and the limits. The amount is recorded as given (founder ruling 2). | Keep. |
+| §10.6.1 R15: `Idempotency-Key` required on `/revise` too | There is **no `revise` route** on `main`. | Mark `/statement/revise` as not built, with the operator-only correction path (OQ-59, #191 open). | Open: Backend. |
+
+### (b) No receipt on founder-resolved disputes and on silence (§10.5.3, R9, R26)
+
+| PRD line | Current text | Proposed text | Why |
+|---|---|---|---|
+| §10.5.3, `disputed --founder resolves--> completed_unacknowledged` | "(R9, R26; writes an audit row and a signed receipt)" | "(R9, R26; writes an audit row; no receipt)" | Founder ruling 1 (7 Dec) covers silence; the stand-in decision of 12 Dec extends it to the founder-resolved exit: a receipt proves the creator received the payment, and this exit has no creator confirmation. #178 is built that way. |
+| §10.5.3, `paid_marked --7 days--> completed_unacknowledged` | no receipt stated | add "(no receipt)" | Same ruling. The creator gets an in-app and email nudge before the window closes (ruling 1). |
+| R9 and R26 rows in the rulings table (line 140) | "...each with an audit row and a signed receipt" | "...the creator-resolves exit with an audit row and a signed receipt; the founder-resolves exit with an audit row only" | Keep the rulings table in step. |
+| US-11 and US-12 Gherkin | receipt after acknowledgement and resolution | add one scenario: "Given a deal is completed_unacknowledged When I open the deal Then there is no receipt". | Test it. |
+| Proposal, not built (ruling 1) | n/a | Let the creator acknowledge late and then receive the receipt. | Needs its own decision; not in this draft. |
+
+### (c) No pre-payment acknowledgement of a statement (§10.5.5, §10.6.2)
+
+§10.5.5 reads "founder marks paid → creator acknowledges | disputes | silence", and the endpoint row says `/statement/acknowledge` without saying when. The built system has **one** creator acknowledgement: it exists only after `paid_marked`, and it means "I received it" (US-11: "When I click 'I received it'"). There is no way to acknowledge a statement that has not been marked paid, and the statement view's "Acknowledge statement" button is removed (Architect stand-in decision, 12 Dec). On `main` the screen copy still implies a pre-payment step: `ph.statement.status.awaiting` ("Awaiting creator acknowledgement") and `ph.statement.new_version` ("...acknowledge it when it matches your records") in `src/components/copy/payment-handshake.ts` (lines 26 and 33). Frontend rewords those to the "I received it" meaning; that is a UI-copy change under FES-001, not an edit here.
+
+Proposed text for §10.5.5, replacing the revise sentence's ending "creator must acknowledge it": "A revised version supersedes the previous one. Acknowledgement happens only after the founder marks a version paid; it confirms receipt of the money, never agreement with a statement." State R14 (no cap on versions) unchanged. If the founder wants a separate "I accept this statement" step before payment, that is a new state and new endpoint and needs its own story; it is **not** in this draft.
+
+### (d) `GET /deals/{id}/statement` without the `inputs` and `payment` blocks (§10.6.3)
+
+PRD 10.6.3 shows a single statement with an `inputs` block (deliverables, views, conversions) and a `payment` block. As built in #187 (open, green): `200 { deal_id, status, currency: "USD", versions: [ { version, issued_at, terms_hash, inputs_hash, lines[], base_cents, bonus_cents, total_cents, excluded_would_add_cents, revision_reason } ] }`, oldest first, `versions: []` before the first statement; parties only; one uniform 404 for a stranger, an unknown id and a malformed id; `Cache-Control: private, no-store`.
+
+Proposed text: replace the example with that shape and say that payment state is the deal `status` plus the mark-paid record, and that the verification detail is on the results screens. Reason for dropping `inputs`: it would expose creator-reported metrics and verification detail to both parties through one endpoint before the founder-review step has run; it can be added later without breaking clients. Reason for dropping `payment`: the mark-paid method, reference and amount are founder-entered text and are not returned by a statement read (founder ruling 2: amount recorded as given, shown on the mark-paid screen). Decision (Architect stand-in): **no inputs or payment blocks in the statement read.** The founder may ask for them.
+
+### (e) The dispute note as its own column (§10.4.2)
+
+As built, the dispute reason lives in `payment_confirmations.reason` (enum value) and the free-text note travels in `audit_log.after.note` (`src/server/acknowledgement/repository.drizzle.ts`, read in QA's `tests/db/payment-handshake-http.db.test.ts`). The PRD's schema has no note column and the US-11 edge cases say the Pay Record shows "only counts, never free text".
+
+Proposed: add a nullable `payment_confirmations.note text` with a length check equal to `DISPUTE_NOTE_MAX_CHARS`, written only on `creator_disputed` rows, never copied into the audit payload or an email, never shown on the Pay Record. Reason: an audit log is not the place to keep user text that may need to be shown to the founder on the dispute screen, deleted on request, or excluded from exports. This is a **new migration** (next free number) and a data-model change; it needs the founder's approval and an ADR before Backend builds it. Until then the note stays in `audit_log.after.note` (current behaviour).
+
+### Approval record for this addendum
+
+| Role | Decision | Date |
+|---|---|---|
+| Founder | Pending | |
+| Principal Software Architect | Drafted; stand-in decisions marked above | 12 Dec 2026 |
