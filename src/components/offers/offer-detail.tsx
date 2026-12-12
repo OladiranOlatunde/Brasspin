@@ -88,7 +88,7 @@ export function OfferDetail({ offer, headingLevel: Heading = "h1", action }: Off
           {offer.objective ? <DealRow label={copy["of.goal"]}>{objectiveLabel(offer.objective)}</DealRow> : null}
           {offer.usageRights ? <DealRow label={copy["of.rights"]}>{usageRightsLabel(offer.usageRights)}</DealRow> : null}
           <DealRow label={copy["of.timing"]}>
-            {fillCopy(builderCopy["ob.pay.timing"], { days: offer.paymentDays })}
+            {offer.paymentDays === undefined ? copy["of.api.timing.unavailable"] : fillCopy(builderCopy["ob.pay.timing"], { days: offer.paymentDays })}
           </DealRow>
         </dl>
         <p className="mt-2 text-caption text-ink-muted">{copy["of.disclosure"]}</p>

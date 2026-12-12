@@ -1,6 +1,6 @@
 # API docs for the statement and payment handshake, and GET statement before issue
 
-**Lane:** backend 1 · **Date:** 2026-12-08 · **Branch:** backend/b1-api-docs-statement-get · **Base:** origin/main (b22e0de). Not stacked on #175 to #178.
+**Lane:** backend 1 · **Date:** 2026-12-08 · **Branch:** backend/b1-api-docs-statement-get · **Original base:** origin/main (b22e0de). Merged main at bfe171e on 12 December and retained both API rows in the status table. Not stacked on #175 to #178.
 
 ## What changed and why
 Founder order: publish API docs for the endpoints on main, answer Frontend's acknowledge question, and make the statement GET return `versions: []` before a statement exists.
@@ -13,12 +13,12 @@ Founder order: publish API docs for the endpoints on main, answer Frontend's ack
 ## Tests
 `src/server/domain/statement-view.test.ts` (pure), `src/server/statement-read/handlers.test.ts` (empty list, order, no-store, uniform 404, 401), `src/server/statement-read/repository.db.test.ts` (real Postgres as bp_app: empty before issue, v1 after the statement run, v1 and v2 ordered, cross-tenant 404, no reference or email). Exact counts are in the PR description.
 
-## Open issues, risks, decisions needed
-- PRD 10.6.3 shows `inputs` and `payment` blocks and a flat single statement; this GET returns `versions[]` without them (the order asked for settlements-row fields only). Decide whether they are wanted and from which source (`payment` needs `payment_confirmations`, which holds the mark-paid reference).
-- PRD paths `/statement/acknowledge` and `/statement/dispute` differ from the built `/acknowledge` and `/dispute`; acknowledge returns `{deal_id, status}` not `{deal_status, receipt_id}`. Founder or PRD change control decides which moves.
-- Frontend needs a PRD decision before any "acknowledge the statement before payment" endpoint exists.
+## Decisions and remaining checks on 12 December
+
+- Architect direction pending founder override keeps the built paths and the statement version list without `inputs` or `payment`. Acknowledge means the creator received payment. There is no pre-payment acknowledgement.
+- The acknowledge response is `{deal_id, status}`. Clients can fetch the receipt separately once #178 lands.
 - `receipt.md` must be re-checked when #178 merges.
 - The statement GET reads with the plain `db` like the other services; it should move to `withTenant` with them (ADR-042).
 
 ## Next steps
-Merge order is free (no overlap with #175 to #178). Frontend can wire the statement screen to `GET /deals/{id}/statement` and the handshake buttons to `/acknowledge` and `/dispute`.
+This PR follows #182 in the founder’s merge order. Frontend can wire the statement screen to `GET /deals/{id}/statement` and the handshake buttons to `/acknowledge` and `/dispute`.

@@ -1,5 +1,11 @@
-import { ReceiptView } from "@/components/receipts/receipt-view";
+import type { Metadata } from "next";
+import { loadPrivateReceipt } from "@/components/receipts/load-receipt";
+import { ReceiptScreenClient } from "@/components/receipts/receipt-screen";
 
-export default function FounderReceiptPage() {
-  return <ReceiptView role="founder" />;
+export const metadata: Metadata = { title: "Receipt", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function FounderReceiptPage({ params }: { params: Promise<{ dealId: string }> }) {
+  const { dealId } = await params;
+  return <ReceiptScreenClient screen={await loadPrivateReceipt(dealId)} returnPath={`/founder/deals/${encodeURIComponent(dealId)}/receipt`} dealsHref="/founder/deals" />;
 }
