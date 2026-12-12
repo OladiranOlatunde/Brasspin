@@ -391,7 +391,7 @@ describe("OQ-59 integrity correction as bp_app", () => {
     const versions = await settlementsOf(dealId);
     expect(versions).toHaveLength(2);
     const revised = versions.find((row) => row.version === 2);
-    expect(revised).toMatchObject({ total_cents: addCents(first.total_cents, 300), revision_reason: "integrity_correction" });
+    expect(revised).toMatchObject({ total_cents: addCents(first.total_cents, 300), revision_reason: "IR-10, IR-11" });
     const answer = { dealId, settlementId: revised.id, requestId: id() };
     expect(await service.acknowledge(id(), answer)).toBe("not_found");
     expect(await service.acknowledge(USER_A, answer)).toBe("forbidden");

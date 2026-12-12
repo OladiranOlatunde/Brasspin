@@ -85,8 +85,8 @@ export function createCorrectionService(db: Database, keys: {
           dealId, version, termsHash, canonVersion, inputs: statement.inputs, inputsHash: settlement.inputsHash,
           lines: settlement.lines, baseCents: settlement.baseCents, bonusCents: settlement.bonusCents,
           totalCents: settlement.totalCents, excludedWouldAddCents: settlement.excludedCreatorReportedWouldAddCents,
-          // GET statement exposes this field. The operator reason and rule codes stay in audit.
-          revisionReason: "integrity_correction",
+          // ADR-015: parties see cleared rule codes. Operator text stays in audit.
+          revisionReason: statement.ruleCodes.join(", "),
         }).returning({ id: settlements.id });
         if (!inserted) throw new Error("Missing correction version.");
         await tx.insert(auditLog).values({

@@ -5,7 +5,7 @@
 ## Security and decisions
 
 - An authenticated operator supplies a reason and the version being corrected. Only server code may supply the principal, signing provider, count and flags. The current public APIs do not call this service. No new public route, key or signing algorithm is configured. Tests generate ephemeral keys.
-- The correction reason, signature and cleared codes are in audit data. The summary field read by #187 contains only `integrity_correction`. Architect review is needed for the ADR-015 storage difference. See OQ-59 in `docs/architecture/open-questions.md`.
+- The correction reason, signature and cleared codes are in audit data. The summary field read by #187 contains only cleared rule codes under ADR-015. See OQ-59 in `docs/architecture/open-questions.md`.
 - US-10 describes re-including held conversions once cleared. The implementation requires all deal flags cleared and a higher verified count. It preserves original deliverables and the founder's original review decision. It does not implement reductions, other metric changes, or corrections of payment information. The current data cannot prove a one-to-one mapping from cleared deal flags to recounted events. Confirm that association with the counted-event owner before enabling production use.
 - The separate creator acknowledgement is a version-specific audit entry. It does not call the payment acknowledgement action. Duplicate creator answers are idempotent. A stale version fails the current-version check.
 
