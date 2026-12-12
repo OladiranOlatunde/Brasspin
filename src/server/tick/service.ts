@@ -15,6 +15,7 @@ import type { DealRepository } from "@/server/deals/repository";
 import type { DeliverableRepository } from "@/server/deliverables/repository";
 import { transitionApplication, transitionDeal, transitionDeliverable, transitionOffer } from "@/server/domain/states";
 import { runLiveChecks, type LiveCheckDeps } from "@/server/youtube/live-check";
+import type { MeasuringStart } from "@/server/measuring/run";
 import type { StatementRun } from "@/server/statements/run";
 import type { TickRepository } from "@/server/tick/repository";
 
@@ -23,7 +24,7 @@ import type { TickRepository } from "@/server/tick/repository";
 // two ticks at once are safe too (each step locks its rows with SKIP LOCKED). A step that has not
 // started when the 55-second budget is spent is skipped and runs on the next tick.
 //
-// Built here: T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), T8 and T9 (the statement run),
+// Built here: the start of measuring (active to measuring), T1 (applications), T5 and T6 (deliverable silence), the F-45 extension auto-grant, T13 (offers), T8 and T9 (the statement run),
 // and the 72-hour terms expiry (gap G-DEAL-5/OQ-37: the PRD lists no tick step for it). The other steps are added as their features are built.
 
 export type StepName =
@@ -37,6 +38,7 @@ export type StepName =
   | "youtube_live_check"
   | "invite_expiry"
   | "pass_reconcile"
+  | "start_measuring"
   | "acknowledgement_window"
   | "statement_run"
   | "statement_review_deadline";
@@ -58,6 +60,8 @@ export type TickDeps = {
   invites?: Pick<InviteRepository, "expirePending">;
   // Passes (ADR-035): stale checkouts fail and free their seat; an annual pass past its end becomes ended.
   passes?: Pick<PassService, "reconcile">;
+  // Active deals whose deliverables are all terminal start measuring (PRD 10.5.3). Left out, the step does nothing.
+  measuring?: MeasuringStart;
   // T11 (PRD 10.5.3): paid_marked for 7 days becomes completed_unacknowledged, with no receipt.
   // Left out, the step does nothing.
   acknowledgementWindow?: (now: Date, requestId: string, limit: number) => Promise<string[]>;
@@ -208,6 +212,15 @@ export function createTickService(deps: TickDeps) {
             requestId,
           });
           return ids.length;
+        },
+      },
+      {
+        // PRD 10.5.3: active --all deliverables terminal--> measuring, with settle_after = the last
+        // approved window end (10.7.4). Runs before T8 so a deal that is already due moves on at once.
+        step: "start_measuring",
+        run: async () => {
+          if (!deps.measuring) return 0;
+          return deps.measuring.run({ now, limit, requestId });
         },
       },
       {
