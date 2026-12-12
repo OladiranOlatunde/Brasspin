@@ -19,10 +19,23 @@ describe("createBodySeal", () => {
     expect(seal.seal(body)).not.toBe(seal.seal(body));
   });
 
+  it.each([1, 2, 3])("rejects a noncanonical spelling of sealed part %i with identical bytes", (index) => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const parts = seal.seal("x").split(".");
+    const part = parts[index];
+    if (!part) throw new Error("Missing sealed part");
+    // The IV has no spare bits. The 16-byte tag and one-byte ciphertext each have four.
+    const alias = index === 1 ? part + "=" : part.slice(0, -1) + alphabet[alphabet.indexOf(part.slice(-1)) ^ 1];
+    expect(alias).not.toBe(part);
+    expect(Buffer.from(alias, "base64url")).toEqual(Buffer.from(part, "base64url"));
+    parts[index] = alias;
+    expect(seal.open(parts.join("."))).toBeNull();
+  });
+
   it("opens nothing under another secret, nothing edited and nothing that was never sealed", () => {
     const sealed = seal.seal(body);
     expect(createBodySeal(["another", "test", "value"].join("-").padEnd(32, "x")).open(sealed)).toBeNull();
-    expect(seal.open(`${sealed.slice(0, -2)}AA`)).toBeNull();
+    expect(seal.open(`${sealed}AAAA`)).toBeNull();
     expect(seal.open(body)).toBeNull();
     expect(seal.open("")).toBeNull();
   });
