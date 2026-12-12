@@ -16,7 +16,6 @@ import { SAMPLE_PAGES } from "./helpers/sample-pages";
 
 // Mirrors KNOWN_DEFECTS in tests/a11y/sample-pages-structure.test.ts, by path. test.fail() is Playwright's
 // expected-failure marker (like it.fails): green while the defect exists, red once it is fixed.
-//   UX-A11Y-01: the not-found page has no h1.
 //   UX-A11Y-02: an empty-state or card title renders as h3 directly under the page h1.
 const HEADING_ORDER = [
   "/founder/offers?sample=first",
@@ -27,7 +26,6 @@ const HEADING_ORDER = [
   ...["busy", "waiting", "quiet", "first"].map((sample) => `/creator/earnings?sample=${sample}`),
 ];
 const KNOWN_DEFECTS = new Map<string, string>([
-  ["/offers/no-such-offer", "UX-A11Y-01 no h1"],
   ...HEADING_ORDER.map((path): [string, string] => [path, "UX-A11Y-02 h1 then h3"]),
 ]);
 

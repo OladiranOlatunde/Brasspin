@@ -57,8 +57,9 @@ vi.mock("next/navigation", () => ({
 
 type Layout = ComponentType<{ children: ReactNode }>;
 
-function pageIn(layout: Layout, content: ReactElement): Document {
-  const markup = renderToStaticMarkup(createElement(layout, null, content));
+function pageIn(layout: Layout | null, content: ReactElement): Document {
+  const tree = layout ? createElement(layout, null, content) : content;
+  const markup = renderToStaticMarkup(tree);
   return new DOMParser().parseFromString(
     `<!doctype html><html lang="en"><head><title>Sample</title></head><body>${markup}</body></html>`,
     "text/html",
@@ -86,17 +87,6 @@ const DASHBOARDS: Array<[string, Layout, AnyPage]> = [
 ];
 const SCENARIOS = ["busy", "waiting", "quiet", "first"] as const;
 
-// Defects this audit found. Each is pinned with it.fails: green while the defect exists, red once the frontend lane fixes
-// it, which is the signal to move the case into CASES.
-//   UX-A11Y-01: the not-found page has no h1.
-//   UX-A11Y-02: an empty-state or card title renders as h3 directly under the page h1 (WCAG 1.3.1 best practice).
-// Both come from shared components (EmptyState, Card), so one fix in the frontend lane clears every case.
-const HEADING_ORDER_CASES: string[] = []; // UX-A11Y-02 fixed in the a11y pass; every case now runs as a normal test.
-const KNOWN_DEFECTS: Record<string, string> = {
-  "offer not found": "UX-A11Y-01 no h1",
-  ...Object.fromEntries(HEADING_ORDER_CASES.map((name) => [name, "UX-A11Y-02 h1 then h3"])),
-};
-
 const CASES: Case[] = [
   ["marketing home", () => pageIn(MarketingLayout, createElement(HomePage))],
   ["board", async () => pageIn(PublicLayout, await OffersPage(noParams))],
@@ -104,7 +94,8 @@ const CASES: Case[] = [
   ["offer, live", async () => pageIn(PublicLayout, await OfferPage(slugParams("northwind-notes-launch-video")))],
   ["offer, full", async () => pageIn(PublicLayout, await OfferPage(slugParams("quillstack-editor-demo")))],
   ["offer, ended", async () => pageIn(PublicLayout, await OfferPage(slugParams("ferrous-ai-changelog-thread")))],
-  ["offer not found", () => pageIn(PublicLayout, createElement(PublicNotFound))],
+  // Next's global not-found boundary is outside the route-group layout; the component supplies its own main landmark.
+  ["offer not found", () => pageIn(null, createElement(PublicNotFound))],
   ["apply, live", async () => pageIn(FlowLayout, await ApplyPage(slugParams("northwind-notes-launch-video")))],
   ["apply, already applied", async () => pageIn(FlowLayout, await ApplyPage(slugParams("lumen-forms-short-clips")))],
   ["apply, full", async () => pageIn(FlowLayout, await ApplyPage(slugParams("quillstack-editor-demo")))],
@@ -126,15 +117,9 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllEnvs());
 
 describe("sample pages: structural accessibility audit of the real server-rendered markup", () => {
-  it.each(CASES.filter(([name]) => !(name in KNOWN_DEFECTS)))("%s has no structural violations", async (_name, build) => {
+  it.each(CASES)("%s has no structural violations", async (_name, build) => {
     expect(auditDocument(await build(), OPTIONS)).toEqual([]);
   });
-
-  for (const [name, build] of CASES.filter(([caseName]) => caseName in KNOWN_DEFECTS)) {
-    it.fails(`${KNOWN_DEFECTS[name]} (${name})`, async () => {
-      expect(auditDocument(await build(), OPTIONS)).toEqual([]);
-    });
-  }
 });
 
 describe("root layout", () => {

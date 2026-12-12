@@ -18,8 +18,8 @@ import {
  * Sources: PRD section 10.7.1 (rules 1 to 16), 10.7.2, 10.7.3 (worked examples A to K), 10.7.4, US-10, US-09 and
  * AGENTS.md section 11. Rule numbers below are the numbers in 10.7.1.
  *
- * The engine does not exist in the repository yet. While it is absent every case below is skipped and one todo says
- * so. Once a file under src/ exports computeSettlement, the cases run with no edit (see helpers/engine.ts).
+ * The adapter discovers the engine under src/ at runtime (see helpers/engine.ts); the specification cases are
+ * skipped only if that required module is absent.
  *
  * `it.todo` marks a place where the PRD is silent or contradicts itself. Each is labelled GAP-nn and listed in the PR
  * description. A todo is not a test of anything; it is a question for the founder.
@@ -1274,10 +1274,6 @@ describe.skipIf(engineMissing)("properties over 1,000 seeded cases", () => {
 // ---------------------------------------------------------------------------------------------------------------
 // Absent engine and gaps
 // ---------------------------------------------------------------------------------------------------------------
-
-describe.runIf(engineMissing)("settlement engine not found", () => {
-  it.todo("no file under src/ exports computeSettlement yet: every case in this file is skipped until the backend lane lands it");
-});
 
 describe("PRD gaps: no assertion is possible until the founder decides (each is listed in the PR)", () => {
   it.todo("GAP-01 zero approved deliverables: 10.7.2 stops before the engine (deal lapses), but the engine's own output for k = 0 is unspecified (zero statement or error)");
