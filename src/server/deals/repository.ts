@@ -1,3 +1,5 @@
+import type { ReceiptBasis, ReceiptToIssue } from "@/server/domain/receipt";
+
 // What the creator's confirmation reads and writes (PRD US-05, F-47, ADR-018, ADR-023).
 
 export type DealForConfirm = {
@@ -60,6 +62,8 @@ export type ResolveDisputeChange = {
   // Which party resolved. Written into the audit row.
   resolvedBy: "creator" | "founder";
   requestId: string;
+  // The creator resolving issues a receipt in the same statement; the founder resolving does not.
+  receipt: ReceiptToIssue | null;
 };
 
 export interface DealRepository {
@@ -77,5 +81,9 @@ export interface DealRepository {
   expireUnconfirmed(change: ExpireChange): Promise<string[]>;
   // PRD 10.5.3 `disputed` exits (R9, R26). One atomic change: the deal moves from `from` to `to`
   // only while it is still `from`, and writes one audit row. Returns false when nothing changed.
+  // With a receipt, the same statement inserts it (one per deal) and the deal moves only while the
+  // newest marked-paid row is still for the receipt's statement.
   resolveDispute(change: ResolveDisputeChange): Promise<boolean>;
+  // The statement and mark-paid row a receipt is built from; null when the deal was never marked paid.
+  findReceiptBasis(dealId: string): Promise<ReceiptBasis | null>;
 }

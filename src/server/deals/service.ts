@@ -1,3 +1,4 @@
+import { buildReceipt } from "@/server/domain/receipt";
 import { plannedDeliverables } from "@/server/domain/deliverable-plan";
 import { termsSchema } from "@/server/domain/terms";
 import { termsHashMatches } from "@/server/domain/terms-hash";
@@ -184,6 +185,13 @@ export function createDealService(deps: DealServiceDeps) {
     const event = actor === "creator" ? "resolve_dispute_creator" : "resolve_dispute_founder";
     const verdict = transitionDeal(deal.status, event, actor);
     if (!verdict.ok) return fail("state_conflict", `A deal that is ${deal.status} has no dispute to resolve.`, { allowed: [] });
+    // Only the creator resolving issues a receipt (R9 as ruled 7 Dec 2026: no receipt when the founder resolves).
+    let receipt = null;
+    if (actor === "creator") {
+      const basis = await repo.findReceiptBasis(dealId);
+      if (!basis) return fail("internal_error", "The statement for this deal could not be read.");
+      receipt = { ...buildReceipt(basis, "dispute_resolved_by_creator", deps.now()), settlementId: basis.settlementId };
+    }
     const changed = await repo.resolveDispute({
       dealId,
       from: verdict.from,
@@ -191,6 +199,7 @@ export function createDealService(deps: DealServiceDeps) {
       actorUserId: userId,
       resolvedBy: actor,
       requestId,
+      receipt,
     });
     if (!changed) return fail("state_conflict", "The deal changed while it was being resolved. Check its status and try again.", { allowed: [] });
     return ok({ deal_id: dealId, status: verdict.to });

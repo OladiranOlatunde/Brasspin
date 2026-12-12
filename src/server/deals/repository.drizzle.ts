@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { creators, deals, deliverables, offers, startups, trackingLinks } from "@/db/schema";
+import { loadReceiptBasis, markedPaidStillFor, receiptCte } from "@/server/receipts/sql";
 import { uniqueViolationOf } from "@/server/offers/repository.drizzle";
 import type {
   ConfirmChange,
@@ -142,13 +143,17 @@ export function createDrizzleDealRepository(db: Database): DealRepository {
       return rowsOf(result).map((row) => String(row.id));
     },
 
+    findReceiptBasis: (dealId: string) => loadReceiptBasis(db, dealId),
+
     async resolveDispute(change: ResolveDisputeChange): Promise<boolean> {
       const result = await db.execute(sql`
         with resolved as (
           update deals set status = ${change.to}
           where id = ${change.dealId}::uuid and status = ${change.from}
+            and ${change.receipt ? markedPaidStillFor(sql`deals.id`, change.receipt) : sql`true`}
           returning id
         ),
+        ${change.receipt ? sql`${receiptCte("resolved", change.receipt)},` : sql``}
         log as (
           insert into audit_log (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, request_id)
           select ${change.actorUserId}::uuid, 'user', 'deal.resolve_dispute', 'deal', resolved.id,

@@ -27,6 +27,16 @@ const row = (status: string): FakeDealRow => ({
 function setup(status: string) {
   const repo = new FakeDealRepository();
   repo.addDeal(row(status));
+  repo.basis = {
+    dealId: DEAL,
+    termsHash: "h",
+    settlementId: "88888888-8888-4888-8888-888888888888",
+    settlementVersion: 1,
+    totalCents: 5000,
+    settlementIssuedAt: new Date("2026-12-01T00:00:00.000Z"),
+    paidMarkedAt: new Date("2026-12-02T00:00:00.000Z"),
+    method: "wise",
+  };
   const service = createDealService({ repo, now: () => new Date(0), newId: () => "id", randomSuffix: () => "x" });
   return { repo, service };
 }
@@ -36,6 +46,19 @@ describe("resolveDispute (PRD 10.5.3 disputed exits)", () => {
     const { repo, service } = setup("disputed");
     expect(await service.resolveDispute(CREATOR_USER, DEAL, "r")).toMatchObject({ ok: true, value: { status: "completed" } });
     expect(repo.audit).toEqual([{ action: "deal.resolve_dispute", entityId: DEAL, actorUserId: CREATOR_USER }]);
+  });
+
+  it("creator resolves: a receipt is built from the statement, with no reference, email or handle", async () => {
+    const { repo, service } = setup("disputed");
+    await service.resolveDispute(CREATOR_USER, DEAL, "r");
+    expect(repo.receipts).toHaveLength(1);
+    expect(repo.receipts[0]?.payload).toMatchObject({ deal_id: DEAL, total_cents: 5000, resolution: "dispute_resolved_by_creator", method: "wise" });
+  });
+
+  it("founder resolves: no receipt is built", async () => {
+    const { repo, service } = setup("disputed");
+    await service.resolveDispute(FOUNDER_USER, DEAL, "r");
+    expect(repo.receipts).toHaveLength(0);
   });
 
   it("founder resolves: completed_unacknowledged, one audit row", async () => {

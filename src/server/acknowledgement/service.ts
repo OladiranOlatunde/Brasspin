@@ -1,5 +1,6 @@
 import { ACKNOWLEDGEMENT_WINDOW_DAYS, SUPPORT_EMAIL, TICK_BATCH_SIZE } from "@/config/constants";
 import type { DisputeInput } from "@/server/domain/dispute-input";
+import { buildReceipt } from "@/server/domain/receipt";
 import { transitionDeal } from "@/server/domain/states";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import { can } from "@/server/policy/can";
@@ -7,7 +8,7 @@ import type { AcknowledgementRepository, DealForAcknowledgement } from "@/server
 
 // The creator answers a payment the founder marked as sent (PRD 10.5.3, 10.5.5, US-11): acknowledge
 // or dispute, inside 7 days. After that the tick closes the deal as completed_unacknowledged, with
-// no receipt (founder ruling 1). The platform does not hold, move or decide money (ruling 11).
+// no receipt (founder ruling 1). Acknowledging issues the receipt in the same statement. The platform does not hold, move or decide money (ruling 11).
 
 export type ServiceFailure = { ok: false; code: ApiErrorCode; message: string; details?: unknown; extra?: Record<string, unknown> };
 export type ServiceResult<T> = { ok: true; value: T } | ServiceFailure;
@@ -55,6 +56,14 @@ export function createAcknowledgementService(deps: AcknowledgementServiceDeps) {
       return fail("state_conflict", `A deal that is ${deal.status} cannot be ${event === "acknowledge" ? "acknowledged" : "disputed"}.`, { allowed: [] });
     }
 
+    // Acknowledging issues the receipt; disputing does not (PRD US-12: a disputed deal has none).
+    let receipt = null;
+    if (event === "acknowledge") {
+      const basis = await repo.findReceiptBasis(deal.dealId);
+      if (!basis) return fail("internal_error", "The statement for this deal could not be read.");
+      receipt = { ...buildReceipt(basis, "acknowledged", now), settlementId: basis.settlementId };
+    }
+
     const changed = await repo.resolve({
       dealId: deal.dealId,
       from: verdict.from,
@@ -67,6 +76,7 @@ export function createAcknowledgementService(deps: AcknowledgementServiceDeps) {
       now,
       requestId,
       notifySupportEmail: event === "dispute" ? SUPPORT_EMAIL : null,
+      receipt,
     });
     if (changed) return { ok: true, value: { deal_id: deal.dealId, status: verdict.to } };
 

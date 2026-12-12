@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ACKNOWLEDGEMENT_WINDOW_DAYS, DEAL_PAYMENT_RESPONSE_LIMIT_PER_USER_PER_HOUR, DISPUTE_NOTE_MAX_CHARS, SUPPORT_EMAIL } from "@/config/constants";
 import { createAcknowledgementHandlers } from "@/server/acknowledgement/handlers";
 import type { AcknowledgementRepository, DealForAcknowledgement, ResolveChange } from "@/server/acknowledgement/repository";
+import type { ReceiptBasis } from "@/server/domain/receipt";
 import { createAcknowledgementService, windowCutoff } from "@/server/acknowledgement/service";
 import { FakeIdempotencyStore } from "@/server/idempotency/fake-store.test-utils";
 import { createIdempotencyRunner } from "@/server/idempotency/runner";
@@ -27,6 +28,20 @@ class FakeRepo implements AcknowledgementRepository {
     settlementId: "88888888-8888-4888-8888-888888888888",
   };
   resolved: ResolveChange[] = [];
+  async findReceiptBasis(dealId: string): Promise<ReceiptBasis | null> {
+    return dealId === this.deal.dealId
+      ? {
+          dealId,
+          termsHash: "h",
+          settlementId: this.deal.settlementId as string,
+          settlementVersion: 1,
+          totalCents: 5000,
+          settlementIssuedAt: new Date(PAID_AT.getTime() - DAY),
+          paidMarkedAt: PAID_AT,
+          method: "wise",
+        }
+      : null;
+  }
   async findDealForAcknowledgement(dealId: string) {
     return dealId === this.deal.dealId ? { ...this.deal } : null;
   }
@@ -97,6 +112,7 @@ describe("POST /deals/{id}/acknowledge", () => {
       actorUserId: CREATOR_USER,
       notifySupportEmail: null,
     });
+    expect(repo.resolved[0]?.receipt).toMatchObject({ settlementId: "88888888-8888-4888-8888-888888888888", payload: { total_cents: 5000, resolution: "acknowledged" } });
   });
 
   it("6 days 23 hours after it was marked paid is still inside the window; exactly 7 days is not", async () => {
