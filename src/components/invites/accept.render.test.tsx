@@ -18,6 +18,7 @@ const actions = (over: Partial<AcceptActions> = {}): AcceptActions => ({
   accept: vi.fn(async (): Promise<AcceptResult> => ({ ok: true, dealHref: "/creator/deals/deal-1" })),
   decline: vi.fn(async () => ({ ok: true as const })),
   signInHref: "/sign-in?returnTo=%2Finvite%2Fsample",
+  requestSignInLink: vi.fn(async () => ({ ok: true as const })),
   ...over,
 });
 const html = (state: string) => renderToStaticMarkup(<AcceptView view={view(state)} actions={actions()} />);
@@ -138,14 +139,44 @@ describe("accepting", () => {
 });
 
 describe("signed out and wrong account", () => {
-  it("signed out: one link to sign in and come back, no email field, no accept, nothing sent", () => {
+  it("signed out: one button that asks for an emailed link, no email field, no accept, nothing sent on opening", () => {
     const a = actions();
     render(<AcceptView view={view("signed-out")} actions={a} />);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Accept invite/ })).toBeNull();
     expect(screen.getByText("Sign in with the address this invitation was sent to: j***@example.com.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sign in to accept" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Finvite%2Fsample");
+    expect(button("Email me a sign-in link")).toBeTruthy();
+    expect(a.requestSignInLink).not.toHaveBeenCalled();
     expect(a.accept).not.toHaveBeenCalled();
+  });
+
+  it("pressing it asks once, then says a link is on its way and offers to send it again", async () => {
+    const a = actions();
+    render(<AcceptView view={view("signed-out")} actions={a} />);
+    fireEvent.click(button("Email me a sign-in link"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toBeTruthy();
+    expect(a.requestSignInLink).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("If you can sign in with j***@example.com, a link is on its way. Open it to come back to this invitation.");
+    fireEvent.click(button("Send it again"));
+    await waitFor(() => expect(a.requestSignInLink).toHaveBeenCalledTimes(2));
+    expect(a.accept).not.toHaveBeenCalled();
+  });
+
+  it("a failed request stays on the screen with a retry note, and never says the invitation is closed", async () => {
+    const requestSignInLink = vi.fn().mockResolvedValueOnce({ ok: false, reason: "network" }).mockResolvedValueOnce({ ok: true });
+    render(<AcceptView view={view("signed-out")} actions={actions({ requestSignInLink })} />);
+    fireEvent.click(button("Email me a sign-in link"));
+    expect(await screen.findByText("We couldn't send the link. Check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText("Check your email")).toBeNull();
+    fireEvent.click(button("Email me a sign-in link"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toBeTruthy();
+  });
+
+  it("the sent state (preview) states no token fact and names no one when no address is known", () => {
+    const out = html("sign-in-sent");
+    expect(out).toContain("Check your email");
+    expect(out).not.toMatch(/expired|revoked|closed|not open/i);
+    expect(renderToStaticMarkup(<AcceptView view={{ state: "sign_in_sent", preview: { ...SAMPLE_PREVIEW, invitedAddress: null } }} actions={actions()} />)).toContain("the address this invitation was sent to");
   });
 
   it("wrong account: names the masked address only, offers Switch account, no override", () => {

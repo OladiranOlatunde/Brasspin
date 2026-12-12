@@ -54,6 +54,26 @@ describe("accepting (POST /api/v1/invites/{token}/accept)", () => {
   });
 });
 
+describe("asking for a sign-in link (POST /api/v1/invites/{token}/signin-link)", () => {
+  it("posts an empty body to the token's path, with no idempotency key", async () => {
+    const send = vi.fn(async () => reply(202, { status: "accepted" }));
+    expect(await createInviteActions("tok_en-1", send).requestSignInLink()).toEqual({ ok: true });
+    const [path, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/v1/invites/tok_en-1/signin-link");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe("{}");
+    expect(header(send, 0, "Idempotency-Key")).toBeUndefined();
+  });
+
+  it("only a 202 is a yes; a refusal or a failure is a retry, never a claim about the invitation", async () => {
+    const answer = (status: number) => createInviteActions("t", vi.fn(async () => reply(status, { error: { code: "forbidden" } }))).requestSignInLink();
+    expect(await answer(403)).toEqual({ ok: false, reason: "error" });
+    expect(await answer(404)).toEqual({ ok: false, reason: "error" });
+    expect(await answer(500)).toEqual({ ok: false, reason: "error" });
+    expect(await createInviteActions("t", vi.fn().mockRejectedValue(new TypeError("x"))).requestSignInLink()).toEqual({ ok: false, reason: "network" });
+  });
+});
+
 describe("declining (POST /api/v1/invites/{token}/decline)", () => {
   it("posts an empty body, with no session needed", async () => {
     const send = vi.fn(async () => reply(200, { status: "declined" }));

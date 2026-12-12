@@ -46,7 +46,7 @@ function Heading({ children }: { children: string }) {
 export function AcceptView({ view, actions }: Props) {
   const online = useOnline();
   const [phase, setPhase] = useState<View>(view);
-  const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
+  const [busy, setBusy] = useState<"accept" | "decline" | "signin" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmingDecline, setConfirmingDecline] = useState(false);
   // A creator with no profile yet is asked for the same two things an application asks for, only when the server says so.
@@ -104,6 +104,21 @@ export function AcceptView({ view, actions }: Props) {
       }
     } catch {
       setNotice(copy["invite.error"]);
+    }
+    setBusy(null);
+  }
+
+  // Asks for the email link. The answer is the same for every token, so the screen says the same thing either way.
+  async function sendSignInLink(preview: InvitePreview) {
+    if (busy || !online) return;
+    setNotice(null);
+    setBusy("signin");
+    try {
+      const result = await actions.requestSignInLink();
+      if (result.ok) setPhase({ state: "sign_in_sent", preview });
+      else setNotice(copy["invite.signin.error"]);
+    } catch {
+      setNotice(copy["invite.signin.error"]);
     }
     setBusy(null);
   }
@@ -182,6 +197,21 @@ export function AcceptView({ view, actions }: Props) {
           <Heading>{copy["invite.declined"]}</Heading>
         </div>
       );
+    case "sign_in_sent": {
+      const sentTo = phase.preview.invitedAddress;
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <Heading>{copy["invite.signin.sent.title"]}</Heading>
+          <p role="status" className="max-w-prose text-body-lg text-ink-soft">
+            {sentTo ? fillCopy(copy["invite.signin.sent.body"], { masked: sentTo }) : copy["invite.signin.sent.bodyPlain"]}
+          </p>
+          {notice ? <InlineNotice tone="error">{notice}</InlineNotice> : null}
+          <Button variant="secondary" disabled={busy !== null || !online} onClick={() => sendSignInLink(phase.preview)}>
+            {copy["invite.signin.sent.again"]}
+          </Button>
+        </div>
+      );
+    }
     case "accepted":
       return (
         <div className="flex flex-col items-start gap-4">
@@ -249,7 +279,7 @@ export function AcceptView({ view, actions }: Props) {
         <section aria-labelledby="invite-signin" className="flex flex-col items-start gap-3">
           <h2 id="invite-signin" className="text-title-2 font-semibold text-ink">{copy["invite.signin.title"]}</h2>
           {masked ? <p className="text-body text-ink-soft">{fillCopy(copy["invite.signin.hint"], { masked })}</p> : null}
-          <Link href={actions.signInHref} className={buttonStyles()}>{copy["invite.signin.action"]}</Link>
+          <Button disabled={busy !== null || !online} onClick={() => sendSignInLink(preview)}>{busy === "signin" ? copy["invite.signin.busy"] : copy["invite.signin.action"]}</Button>
         </section>
       ) : (
         <div className="flex flex-col items-start gap-3">
