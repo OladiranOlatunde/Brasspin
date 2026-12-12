@@ -25,7 +25,7 @@ Levels follow `AGENTS.md` §14: implemented → tested → locally verified → 
 | Env | `.env.example` lists the stack variables including `PASS_CHECKOUT_ENABLED`, `PASS_SELLER_NAME`, `PASS_REFUND_URL` (#166); `src/config/env-example.test.ts` fails if code reads a variable `.env.example` omits | merged, CI verified | |
 | Legal | Drafts in `docs/legal-drafts/` (terms, privacy, refunds, use restrictions, seller disclosure; #147, reviewed in #153) | merged (drafts) | Not published. No counsel (founder decision 10). Brackets for address and tax unfilled |
 
-## 2. Open PRs (20, all base `main`; read 12 Dec)
+## 2. Open PRs (18, all base `main`; read 12 Dec, after the Architect closed #180 and #118; this PR is #194 and is not counted)
 
 CI column is `checks / db / secret-scan` as I saw it finish on the PR head: S success, F failure. The order and the conditions are in `merge-order.md`.
 
@@ -40,7 +40,6 @@ CI column is `checks / db / secret-scan` as I saw it finish on the PR head: S su
 | #185 | RLS group 1 step A1, migration 0013 | yes | **F/F**/S | **dirty** |
 | #184 | Creator invite sign-in link (Frontend) | no | S/S/S | clean |
 | #182 | Block customer and revenue ladders | yes | S/S/S | clean |
-| #180 | Fix "main red at 3e8ea47" | no | S/S/S | obsolete |
 | #178 | Receipts | yes | S/S/S | **dirty** |
 | #177 | Tick: `active` to `lapsed` | yes | S/S/S | clean |
 | #176 | Tick: `active` to `measuring` | yes | S/S/S | clean |
@@ -48,12 +47,11 @@ CI column is `checks / db / secret-scan` as I saw it finish on the PR head: S su
 | #174 | Pixel script route | yes | S/S/S | unknown |
 | #173 | Event ingest | no | S/S/S | unknown |
 | #172 | Email outbox sender | yes | S/S/S | unknown |
-| #118 | Release gate refresh (5 Dec) | no | S/S/S | superseded by #135 |
 | #66 | Ops: k6 | no | S/S/S | clean |
 | #48 | Security fixes (3 Dec) | no | S/S/S | conflicts with main |
 
 Merged since the 7 December status (selected): #139, #142, #148, #141, #147, #153, #152, #150, #155, #156, #157, #158, #159, #160, #161, #162, #163, #164, #165, #166, #167, #168, #169, #170, #171, #181, #183, #188, #98, #144, #149, #128, #140, #143, #145, #135.
-Closed unmerged since then: #65, #67, #68, #69 (Ops), #123, #138, #179, #186.
+Closed unmerged since then: #65, #67, #68, #69 (Ops), #123, #138, #179, #186, and #180 and #118 (closed by the Architect on 12 Dec with a comment).
 
 ## 3. Not built anywhere
 

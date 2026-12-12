@@ -17,12 +17,15 @@ The founder was told no conformity review of the money and state PRs had been do
 
 ## Evidence
 - `main`: `git log` head `b7491e3`; check-runs for that SHA read from `repos/OladiranOlatunde/Brasspin/commits/<sha>/check-runs`.
-- Open PRs: `gh api repos/OladiranOlatunde/Brasspin/pulls?state=open&per_page=100` and per-PR `mergeable_state`, head SHA and check-runs (20 PRs).
+- Open PRs: `gh api repos/OladiranOlatunde/Brasspin/pulls?state=open&per_page=100` and per-PR `mergeable_state`, head SHA and check-runs (20 PRs before closing #180 and #118).
 - Diffs: `git diff $(git merge-base origin/main prN) prN` for each reviewed PR; migrations: `git diff --name-only ... | grep drizzle/`; conflicts: `git merge-tree --write-tree origin/main prN`.
 - Not run: no test, build or app run by me. QA's independent run quoted in `STATUS.md` was on `28a7dfe`, not `b7491e3`.
 
 ## Verdicts in one line
 #175 conforms. #176, #177 conform with conditions (merge #176 first; slot reopen not built). #178 conforms with conditions (dirty; PRD text conflicts with ruling 1: change control (b)). #182 conforms with conditions (record the 8 Dec ruling). #185 design conforms; not mergeable (red, dirty; add a rollback note; A2 has no PR). #170 conforms (merged).
+
+## Closed by the Architect
+#180 (obsolete) and #118 (superseded by #135), each with a comment; both reopenable. #48 is left open for the founder (F-5). #66 is Ops'. #186 was already closed.
 
 ## Risks and open issues
 - **No deal reaches a statement in production until #176 merges.**

@@ -49,8 +49,8 @@ Why this order: the small green PRs first (they carry no schema or tick risk); t
 
 | PR | State | Recommendation |
 |---|---|---|
-| #180 | open, ready, green | **Close.** It fixes "main red at 3e8ea47". `main` is green at `b7491e3`, and the same fix was already closed once as #179. `tests/db/invite-abuse.db.test.ts` on `main` already passes `sealResponse` (line 90). |
-| #118 | open, ready, green | **Close.** Release gate refresh of 5 December; superseded by #135 (merged) and by `go-no-go-2026-12-14.md`. |
+| #180 | **closed 12 Dec by the Architect** (comment on the PR) | Was: **close.** It fixes "main red at 3e8ea47". `main` is green at `b7491e3`, and the same fix was already closed once as #179. `tests/db/invite-abuse.db.test.ts` on `main` already passes `sealResponse` (line 90). |
+| #118 | **closed 12 Dec by the Architect** (comment on the PR) | Was: **close.** Release gate refresh of 5 December; superseded by #135 (merged) and by `go-no-go-2026-12-14.md`. |
 | #48 | open, ready, green; merge-tree shows 2 conflicts with `main` | **Close, founder to confirm.** F-01 is superseded (service checks on `main`, #182); F-03 would add a nonce CSP and `Cache-Control: private, no-store` to every page (the second would stop caching of public pages); `main` already has CSP report-only and `frame-ancestors`; F-05 is a process-local limiter, replaced by the Postgres limiter. The one item it names that is still open (suspended sessions, row S-08) is tracked in the go/no-go. |
 | #66 | open, ready, clean | **Ops to decide.** #65, #67, #68 and #69 are closed unmerged; #66 (`gpt/k6`) is still open. QA's k6 script is on `main` (`tests/k6/invite-and-statement.js`, #143). |
 | #186 | closed unmerged | Frontend's reword of the sample statement line: #149 is merged and the copy gate on `main` has no "best" entry. Nothing left to do. |
