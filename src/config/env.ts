@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OUTBOX_DAILY_CAP_DEFAULT, OUTBOX_DAILY_CAP_MAX } from "@/config/constants";
 
 // Reads auth settings from the environment on demand. Nothing here runs at import time,
 // so `next build` and CI work with no secrets. When AUTH_ENABLED is not "true" no other
@@ -183,6 +184,53 @@ export function readInviteEnv(source: Source = process.env): InviteEnv {
     throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
   }
   return { hashSecret: parsed.data.INVITE_HASH_SECRET, databaseUrl: parsed.data.DATABASE_URL };
+}
+
+export type OutboxEnv = {
+  databaseUrl: string;
+  resendKey: string;
+  emailFrom: string;
+  appOrigin: string;
+  hashSecret: string;
+  dailyCap: number;
+};
+
+const outboxSchema = z.object({
+  DATABASE_URL: z.url(),
+  AUTH_RESEND_KEY: z.string().startsWith("re_"),
+  AUTH_EMAIL_FROM: z.string().min(3).includes("@"),
+  APP_ORIGIN: z.url(),
+  INVITE_HASH_SECRET: z.string().min(32),
+  // Optional: emails per UTC day. Blank uses OUTBOX_DAILY_CAP_DEFAULT (100, the Resend free plan).
+  EMAIL_DAILY_CAP: z.preprocess(
+    (value) => (value === undefined || value === "" ? undefined : Number(value)),
+    z.number().int().min(1).max(OUTBOX_DAILY_CAP_MAX).default(OUTBOX_DAILY_CAP_DEFAULT),
+  ),
+});
+
+// What the email outbox sender needs. Read per run, never at import. Names the variable, never its value.
+export function readOutboxEnv(source: Source = process.env): OutboxEnv {
+  const parsed = outboxSchema.safeParse({
+    DATABASE_URL: source.DATABASE_URL,
+    AUTH_RESEND_KEY: source.AUTH_RESEND_KEY,
+    AUTH_EMAIL_FROM: source.AUTH_EMAIL_FROM,
+    APP_ORIGIN: source.APP_ORIGIN,
+    INVITE_HASH_SECRET: source.INVITE_HASH_SECRET,
+    EMAIL_DAILY_CAP: source.EMAIL_DAILY_CAP,
+  });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
+    throw new EnvError(`These variables are missing or invalid: ${names.join(", ")}.`, names);
+  }
+  const data = parsed.data;
+  return {
+    databaseUrl: data.DATABASE_URL,
+    resendKey: data.AUTH_RESEND_KEY,
+    emailFrom: data.AUTH_EMAIL_FROM,
+    appOrigin: new URL(data.APP_ORIGIN).origin,
+    hashSecret: data.INVITE_HASH_SECRET,
+    dailyCap: data.EMAIL_DAILY_CAP,
+  };
 }
 
 export type CheckoutEnv = { accessToken: string; campaignProductId: string; foundingProductId: string };

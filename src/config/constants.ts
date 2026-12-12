@@ -187,6 +187,29 @@ export const DB_POOL_CONNECTION_TIMEOUT_MS = 5_000;
 // The server cancels any statement running longer than 15 seconds (set once per connection, not per query).
 export const DB_STATEMENT_TIMEOUT_MS = 15_000;
 
+// ---- Email outbox sender (PRD T15, F-21) ----
+// Resend's free plan allows 100 emails a day. EMAIL_DAILY_CAP overrides this (a paid plan raises it).
+export const OUTBOX_DAILY_CAP_DEFAULT = 100;
+export const OUTBOX_DAILY_CAP_MAX = 100_000;
+// PRD T15 and data-model 4.22: at most 3 attempts, then the row is failed.
+export const OUTBOX_MAX_ATTEMPTS = 3;
+// Delay after the nth failed attempt: base * factor^(n-1), capped, then +-jitter. A default taken
+// without a PRD value: 30 minutes after the first failure, 60 after the second, at most 6 hours, +-20 percent.
+export const OUTBOX_BACKOFF_BASE_MS = 30 * 60 * 1000;
+export const OUTBOX_BACKOFF_FACTOR = 2;
+export const OUTBOX_BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
+export const OUTBOX_BACKOFF_JITTER = 0.2;
+// Rows one run may send. The rest wait for the next tick.
+export const OUTBOX_BATCH_SIZE = 50;
+// A send that has not answered by then counts as a retryable failure (the idempotency key makes the retry safe).
+export const OUTBOX_TRANSPORT_TIMEOUT_MS = 10_000;
+// Priority by kind: transactional mail first (sign-in link E-01 and invitations), digests and
+// cold outreach (E-22, E-25) last, everything else between. Inside a priority, oldest first.
+export const OUTBOX_TRANSACTIONAL_TEMPLATES = ["invite.send", "E-01"] as const;
+export const OUTBOX_BULK_TEMPLATES = ["E-22", "E-25"] as const;
+// Only one sender at a time holds this transaction-level advisory lock; it is what makes the daily cap exact.
+export const OUTBOX_SENDER_LOCK_KEY = 5_150_021;
+
 // Mark paid (PRD US-11): founder attempts per hour. Default, logged in docs/architecture/open-questions.md.
 export const MARK_PAID_PER_FOUNDER_PER_HOUR = 30;
 

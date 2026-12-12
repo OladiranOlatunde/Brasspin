@@ -2,8 +2,8 @@ import { BRAND } from "@/config/brand";
 
 export type DigestOffer = { offer: string; summary: string; url: string };
 export type EmailInput = { offer: string; creator: string; date: string; count: number; amount: string; product: string; what: string; details: string; url: string; repeatUrl?: string; unsubscribeUrl?: string; contactReason?: string; digestOffers?: readonly DigestOffer[] };
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
-function safeUrl(value: string) { const url = new URL(value); if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid email action URL"); return url.href; }
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+export function safeUrl(value: string) { const url = new URL(value); if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid email action URL"); return url.href; }
 export const templates = {
   "E-01": ({ details, url }: EmailInput) => render(`Your ${BRAND.name} sign-in link`, `Works for 15 minutes.`, "Sign in", details, url),
   "E-02": ({ details, url }: EmailInput) => render(`Your offer is live`, `Share this link; creators can apply now.`, "Share this link", details, url),
