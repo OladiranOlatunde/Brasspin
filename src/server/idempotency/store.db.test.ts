@@ -163,17 +163,33 @@ describe("the runner over the real store", () => {
     });
 
   it("20 simultaneous requests with one key run the handler once; one gets the answer, the rest get 409 or the replay", async () => {
+    // The handler is held until every other caller has been answered, so no caller can arrive after the
+    // winner finished (that would be a legitimate replay, not a 409). A caller is either answered or inside the handler.
+    let answered = 0;
+    let inHandler = 0;
+    let release: () => void = () => {};
+    const everyoneIsPlaced = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const placed = () => {
+      if (answered + inHandler === CALLERS) release();
+    };
     const handler = vi.fn(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      inHandler += 1;
+      placed();
+      await everyoneIsPlaced;
       return new Response('{"status":"live"}', { status: 200, headers: { "content-type": "application/json" } });
     });
     const responses = await Promise.all(
-      connections.map((c) =>
-        createIdempotencyRunner({ store: createIdempotencyStore(c.db), now: () => new Date(), onHousekeepingError: () => {} })(
+      connections.map(async (c) => {
+        const response = await createIdempotencyRunner({ store: createIdempotencyStore(c.db), now: () => new Date(), onHousekeepingError: () => {} })(
           { userId: USER, request: request("e2e", { a: 1 }), requestId: "r", required: true },
           handler,
-        ),
-      ),
+        );
+        answered += 1;
+        placed();
+        return response;
+      }),
     );
     expect(handler).toHaveBeenCalledTimes(1);
     const statuses = responses.map((response) => response.status);

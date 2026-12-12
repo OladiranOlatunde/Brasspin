@@ -52,15 +52,26 @@ export function sealInviteToken(secret: string, token: string): string {
   return [SEAL_VERSION, iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
 }
 
+// base64url ignores the unused trailing bits of its last character, so two different strings can decode to the same
+// bytes and AES-GCM would accept both. A part is accepted only if it re-encodes to exactly the string given.
+function decodeCanonical(part: string): Buffer | null {
+  const bytes = Buffer.from(part, "base64url");
+  return bytes.toString("base64url") === part ? bytes : null;
+}
+
 // Returns null for anything that is not a sealed token under this secret (wrong key, edited, blanked).
 export function openSealedInviteToken(secret: string, sealed: unknown): string | null {
   if (typeof sealed !== "string") return null;
   const parts = sealed.split(".");
   if (parts.length !== 4 || parts[0] !== SEAL_VERSION) return null;
+  const iv = decodeCanonical(parts[1] as string);
+  const tag = decodeCanonical(parts[2] as string);
+  const body = decodeCanonical(parts[3] as string);
+  if (!iv || !tag || !body) return null;
   try {
-    const decipher = createDecipheriv("aes-256-gcm", sealKey(secret), Buffer.from(parts[1] as string, "base64url"));
-    decipher.setAuthTag(Buffer.from(parts[2] as string, "base64url"));
-    const token = Buffer.concat([decipher.update(Buffer.from(parts[3] as string, "base64url")), decipher.final()]).toString("utf8");
+    const decipher = createDecipheriv("aes-256-gcm", sealKey(secret), iv);
+    decipher.setAuthTag(tag);
+    const token = Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
     return looksLikeInviteToken(token) ? token : null;
   } catch {
     return null;

@@ -46,4 +46,22 @@ describe("sealed token for the outbox", () => {
     expect(openSealedInviteToken(SECRET, undefined)).toBeNull();
     expect(openSealedInviteToken(SECRET, "")).toBeNull();
   });
+
+  it("does not open a string that decodes to the same bytes but is not the canonical encoding (unused base64url bits)", () => {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const token = newInviteToken();
+    const sealed = sealInviteToken(SECRET, token);
+    // The IV is 16 characters with no spare bits; the tag (22) and the body (58) end in 4 unused bits.
+    for (const index of [2, 3]) {
+      const parts = sealed.split(".");
+      const part = parts[index] as string;
+      // The neighbour that differs only in the lowest bit: a different string, the same bytes.
+      const twin = part.slice(0, -1) + alphabet[alphabet.indexOf(part.slice(-1)) ^ 1];
+      expect(twin).not.toBe(part);
+      expect(Buffer.from(twin, "base64url").equals(Buffer.from(part, "base64url"))).toBe(true);
+      parts[index] = twin;
+      expect(openSealedInviteToken(SECRET, parts.join("."))).toBeNull();
+    }
+    expect(openSealedInviteToken(SECRET, sealed)).toBe(token);
+  });
 });
