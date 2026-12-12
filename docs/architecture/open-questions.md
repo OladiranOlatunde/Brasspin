@@ -612,6 +612,7 @@ These are not PRD-versus-FES conflicts. They were found while building `data-mod
 - **Impact:** The access matrix tests (QA step 3) have nothing to be written against.
 - **Decision owner:** Backend drafts; Architect approves; QA/Security reviews.
 - **Blocks:** Tenant isolation; access matrix tests.
+- **Resolved 8 December 2026:** see OQ-83 (RLS not waived; ADR-042 is the accepted design).
 
 ---
 
@@ -793,3 +794,62 @@ Defaults taken, for the founder to overrule. Built in `src/server/acknowledgemen
 - **Roles.** The deal's creator answers. The deal's founder gets 403, anyone else 404, so deal ids cannot be probed.
 - **Tick.** Step `acknowledgement_window` runs last in the plan, in batches of `TICK_BATCH_SIZE`, oldest first, with `FOR UPDATE SKIP LOCKED`. It writes an `auto_unacknowledged` confirmation row, an audit row (actor `system`) and no receipt. No reliability event is written (the PRD names none for silence).
 - **Dispute count.** US-11 says "the dispute count is recorded": a dispute writes one `dispute_raised` reliability event against the founder (`subject_id` = the startup owner's user id, as `no_response_7d` does), in the same statement. Acknowledging and silence write none.
+
+## Decision log, 8 December 2026 (Backend 2)
+
+Recorded from the rulings relayed to Backend 2 on 8 December 2026 and from the code on `main`. Every entry carries one **Origin** label, used exactly: *Founder ruling* (the founder's own words), *Architect default* (the Architect's proposal, founder may overrule), *Backend default* (taken by Backend 2 without a ruling, founder may overrule). Numbers OQ-64 to OQ-82 are already used in ADRs and other documents, so this log starts at OQ-83; check open PRs for a collision before merging.
+
+### OQ-83. Row-level security is not waived (resolves OQ-49)
+
+- **Origin:** Founder ruling 4 of 7 December 2026 ("Not waived. Execute them now."; `docs/architecture/founder-rulings-2026-12-07-b9.md`). The ADR-042 *accepted design* is the Architect's design. The second login role `bp_system` is **approved in principle**; the founder is **confirming** it, so it is not final.
+- **Finding:** RLS is built before launch. ADR-042 is the accepted design (`withTenant` wrapper, policy set per tenant table, one policy per command). The `system` path for webhooks, tick, operator and ingest is a separate login `bp_system` with its own connection string and pool (ADR-042 section 3.2).
+- **Status:** wrapper only is built; no policy and no system role is built yet.
+- **Decision owner:** Founder (confirm `bp_system`).
+- **Blocks:** Nothing; the policy PRs proceed on the approved-in-principle design.
+
+### OQ-84. Comp-pass operator endpoint stays a bearer-secret endpoint; comp cap 10
+
+- **Origin:** Backend 2 records this as the founder's position as relayed on 8 December 2026; it is not in a written founder-rulings file, so the founder should confirm the wording. The cap of 10 is stated in the Architect's task file (`docs/agents/tasks/2026-12-07-wave2/backend-2.md`).
+- **Finding:** `POST /api/v1/operator/passes` authenticates with `Authorization: Bearer $OPERATOR_SECRET` and fails closed (no secret configured: 500, does nothing). There is **no operator role** and no operator user. The comp cap of 10 counts **every comp pass ever granted** (not only active ones), enforced in code.
+- **Note:** the task file says "non-operator gets 403"; with no operator role the endpoint answers 401 for a missing or wrong secret (same body). Logged so QA tests the bearer behaviour.
+- **Decision owner:** Founder (confirm).
+- **Blocks:** Nothing.
+
+### OQ-85. Outbox retries: PRD T15 followed; PRD scenario conflicts
+
+- **Origin:** PRD T15 is the controlling text. The conflict log entry is Backend 2's. The retry intervals, cap, jitter and priority classes are **Backend defaults**; no ruling sets them.
+- **Sources:** PRD section 10.11 T15: "Send via Resend (max 3 attempts, exponential backoff)". PRD line 1373 (email scenario edge case): "outbox retries with backoff for 24 hours, then alerts the operator".
+- **CONFLICT:** 3 attempts versus retrying for 24 hours. **T15 is followed** (3 attempts). The 24-hour edge case is not implemented.
+- **Backend defaults (founder may overrule):** backoff of 30 minutes after attempt 1, 60 minutes after attempt 2, capped at 6 hours, each with plus or minus 20 percent jitter. Priority classes when the daily cap (100 a day on the Resend free plan) is reached: `invite.send` and E-01 first; E-22 and E-25 last; a deferred row is delayed, never dropped. All as named constants in `src/config/constants.ts`.
+- **Decision owner:** Founder (a PRD change if 24 hours is wanted).
+- **Blocks:** The outbox sender.
+
+### OQ-86. Ingest limits, content type and counting
+
+- **Origin:** The 600 per minute per startup is **founder ruling 3** (7 December 2026, as recorded in the rulings file under "Defaults logged"; the rulings file words it as a logged default approved with the B9 set). Accepting `text/plain` is a **Backend default**. Counting rules below are PRD text.
+- **CONFLICT:** PRD C-30 `PIXEL_RATE_LIMIT_PER_MIN` is 120 per site per minute (and IR-16). **The ruling wins:** 600 per minute per startup. Counter key is the startup, not the site. A 429 carries `Retry-After`; the dropped count is visible to the founder.
+- **Backend default:** `POST /api/track/event` also accepts `Content-Type: text/plain` (the body is still the raw JSON that is signed), so a browser beacon that cannot set a JSON type works. The 64 KB cap is read before the HMAC check.
+- **Counting (read in PRD 10.7.4 rule 7, 10.8.5 and IR-06):** duplicates count once by `event_id` per site; a purchase dedupes on its event id. Where a `user_ref` is sent, the same `(site, user_ref, event type)` counts once, so customers are counted by **distinct `user_ref`**. PRD 10.8 says nothing different; the Paid-customers metric definition ("Repeat payments do not add customers") agrees.
+- **Decision owner:** Founder (PRD C-30 and IR-16 need a change-control edit to show 600).
+- **Blocks:** Ingest.
+
+### OQ-87. Invite sign-in-link limits
+
+- **Origin:** **Backend default.** No ruling sets the values; ruling 14 (Architect default 14 in the rulings file) only asks for a rate-limited endpoint that always answers 202.
+- **Finding:** `INVITE_SIGNIN_LINK_PER_TOKEN_PER_HOUR` is 3 and `INVITE_SIGNIN_LINK_PER_IP_PER_HOUR` is 10 (`src/config/constants.ts`). Over either limit the answer is still 202 and nothing is sent. The per-address limit (`SIGNIN_LIMIT_PER_EMAIL_PER_HOUR`) also applies.
+- **Decision owner:** Founder: confirm or change the values.
+- **Blocks:** Nothing.
+
+### OQ-88. Legacy listing columns and constants are kept
+
+- **Origin:** Kept on the instruction relayed on 8 December 2026 (not in a written rulings file); ADR-035 section "Existing tables" already says `offer_payments` and `startups.founding_partner_number` stay.
+- **Finding:** `offers.is_founding_listing`, `offers.listing_starts_at`, `offers.listing_ends_at`, `startups.founding_partner_number`, and the constants `FOUNDING_COHORT_SIZE`, `LISTING_PRICE_CENTS`, `LISTING_DAYS` are **kept, not dropped**, though the free-listing publish path is removed (B-4) and nothing reads the constants. No migration drops them. ADR-013 still holds: they are display fields and never order anything.
+- **Decision owner:** Founder (a later drop needs a migration and approval).
+- **Blocks:** Nothing.
+
+### OQ-89. Findings being fixed: acceptApplication deal-cap race, ensureCreator race
+
+- **Origin:** Findings (not decisions). They are being fixed; this entry only records them.
+- **Finding:** (a) `acceptApplication` can pass the deal cap check for two concurrent accepts and exceed the cap. (b) `ensureCreator` (invite accept) can race when the same user accepts twice at once. The fixes and their regression tests land in their own PRs.
+- **Decision owner:** none; Backend.
+- **Blocks:** Nothing once fixed.
