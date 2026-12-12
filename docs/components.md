@@ -81,6 +81,7 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 | `OfferCard` | One offer on the board: pay, then what, then who, then slots. One link covers the card. | live, full, ended | `offer-builder.render.test.tsx` |
 | `OfferDetail` | The offer page body. The builder preview and the public page render this same component. | live, full, ended | `offer-builder.render.test.tsx` |
 | `OffersLoading` | Skeleton cards with the geometry of OfferCard. | loading | `discover.render.test.tsx` |
+| `OfferBoard` | The public board: reads live offers from `/api/v1/offers` in the browser, with the hero, filters and cards. | loading, ready, filtered empty, first empty, error | `discover.render.test.tsx` |
 
 ## Dashboards (`src/components/dashboard`)
 
@@ -212,13 +213,11 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `DisputeResolution` | The resolved-dispute screen. Sample data; wording is typed in the file, not in the copy module. | open, resolved | none |
 
 ## Payment handshake (sample data) (`src/components/payment-handshake`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `PaymentHandshake` | Mark paid and confirm, against a sample statement. Shows "Marked paid: $X. Statement total: $Y." when the amounts differ. | statement issued, paid marked, completed, completed unacknowledged, disputed | `payment-handshake.test.tsx` |
 
 ## Rebook (sample data) (`src/components/rebook`)
 
@@ -227,23 +226,31 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 | `FounderRebookFlow` | The founder's rebook form. Sample data. | form, invalid, sent | `rebook-flow.test.tsx` |
 | `CreatorRebookInvitation` | The creator's answer to a rebook invitation. Sample data. | invited, accepted, declined | `rebook-flow.test.tsx` |
 
-## Receipts (sample data) (`src/components/receipts`)
+## Receipts (`src/components/receipts`)
+
+Built against a proposed contract (`contract.ts`) that Backend has not confirmed. Until the routes exist the real pages show the error state.
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `ReceiptView` | The receipt, private and public. Sample data. | founder, creator, public, not published | `receipt-view.test.tsx` |
+| `ReceiptView` | One screen for the private founder and creator receipts and the public `/r/[id]` page. Receipt card, share tools, sharing toggles, feedback. | loading, issued (creator, creator public, founder, founder showing spend), no receipt (unacknowledged, disputed, not settled), public (with amount, without, creator unnamed), withdrawn, not found, signed out, not yours, error, offline | `receipt.render.test.tsx`, `receipt-model.test.ts`, `receipt-api.test.ts` |
+| `ReceiptCard` | The receipt itself: parties, dates, itemised results with their sources, payment record, confirmation, hash line, limitation. No controls. | with and without amount, with and without results, creator named or not, paid on time, late or unknown | `receipt.render.test.tsx` |
+| `ReceiptScreenClient` | Connects `ReceiptView` to the real sharing and feedback routes. | n/a | `receipt-api.test.ts` |
+| `ReceiptPreview` | Review-aid wrapper with sample actions that change nothing. | n/a | `receipt-states.test.ts` |
 
-## Results (sample data) (`src/components/results`)
+## Results (`src/components/results`)
+
+Built against a PROPOSED contract (`results-contract.ts`, zod) that Backend 2 has not confirmed. The pages call the proposed routes and show the error state until they exist.
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `ResultsScreen` | Results with a repeatability note. Sample data. | winner chosen, copied | none |
+| `ResultsView` | Campaign results (FES-001 17.6): cost per signup first, six levels each with a source line, lower-bound note, leak finder, compare table, Mark winner, notes, rebook link. Only a verified YouTube API count is called a platform number. | ready, winner marked, no signups, measuring (empty), loading, error, denied, expired, offline, saving, save failed | `results.render.test.tsx`, `results-model.test.ts` |
+| `ResultsLive` | Reads results through an injected client (default: the proposed routes) and renders `ResultsView`. | loading, error with retry, denied, expired, ready | `results.render.test.tsx`, `results-api.test.ts` |
+| `ResultsPreview` | Review-aid wrapper with sample actions that change nothing. | n/a | n/a |
 
 ## Statements (sample data) (`src/components/statements`)
 
 | Component | Purpose | States | Tests |
 |---|---|---|---|
-| `StatementView` | The statement and its revisions. Sample data. | founder, creator, revised, acknowledged | none |
 
 ## PWA (`src/components/pwa`)
 
@@ -256,6 +263,31 @@ Add a component: add its row under its folder, then run `pnpm vitest run src/com
 | Component | Purpose | States | Tests |
 |---|---|---|---|
 | `FounderOfferList` | The founder's own offers: mine, drafts, published. | empty, populated | none |
+
+## Measurement (`src/components/measurement`)
+
+| Component | Purpose | States | Tests |
+|---|---|---|---|
+| `IngestView` | Measurement setup (FES-001 17.10, PRD S-13): public-key snippet with copy, allowed domains, Check installation / Check again, events counted and events turned away with reasons. | not connected, waiting for first event, verified, verified with dropped events, snippet unavailable, loading, error, denied, expired, offline, checking, check not seen, check seen, check failed | `ingest.render.test.tsx` |
+| `IngestLive` | Reads the measurement status through an injected client and renders `IngestView`. | loading, error with retry, denied, ready | `ingest.render.test.tsx`, `results-api.test.ts` |
+| `IngestPreview` | Review-aid wrapper whose check answers "not seen" once, then "seen". | n/a | n/a |
+
+## Payment handshake (`src/components/money`)
+
+Replaces the sample-data StatementView, PaymentHandshake and DisputeResolution. Talks to an injected client against the proposed contract in `contract.ts` (Backend has not published `docs/api/` yet).
+
+| Component | Purpose | States | Tests |
+| --- | --- | --- | --- |
+| `HandshakeLive` | Mounted by the six real deal routes (statement, payment, dispute for creator and founder). Builds the client for the deal and renders the screen. | n/a | `handshake-client.test.ts` |
+| `HandshakeScreen` | Owns load, action outcomes and the one help line. Server answers replace on-screen state. | loading, ready, error, permission, expired, changed, offline | `handshake-screen.render.test.tsx` |
+| `StatementPanel` | Lines, total, history of versions, acknowledge and revise (founder). | no statement yet, issued, revised, acknowledged | `handshake-screen.render.test.tsx` |
+| `MarkPaidForm` | Founder marks paid: amount, method, reference, then a review step showing "Marked paid: $X. Statement total: $Y." and requiring the amount typed back. | form, review, mismatch, sending, failed, offline | `handshake-model.test.ts`, `handshake-screen.render.test.tsx` |
+| `DisputeForm` | Reason (not received, wrong amount, other) and a note of at most 300 characters. | idle, invalid, sending, failed | `handshake-screen.render.test.tsx` |
+| `DisputePanel` | Dispute details and the resolve note. Brasspin never decides. | open, resolved | `handshake-screen.render.test.tsx` |
+| `HelpLine` | "Need help? Email" link from one constant (`support.ts`). | n/a | `handshake-screen.render.test.tsx` |
+| `MoneyPreview` | Review-aid wrapper with a sample client that changes nothing. | n/a | n/a |
+
+Silence never produces a receipt: unacknowledged completion is shown as such.
 
 ## Routes and review aids
 

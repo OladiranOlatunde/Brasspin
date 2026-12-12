@@ -48,7 +48,10 @@ describe("sample offers", () => {
         deliverableType: offer.deliverableType,
         flatPayCents: offer.payCents,
         slots: offer.slotsTotal,
-        deliverables: offer.deliverables.map((row, index) => ({ id: String(index), ...row })),
+        deliverables: offer.deliverables.map((row, index) => {
+          if (row.dueDate === undefined) throw new Error(`Mock offer ${offer.slug} is missing a due date.`);
+          return { id: String(index), format: row.format, quantity: row.quantity, dueDate: row.dueDate };
+        }),
         usageRights: offer.usageRights,
         audienceProblem: offer.audienceProblem,
         mustShow: offer.mustShow,

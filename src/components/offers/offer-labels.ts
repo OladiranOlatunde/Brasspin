@@ -17,6 +17,7 @@ export function usageRightsLabel(rights: UsageRights): string {
 }
 
 export function deliverableLine(row: OfferDeliverable): string {
+  if (!row.dueDate) return fillCopy(OFFERS_COPY["of.deliverable.line.noDate"], { quantity: row.quantity, format: row.format });
   return fillCopy(OFFERS_COPY["of.deliverable.line"], {
     quantity: row.quantity,
     format: row.format,

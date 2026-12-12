@@ -1,6 +1,6 @@
 import { apiCall, errorCodeOf, errorFieldsOf, newIdempotencyKey, type Send } from "@/components/api/api-call";
 import { dealHref } from "./invite-contract";
-import type { AcceptActions, AcceptResult, DeclineResult, ProfileField, ProfileInput } from "./invite-types";
+import type { AcceptActions, AcceptResult, DeclineResult, ProfileField, ProfileInput, SignInLinkResult } from "./invite-types";
 
 const PROFILE_FIELDS: readonly ProfileField[] = ["display_name", "adult_attested"];
 
@@ -35,6 +35,14 @@ export function createInviteActions(token: string, send?: Send): AcceptActions {
         if (named.length > 0) return { ok: false, reason: "needs_profile", fields: named };
       }
       return { ok: false, reason: "error" };
+    },
+
+    // No Idempotency-Key and no session: the token in the path is the credential, and the server bounds repeats itself.
+    // Any 2xx is the one answer the server gives; everything else is "try again", with no word about the invitation.
+    async requestSignInLink(): Promise<SignInLinkResult> {
+      const reply = await apiCall(`${base}/signin-link`, { method: "POST", body: {} }, send);
+      if (reply === "network") return { ok: false, reason: "network" };
+      return reply.status === 202 ? { ok: true } : { ok: false, reason: "error" };
     },
 
     async decline(): Promise<DeclineResult> {

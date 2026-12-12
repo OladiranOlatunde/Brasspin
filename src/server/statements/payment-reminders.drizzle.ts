@@ -4,7 +4,7 @@ import type { PaymentReminderRepository, PaymentStageChange } from "@/server/sta
 
 // The only module with the SQL of the payment reminder and overdue steps. One statement each. The
 // notice key (`E-17:deal:<id>:v<version>:<stage>`) is the natural key: every other write is inserted
-// from the notice rows that were really new, so a repeat, or a tick running at the same time (it waits
+// from the notice rows that were really new, and a deal that already has its notice for this version and stage is left out before the batch limit, so a backlog drains, so a repeat, or a tick running at the same time (it waits
 // on the unique key, or skips the locked deal), writes nothing. A deal that has left statement_issued
 // is not selected, and the row lock makes a concurrent mark-paid either finish first or wait.
 
@@ -23,6 +23,10 @@ export function createDrizzlePaymentReminderRepository(db: Database): PaymentRem
             select id, version, issued_at from settlements where deal_id = d.id order by version desc limit 1
           ) s on true
           where d.status = ${change.dealStatus} and s.issued_at <= ${change.issuedBefore.toISOString()}::timestamptz
+            and not exists (
+              select 1 from notifications_outbox o
+              where o.idempotency_key = 'E-17:deal:' || d.id::text || ':v' || s.version::text || ':' || ${change.stage}::text
+            )
           order by s.issued_at, d.id
           limit ${change.limit}
           for update of d skip locked

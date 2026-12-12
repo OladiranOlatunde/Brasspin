@@ -83,10 +83,13 @@ const RULING_TABLES = ["rate_limit_counters", "idempotency_keys"];
 // Invite-first deals (ADR-038, founder decision 1 of 5 Dec).
 const INVITE_TABLES = ["deal_invites", "invite_suppressions", "passes"];
 
+// Event ingest (PRD 10.6 ingest, ruling 3): the per-startup rate window and founder-visible dropped count.
+const INGEST_TABLES = ["ingest_rate_windows"];
+
 describe("schema shape", () => {
-  it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 2 tables R15 adds and the 2 invite tables and the passes table", () => {
+  it("defines exactly the 32 PRD tables, the 3 Auth.js adapter tables and the 2 tables R15 adds and the 2 invite tables and the passes table and the ingest rate table", () => {
     expect(configs.map((config) => config.name).sort()).toEqual(
-      [...EXPECTED_TABLES, ...ADAPTER_TABLES, ...RULING_TABLES, ...INVITE_TABLES].sort(),
+      [...EXPECTED_TABLES, ...ADAPTER_TABLES, ...RULING_TABLES, ...INVITE_TABLES, ...INGEST_TABLES].sort(),
     );
   });
 

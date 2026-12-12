@@ -69,8 +69,17 @@ export const notificationsOutbox = pgTable(
     attempts: smallint("attempts").notNull().default(0),
     sentAt: tstz("sent_at"),
     providerMessageId: text("provider_message_id"),
+    // Why the last attempt failed, or why a row was suppressed: a short code such as `unknown_kind`.
+    // Never an error message, an address or a token (checked below).
+    failureClass: text("failure_class"),
   },
-  (t) => [check("notifications_outbox_status_check", inList(t.status, OUTBOX_STATUSES))],
+  (t) => [
+    check("notifications_outbox_status_check", inList(t.status, OUTBOX_STATUSES)),
+    check("notifications_outbox_failure_class_check", sql`${t.failureClass} is null or ${t.failureClass} ~ '^[a-z][a-z0-9_]{0,39}$'`),
+    // The sender's two queries: the next due queued row, and today's sends (the daily cap).
+    index("notifications_outbox_due_idx").on(t.sendAfter).where(sql`${t.status} = 'queued'`),
+    index("notifications_outbox_sent_at_idx").on(t.sentAt).where(sql`${t.status} = 'sent'`),
+  ],
 );
 
 export const webhookEvents = pgTable(

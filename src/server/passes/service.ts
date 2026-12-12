@@ -1,11 +1,11 @@
-import { PASS_PENDING_EXPIRY_DAYS, PASS_SEAT_HOLD_MINUTES } from "@/config/constants";
+import { COMP_PASS_MAX, PASS_PENDING_EXPIRY_DAYS, PASS_SEAT_HOLD_MINUTES } from "@/config/constants";
 import type { DealStatus, PassKind } from "@/server/domain/enums";
 import { transitionOffer } from "@/server/domain/states";
 import type { ApiErrorCode } from "@/server/http/error-response";
 import { CheckoutError, type CheckoutClient } from "@/server/passes/checkout-client";
 import { parsePassEvent } from "@/server/passes/events";
 import { addMonthsUtc, PASS_CONFIG, passOptions, priceOf, type PassConfig } from "@/server/passes/pricing";
-import type { PassRepository, PassRow } from "@/server/passes/repository";
+import type { DealCap, PassRepository, PassRow } from "@/server/passes/repository";
 
 // Passes (ADR-035, founder-approved): buying one, receiving the payment webhook, and answering "may
 // this startup create a deal here?". No provider name appears in any message a person can read.
@@ -161,7 +161,9 @@ export function createPassService(deps: PassDeps) {
       endsAt: annual ? addMonthsUtc(now, config.annualMonths) : null,
       reason,
       requestId: input.requestId,
+      maxComp: COMP_PASS_MAX,
     });
+    if (outcome === "comp_cap_reached") return fail("state_conflict", `No more than ${COMP_PASS_MAX} passes can be given for nothing.`, { reason: "comp_cap_reached" });
     if (outcome === "seats_taken" || outcome === "seat_race") return fail("state_conflict", "All Founding Annual Pass seats are taken.", { reason: "seats_taken" });
     if (outcome === "already_open") return fail("state_conflict", "This startup already has a Founding Annual Pass in progress or active.", { reason: "pass_already_open" });
     const row = await repo.findPass(id);
@@ -209,6 +211,20 @@ export function createPassService(deps: PassDeps) {
       return ok(true);
     }
     return paymentRequired("This offer needs an active pass to start new deals.", "no_pass");
+  }
+
+  // The annual deal limit as a value, for the writer to enforce inside its own transaction (checkDeal alone is a
+  // read that two simultaneous requests can both pass). Null: no annual pass, so no deal count to guard.
+  async function dealCap(startupId: string, offerId: string): Promise<DealCap | null> {
+    const snapshot = await repo.entitlement(startupId, offerId, deps.now());
+    if (!snapshot.annual) return null;
+    return {
+      startupId,
+      from: snapshot.annual.startsAt ?? snapshot.annual.createdAt,
+      to: snapshot.annual.endsAt ?? deps.now(),
+      limit: snapshot.annual.dealLimit ?? config.annualMaxDeals,
+      freeingStatuses: SLOT_FREEING_DEAL_STATUSES,
+    };
   }
 
   // The payment webhook. The route has already verified the signature and the timestamp.
@@ -292,7 +308,7 @@ export function createPassService(deps: PassDeps) {
     });
   }
 
-  return { seats, startCheckout, listPasses, getPass, grantComp, checkPublish, checkDeal, handleWebhook, reconcile, publishUnderPass };
+  return { seats, startCheckout, listPasses, getPass, grantComp, checkPublish, checkDeal, dealCap, handleWebhook, reconcile, publishUnderPass };
 }
 
 export type PassService = ReturnType<typeof createPassService>;

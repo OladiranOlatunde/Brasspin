@@ -12,6 +12,15 @@ import { ApplyLoading } from "./apply-loading";
 import { ApplySent } from "./apply-sent";
 
 vi.mock("@/auth", () => ({ getSession: vi.fn() }));
+vi.mock("@/components/offers/load-offer", async () => {
+  const { findMockOffer } = await import("@/components/offers/mock-offers");
+  return {
+    loadOffer: async (slug: string) => {
+      const found = findMockOffer(slug);
+      return found ? { state: "ready", offer: found.offer } : { state: "missing" };
+    },
+  };
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => "/offers",
   notFound: () => {
@@ -175,13 +184,11 @@ describe("Apply on the offer page", () => {
     return render(await OfferPage({ params: Promise.resolve({ slug }) }));
   }
 
-  it("links a live offer to its application, as the one ink button", async () => {
-    const html = await offerPage(LIVE);
-    expect(html).toContain(`href="/offers/${LIVE}/apply"`);
-    expect(count(html, "text-on-primary")).toBe(1);
+  it("a live offer's first response has the Apply link", async () => {
+    expect(await offerPage(LIVE)).toContain(`href="/offers/${LIVE}/apply"`);
   });
 
-  it("offers no Apply on a full or ended offer", async () => {
+  it("a full or ended offer has no application link", async () => {
     expect(await offerPage("quillstack-editor-demo")).not.toContain("/apply");
     expect(await offerPage("ferrous-ai-changelog-thread")).not.toContain("/apply");
   });

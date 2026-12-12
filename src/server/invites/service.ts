@@ -8,6 +8,7 @@ import {
 import type { AcceptInviteInput, CreateInviteInput } from "@/server/domain/invite-input";
 import { issuesToDetails, type ValidationDetail } from "@/server/domain/offer-input";
 import { DEAL_INITIAL_STATE, transitionOffer } from "@/server/domain/states";
+import { unverifiedSourceIssues } from "@/server/domain/settlement/verified-source";
 import { termsSchema, validateOfferTerms } from "@/server/domain/terms";
 import { freezeTerms } from "@/server/domain/terms-hash";
 import type { ApiErrorCode } from "@/server/http/error-response";
@@ -43,7 +44,7 @@ export type InviteServiceDeps = {
   randomSuffix: () => string;
   // Passes (ADR-035): a new invite is a deal about to be created, so the founder needs an entitlement
   // now. Checked here, never at accept, so a creator is not penalised for a pass that lapsed.
-  passes?: Pick<PassService, "checkDeal">;
+  passes?: Pick<PassService, "checkDeal"> & Partial<Pick<PassService, "dealCap">>;
 };
 
 export type InviteView = {
@@ -172,7 +173,10 @@ export function createInviteService(deps: InviteServiceDeps) {
     const parsed = termsSchema.safeParse(offer.terms);
     if (!parsed.success) return fail("validation_error", "The offer's terms are not valid.", issuesToDetails(parsed.error));
     const issues = validateOfferTerms({ terms: parsed.data, deliverableType: offer.deliverableType, commercialSource: offer.commercialSource });
-    if (issues.length > 0) return fail("validation_error", issues[0]?.message ?? "The terms are not valid.", issues);
+    // Founder ruling (8 Dec 2026, OQ-S4): do not invite a creator onto terms that pay on a metric with no
+    // verified source. Listed first so the stable rule is always in the answer.
+    const blocked = [...unverifiedSourceIssues(parsed.data), ...issues];
+    if (blocked.length > 0) return fail("validation_error", blocked[0]?.message ?? "The terms are not valid.", blocked);
 
     if (offer.usesPromoCodes && input.promo_code === null) {
       return invalid("promo_code", "required", "Enter the promo code you created for this creator.");
@@ -210,6 +214,7 @@ export function createInviteService(deps: InviteServiceDeps) {
       founderNote: input.note,
       now,
       maxPending: INVITE_MAX_PENDING_PER_OFFER,
+      dealCap: deps.passes?.dealCap ? await deps.passes.dealCap(offer.startupId, offer.offerId) : null,
       // The email lane sends this. The token travels to it sealed (AES-256-GCM, see token.ts); the sender
       // opens it, sends, and blanks the payload. Expiry and revoke blank it too.
       outbox: {
@@ -220,6 +225,11 @@ export function createInviteService(deps: InviteServiceDeps) {
       },
       audit: { actorUserId: userId, actorKind: "user", action: "invite.create", requestId },
     });
+    if (outcome === "deals_used") {
+      // Lost the race for the last deal. The winner has committed, so the pass check now gives the 402 with its options.
+      const entitled = deps.passes ? await deps.passes.checkDeal({ startupId: offer.startupId, offerId: offer.offerId, slotsTotal: offer.slotsTotal, slotsFilled: offer.slotsFilled }) : null;
+      return entitled && !entitled.ok ? entitled : fail("state_conflict", "This pass's deals are used.", undefined, { allowed: [] });
+    }
     if (outcome === "cap_reached") {
       return fail("state_conflict", `This offer already has ${INVITE_MAX_PENDING_PER_OFFER} pending invitations. Revoke one or wait for a reply.`, undefined, { allowed: ["revoke"] });
     }
@@ -438,6 +448,15 @@ export function createInviteService(deps: InviteServiceDeps) {
     }
     if (invite.slotsTotal === null || invite.slotsFilled >= invite.slotsTotal) {
       return fail("state_conflict", "All spots are filled.", undefined, { allowed: [] });
+    }
+
+    // Founder ruling (8 Dec 2026, OQ-S4): the frozen terms cannot become a deal while they pay on a metric
+    // with no verified source. After the replay branch above, so a deal already accepted is untouched.
+    // Before ensureCreator, so a refusal leaves no creator profile behind.
+    const frozen = termsSchema.safeParse(invite.termsSnapshot);
+    if (frozen.success) {
+      const unverified = unverifiedSourceIssues(frozen.data);
+      if (unverified.length > 0) return fail("validation_error", unverified[0]?.message ?? "The terms use an unverified metric.", unverified);
     }
 
     const creator = await ensureCreator(userId, input, requestId);

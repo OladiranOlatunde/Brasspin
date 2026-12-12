@@ -110,6 +110,15 @@ describe("payment reminder (7 days)", () => {
     expect(await auditsOf(dealId)).toHaveLength(1);
   });
 
+  it("a backlog larger than the batch limit drains over successive ticks (deals that already have their notice are left out before the limit)", async () => {
+    const deals = [await seedDeal(10 * DAY), await seedDeal(9 * DAY), await seedDeal(8 * DAY)];
+    const small = { ...input(), limit: 2 };
+    expect(await reminders().run("reminder", "statement_issued", small)).toBe(2);
+    expect(await reminders().run("reminder", "statement_issued", small)).toBe(1);
+    expect(await reminders().run("reminder", "statement_issued", small)).toBe(0);
+    for (const { dealId } of deals) expect(await noticesOf(dealId)).toHaveLength(1);
+  });
+
   it("a deal that has been marked paid or moved on gets nothing", async () => {
     const paid = await seedDeal(10 * DAY, "paid_marked");
     expect(await reminders().run("reminder", "statement_issued", input())).toBe(0);
@@ -134,6 +143,15 @@ describe("payment overdue (14 days)", () => {
     expect(notice).toMatchObject({ idempotency_key: `E-17:deal:${dealId}:v1:overdue`, to_email: FOUNDER_EMAIL, template: "E-17" });
     expect(notice.payload).toEqual({ deal_id: dealId, settlement_id: settlementId, version: 1, stage: "overdue" });
     expect(await auditsOf(dealId)).toEqual([{ action: "payment.overdue", actor_kind: "system", after: { stage: "overdue" } }]);
+  });
+
+  it("an overdue backlog larger than the batch limit drains over successive ticks", async () => {
+    const deals = [await seedDeal(20 * DAY), await seedDeal(19 * DAY), await seedDeal(18 * DAY)];
+    const small = { ...input(), limit: 2 };
+    expect(await reminders().run("overdue", "statement_issued", small)).toBe(2);
+    expect(await reminders().run("overdue", "statement_issued", small)).toBe(1);
+    expect(await reminders().run("overdue", "statement_issued", small)).toBe(0);
+    for (const { dealId } of deals) expect(await eventsOf(dealId)).toHaveLength(1);
   });
 
   it("boundary: 13d23h gets nothing, 14d gets the event", async () => {

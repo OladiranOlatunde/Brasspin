@@ -1,0 +1,2 @@
+# Staging performance
+Use a dedicated staging redirect fixture. Run k6 with BASE_URL and TRY_CODE set; never target production without approval. Inspect p95, redirect status and cookie rate. Run Lighthouse CI externally with lighthouserc.json against the running local or staging app; add a real offer and link-page URL. LCP budget 2 seconds. Accessibility score is only a smoke check, not WCAG proof. Needs another lane: CI integration and tool installation; no package changes. Neither tool executed here.

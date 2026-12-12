@@ -428,6 +428,59 @@ describe("publishOffer", () => {
     expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toMatchObject({ ok: false, code: "validation_error" });
   });
 
+  describe("a metric with no verified source cannot be published (founder ruling 8 Dec 2026, OQ-S4)", () => {
+    const withLadder = (key: "customers" | "revenue" | "views" | "conversions") => {
+      const ladders = {
+        customers: { customers: { tiers: [{ threshold: 5, amountCents: 5000 }] } },
+        revenue: { revenue: { tiers: [{ threshold: 100000, amountCents: 5000 }] } },
+        views: { views: { mode: "best_deliverable_only", minViewsGate: 0, tiers: [{ thresholdViews: 1000, amountCents: 5000 }] } },
+        conversions: { conversions: { event: "signup", perConversionCents: 500, maxPaidConversions: 10 } },
+      } as const;
+      return { currency: "USD", deliverablesTotal: 5, baseCents: 50000, totalCapCents: 100000, bonus: { capCents: 50000, ...ladders[key] } };
+    };
+
+    for (const metric of ["customers", "revenue"] as const) {
+      for (const commercialSource of [null, "stripe"]) {
+        it(`refuses a ${metric} ladder (source ${commercialSource ?? "none"}) with a stable rule, and changes nothing`, async () => {
+          const { repo, service } = setup();
+          repo.addOffer(draft({ terms: withLadder(metric), commercialSource }));
+          const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
+          expect(result).toMatchObject({ ok: false, code: "validation_error" });
+          if (!result.ok) {
+            expect(result.details).toEqual(
+              expect.arrayContaining([expect.objectContaining({ field: `terms.bonus.${metric}`, rule: "unverified_metric_source" })]),
+            );
+            expect(result.message).not.toMatch(/\$|\d/);
+          }
+          expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
+          expect(repo.audit).toHaveLength(0);
+        });
+      }
+    }
+
+    it("names every blocked metric when both are present", async () => {
+      const { repo, service } = setup();
+      const terms = withLadder("customers");
+      repo.addOffer(draft({ terms: { ...terms, bonus: { ...terms.bonus, ...withLadder("revenue").bonus } }, commercialSource: "stripe" }));
+      const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
+      if (result.ok) throw new Error("expected a refusal");
+      expect((result.details as { field: string }[]).map((d) => d.field)).toEqual(["terms.bonus.customers", "terms.bonus.revenue"]);
+    });
+
+    it("publishes a views ladder (the platform measures views itself)", async () => {
+      const { repo, service } = setup();
+      repo.addOffer(draft({ terms: withLadder("views") }));
+      expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toMatchObject({ ok: true });
+    });
+
+    it("publishes a conversion ladder once the pixel is verified", async () => {
+      const { repo, service } = setup();
+      repo.addOffer(draft({ terms: withLadder("conversions") }));
+      repo.verifiedPixels.add(STARTUP_A);
+      expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toMatchObject({ ok: true });
+    });
+  });
+
   describe("a conversion bonus needs a verified pixel (PRD 10.5.1 guard)", () => {
     const withConversions = {
       currency: "USD",

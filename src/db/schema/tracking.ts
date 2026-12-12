@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   unique,
   uniqueIndex,
@@ -107,6 +108,24 @@ export const conversionEvents = pgTable(
       .where(sql`${t.clickToken} is not null`),
     check("conversion_events_type_check", inList(t.eventType, CONVERSION_EVENT_TYPES)),
     check("conversion_events_source_check", inList(t.source, CONVERSION_SOURCES)),
+  ],
+);
+
+// Ingest rate limit (ruling 3: 600 per minute per startup) and the founder-visible dropped count. One row per
+// startup per fixed one-minute window. Events over the limit are not stored; they are only counted here.
+export const ingestRateWindows = pgTable(
+  "ingest_rate_windows",
+  {
+    startupId: uuid("startup_id")
+      .notNull()
+      .references(() => startups.id),
+    windowStart: tstz("window_start").notNull(),
+    acceptedCount: integer("accepted_count").notNull().default(0),
+    droppedCount: integer("dropped_count").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.startupId, t.windowStart] }),
+    check("ingest_rate_windows_counts_check", sql`${t.acceptedCount} >= 0 and ${t.droppedCount} >= 0`),
   ],
 );
 

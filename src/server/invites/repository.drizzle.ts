@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { creators, dealInvites, deals, offers, startups, users } from "@/db/schema";
 import { uniqueViolationOf } from "@/server/offers/repository.drizzle";
+import { dealCapHasRoom } from "@/server/passes/repository.drizzle";
 import type {
   AcceptInvite,
   InviteOffer,
@@ -120,12 +121,16 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
       return row ? { dealId: String(row.id) } : null;
     },
 
-    async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate"> {
+    async createInvite(invite: NewInvite): Promise<"created" | "cap_reached" | "duplicate" | "deals_used"> {
+      // With an annual pass the deal limit is checked inside the same transaction as the insert, under a per-startup
+      // lock, so simultaneous invites at the limit cannot all pass (ADR-039). Without a cap it is skipped.
+      const cap = invite.dealCap;
       try {
         // One transaction per offer at a time: the lock is taken first and held to commit, so the cap check
         // below reads every invite a previous holder committed. Keyed on the offer id only, so other offers
         // never wait. The first argument of hashtextextended is the offer id as text; the seed is fixed.
         const inserted = await db.transaction(async (tx) => {
+          if (cap !== null && !(await dealCapHasRoom(tx, cap))) return "deals_used" as const;
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${invite.offerId}::text, 0))`);
           const result = await tx.execute(sql`
           with made as (
@@ -156,9 +161,9 @@ export function createDrizzleInviteRepository(db: Database): InviteRepository {
           )
           select id from made
         `);
-          return rowsOf(result).length > 0;
+          return rowsOf(result).length > 0 ? ("created" as const) : ("cap_reached" as const);
         });
-        return inserted ? "created" : "cap_reached";
+        return inserted;
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (violation?.constraint.includes("pending_address")) return "duplicate";

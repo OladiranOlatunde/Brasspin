@@ -21,3 +21,11 @@ No migration: `reliability_events`, `notifications_outbox` and `audit_log` alrea
 - The email sender must map `E-17` and vary on `stage`.
 - The mark-paid endpoint (slice 6) should lock or update the deal row; the step's row lock then makes the two serialise. Not verified here because slice 6 is not merged.
 - Verification results are in the PR description.
+
+## 12 December follow-up: batch backlog (automated review finding, verified)
+
+`due` took the oldest `limit` eligible deals without excluding deals that already had their notice for the current statement version and stage. With more unpaid deals than `TICK_BATCH_SIZE` (200), every tick would select the same oldest deals, the inserts would hit `on conflict do nothing`, and newer deals would never get a reminder or overdue event. `due` now leaves out deals whose notice key (`E-17:deal:<id>:v<version>:<stage>`) already exists, before ordering and limiting.
+
+- Regression tests (real Postgres): "a backlog larger than the batch limit drains over successive ticks" (reminder) and "an overdue backlog larger than the batch limit drains over successive ticks" (overdue), 3 deals with limit 2 give 2, then 1, then 0 and every deal ends with exactly one notice or event. Without the fix: 2 failed, 9 passed. With the fix: 11 of 11.
+- Merged `main` (which now has #176 `start_measuring`); the tick has 16 steps, assertions reset to 16.
+- Ran: `pnpm lint` exit 0, `pnpm typecheck` exit 0, `pnpm test` with Postgres 16 on port 5433: 225 files passed, 1 skipped; 8987 passed, 6 expected fail, 114 todo.

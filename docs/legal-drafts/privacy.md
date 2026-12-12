@@ -16,7 +16,7 @@ We promise not to sell your data. This page says what Brasspin collects, why, wh
 
 **Email.** We send sign-in links, invitations, deal notices and reminders. We keep a record of what was sent.
 
-**Logs and safety.** We keep short-lived technical logs and rate-limit counters (a hash of your address, not the address) to keep the Service working and block abuse.
+**Logs and safety.** Our hosting provider keeps technical logs, and we keep rate-limit counters (a hash of your address, not the address) to keep the Service working and block abuse.
 
 ## Who can see it
 
@@ -32,7 +32,7 @@ Email hello@Brasspin.co to see, correct, export or delete your data. We answer w
 
 ## Security
 
-Connections are encrypted. Passwords are not used; sign-in is by emailed link. Secrets are encrypted at rest. No system is perfectly safe; if we learn your data was exposed we will tell you.
+Connections are encrypted. We do not use passwords; you sign in with a link we email you. The signing keys founders use for tracking events are stored encrypted. No system is perfectly safe; if we learn your data was exposed we will tell you.
 
 ## Where data is kept
 

@@ -80,11 +80,6 @@ describe("launch copy documents", () => {
 // The legal entity name is a founder-mandated fact in these files, so the product-name rule is not applied here.
 describe("legal drafts: no money-holding words, no exclamation marks, no banned hype words", () => {
   const legal = readdirSync(join(ROOT, "docs/legal-drafts")).filter((f) => f.endsWith(".md"));
-  // Pinned instead of excused; remove the entry when the file is fixed (the check below fails if it is already clean).
-  const KNOWN_LEGAL: Record<string, string> = {
-    "pass-terms-draft.md": 'line 50 is a drafting note that quotes the banned words "lifetime" and "best value"; it must come out before the page is published',
-  };
-
   it("finds the drafts", () => expect(legal.length).toBeGreaterThanOrEqual(7));
 
   it.each(legal)("%s: never uses the money-holding words and has no exclamation mark", (file) => {
@@ -93,16 +88,8 @@ describe("legal drafts: no money-holding words, no exclamation marks, no banned 
     expect(text).not.toContain("!");
   });
 
-  it.each(legal.filter((f) => !(f in KNOWN_LEGAL)))("%s: no banned hype word", (file) => {
+  it.each(legal)("%s: no banned hype word", (file) => {
     expect(findBannedWords(readFileSync(join(ROOT, "docs/legal-drafts", file), "utf8"))).toEqual([]);
-  });
-
-  it.fails.each(legal.filter((f) => f in KNOWN_LEGAL))("KNOWN DEFECT %s", (file) => {
-    expect(findBannedWords(readFileSync(join(ROOT, "docs/legal-drafts", file), "utf8"))).toEqual([]);
-  });
-
-  it("every known legal defect still names a real file", () => {
-    for (const file of Object.keys(KNOWN_LEGAL)) expect(legal, `${file} is gone`).toContain(file);
   });
 });
 

@@ -42,7 +42,7 @@ We can change or end any part of the Service. We will not change the price of a 
 ## Uptime and security
 
 1. The Service is provided "as is" and "as available". We take uptime seriously but make no uptime promise and offer no service-level agreement.
-2. We protect your data with encryption in transit and access controls. We access your data only to help you when you ask, to fix errors, to keep the Service safe, and where the law requires. See our [Privacy policy](privacy.md).
+2. Connections to the Service are encrypted, and we limit who can access your data. We access your data only to help you when you ask, to fix errors, to keep the Service safe, and where the law requires. See our [Privacy policy](privacy.md).
 
 ## Content and ownership
 
@@ -53,7 +53,7 @@ We can change or end any part of the Service. We will not change the price of a 
 
 ## Features and bugs
 
-We design Brasspin with care but cannot promise it suits every need or is free of bugs. We fix security and money-record bugs first.
+We design Brasspin with care but cannot promise it suits every need or is free of bugs. 
 
 ## Liability
 

@@ -29,7 +29,37 @@ const rowsOf = (result: unknown): Record<string, unknown>[] =>
 const iso = (value: Date) => value.toISOString();
 const isoOrNull = (value: Date | null) => (value === null ? null : value.toISOString());
 
-const toRow = (r: typeof passes.$inferSelect): PassRow => ({
+type Executor = Pick<Database, "execute">;
+
+// Deals held under an annual pass: the startup's deals made in the pass window that have not given their slot back,
+// plus its invites that wait for an answer (each will become a deal). Shared by the pre-check and the locked check.
+export async function countAnnualDealsOn(
+  executor: Executor,
+  { startupId, from, to, freeingStatuses }: { startupId: string; from: Date; to: Date; freeingStatuses: readonly string[] },
+): Promise<number> {
+  const result = await executor.execute(sql`
+    select
+      (select count(*) from deals
+        where startup_id = ${startupId}::uuid and created_at >= ${iso(from)}::timestamptz and created_at <= ${iso(to)}::timestamptz
+          and status <> all(${sql.raw(`array[${freeingStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(",")}]::text[]`)}))
+      +
+      (select count(*) from deal_invites
+        where startup_id = ${startupId}::uuid and status = 'pending' and created_at >= ${iso(from)}::timestamptz) as n
+  `);
+  return Number(rowsOf(result)[0]?.n ?? 0);
+}
+
+// Inside a transaction: takes a per-startup transaction lock, then counts. Two simultaneous requests for the same
+// startup are serialised here, so the second sees the first one's committed invite and cannot pass the limit.
+export async function dealCapHasRoom(
+  tx: Executor,
+  cap: { startupId: string; from: Date; to: Date; limit: number; freeingStatuses: readonly string[] },
+): Promise<boolean> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"pass-deal-cap:" + cap.startupId}, 0))`);
+  return (await countAnnualDealsOn(tx, cap)) < cap.limit;
+}
+
+const toRow =(r: typeof passes.$inferSelect): PassRow => ({
   id: r.id,
   startupId: r.startupId,
   kind: r.kind as PassKind,
@@ -132,7 +162,13 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
     async grantComp(input: CompGrant): Promise<CompOutcome> {
       const annual = input.kind === "founding_annual";
       try {
-        const result = await db.execute(sql`
+        // One transaction under a lock, so simultaneous grants are counted one after the other and the cap holds.
+        // The count is of every pass ever given for nothing (amount 0), whatever its status today.
+        return await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('pass-comp-cap', 0))`);
+        const given = rowsOf(await tx.execute(sql`select count(*)::int as n from passes where amount_cents = 0`))[0]?.n;
+        if (Number(given ?? 0) >= input.maxComp) return "comp_cap_reached" as const;
+        const result = await tx.execute(sql`
           with seat as (
             select n from generate_series(1, ${input.seats ?? 0}::int) as n
             where ${annual}::boolean and not exists (select 1 from passes where founding_seat_number = n)
@@ -158,8 +194,9 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
           )
           select id from made
         `);
-        if (rowsOf(result).length > 0) return "granted";
-        return annual ? "seats_taken" : "granted";
+        if (rowsOf(result).length > 0) return "granted" as const;
+        return annual ? ("seats_taken" as const) : ("granted" as const);
+        });
       } catch (error) {
         const violation = uniqueViolationOf(error);
         if (!violation) throw error;
@@ -341,17 +378,8 @@ export function createDrizzlePassRepository(db: Database): PassRepository {
       };
     },
 
-    async countAnnualDeals({ startupId, from, to, freeingStatuses }): Promise<number> {
-      const result = await db.execute(sql`
-        select
-          (select count(*) from deals
-            where startup_id = ${startupId}::uuid and created_at >= ${iso(from)}::timestamptz and created_at <= ${iso(to)}::timestamptz
-              and status <> all(${sql.raw(`array[${freeingStatuses.map((s) => `'${s.replace(/'/g, "''")}'`).join(",")}]::text[]`)}))
-          +
-          (select count(*) from deal_invites
-            where startup_id = ${startupId}::uuid and status = 'pending' and created_at >= ${iso(from)}::timestamptz) as n
-      `);
-      return Number(rowsOf(result)[0]?.n ?? 0);
+    async countAnnualDeals(input): Promise<number> {
+      return countAnnualDealsOn(db, input);
     },
 
     // One statement: bind the Campaign Pass (if any) and publish the draft. The offer is only published

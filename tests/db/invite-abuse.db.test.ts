@@ -310,15 +310,47 @@ describe("dead tokens all look the same (expired, revoked, declined, accepted by
     expect(live.headers.get("set-cookie")).toBeNull();
   });
 
-  // handlers.ts says: "The token is a credential in the URL path: nothing may cache the answer or leak it by referrer."
-  // The not-open answer is built without those headers. Low impact (it says nothing and a token is never issued
-  // after it was looked up), but the stated rule is "nothing", so it is pinned.
-  it.fails("DEFECT (low): the not-open answer for a token URL is also no-store and no-referrer", async () => {
+  // The token is a credential in the URL path: every not-open answer is also no-store and no-referrer, and says the same thing.
+  it("every not-open outcome (unknown, malformed, expired, revoked, declined, accepted, suppressed) is 404 with no-store and no-referrer, and the same body", async () => {
     const { handlers } = build(app);
-    const dead = await handlers.view(request("/api/v1/invites/x", { method: "GET" }), newInviteToken());
-    expect(dead.status).toBe(404);
-    expect(dead.headers.get("cache-control") ?? "(missing)").toMatch(/no-store/);
-    expect(dead.headers.get("referrer-policy")).toBe("no-referrer");
+    const view = (token: string) => handlers.view(request(`/api/v1/invites/${token}`, { method: "GET" }), token);
+    const revoked = await invite("nh-revoked@example.com");
+    expect((await handlers.revoke(request(`/api/v1/offers/${revoked.offer}/invites/${revoked.id}/revoke`, { user: USER_A }), revoked.offer, revoked.id)).status).toBe(200);
+    const declined = await invite("nh-declined@example.com");
+    expect((await handlers.decline(request(`/api/v1/invites/${declined.token}/decline`), declined.token)).status).toBe(200);
+    const taken = await invite("nh-taken@example.com");
+    await addUser("88888888-8888-4888-8888-888888888803", "nh-taken@example.com");
+    expect((await handlers.accept(request(`/api/v1/invites/${taken.token}/accept`, { user: "88888888-8888-4888-8888-888888888803", body: ACCEPT }), taken.token)).status).toBe(201);
+    const suppressed = await invite("nh-suppressed@example.com");
+    expect((await handlers.stop(request(`/api/v1/invites/${suppressed.token}/stop`), suppressed.token)).status).toBe(200);
+    expect(await count("select count(*)::int n from invite_suppressions s join deal_invites d on d.invitee_email_hash=s.email_hash where d.id=$1", [suppressed.id])).toBe(1);
+    const lapsing = await invite("nh-expired@example.com");
+    const expiresAt = new Date((await rows("select expires_at from deal_invites where id=$1", [lapsing.id]))[0]!.expires_at as string);
+
+    const outcomes: Array<[string, Response]> = [
+      ["unknown", await view(newInviteToken())],
+      ["malformed", await view("x")],
+      ["revoked", await view(revoked.token)],
+      ["declined", await view(declined.token)],
+      ["accepted by someone else", await view(taken.token)],
+      ["suppressed", await view(suppressed.token)],
+    ];
+    const saved = clock;
+    try {
+      clock = new Date(expiresAt.getTime());
+      outcomes.push(["expired", await view(lapsing.token)]);
+    } finally {
+      clock = saved;
+    }
+    const reference = await shape(outcomes[0]![1].clone());
+    expect(reference.status).toBe(404);
+    for (const [name, response] of outcomes) {
+      expect(response.status, name).toBe(404);
+      expect(response.headers.get("cache-control") ?? "(missing)", name).toMatch(/no-store/);
+      expect(response.headers.get("referrer-policy"), name).toBe("no-referrer");
+      expect(response.headers.get("set-cookie"), name).toBeNull();
+      expect(await shape(response), name).toEqual(reference);
+    }
   });
 });
 

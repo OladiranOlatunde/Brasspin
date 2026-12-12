@@ -49,9 +49,14 @@ export type CompGrant = {
   endsAt: Date | null;
   reason: string;
   requestId: string;
+  // The most passes ever given for nothing (COMP_PASS_MAX).
+  maxComp: number;
 };
 
-export type CompOutcome = "granted" | "seats_taken" | "already_open" | "seat_race";
+// The annual deal limit as a value, for a writer that enforces it inside its own transaction.
+export type DealCap = { startupId: string; from: Date; to: Date; limit: number; freeingStatuses: readonly string[] };
+
+export type CompOutcome = "granted" | "comp_cap_reached" | "seats_taken" | "already_open" | "seat_race";
 
 export type NewPassOutcome = "created" | "seats_taken" | "already_open" | "seat_race";
 

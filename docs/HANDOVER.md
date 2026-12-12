@@ -192,6 +192,14 @@ Merge update: both handover entries reconciled after #75 merged; current main me
 - Checks: focused Vitest 3 files, 49 passed; full Vitest 88 files, 4327 passed, 16 expected-fail, 55 todo; direct ESLint passed; direct TypeScript reported 7 existing Backend nullability errors in applications code. `pnpm lint`, `pnpm typecheck`, and `pnpm test` each stopped during the wrapper's install step with `ERR_PNPM_IGNORED_BUILDS` for esbuild. No build run.
 - Needs another lane: Backend review endpoint and persistent decisions; server-side enforcement of the three-day deadline; read model for evidence submission time and screenshot evidence; statement computation must apply accepted creator-reported numbers and show the excluded `would add` amount.
 
+## frontend/wire-api (B6)
+
+- Creator browse list and offer detail fetch `/api/v1/offers` and `/api/v1/offers/{slug}` and map the current API response to the display model.
+- Other surfaces remain sample/local. Founder and creator deal lists, checkout, applications, auth, startup profile, and mutations are not wired here.
+- Needs another lane: Backend for startup/apply/mutation contracts; QA for API error and loading states. Full sample-data screen inventory remains in the PR report.
+- After merging current main, removed duplicate copy keys, made absent offer timing explicit, added offer metadata fallback, and made API loading/error/missing states include page headings. Updated server render tests to assert API loading states instead of stale mock data.
+- Checks after merge: direct ESLint passed; direct TypeScript passed; full Vitest 102 files, 4782 passed, 16 expected failures, 55 todo. `pnpm lint` stopped during install with `ERR_PNPM_IGNORED_BUILDS` for esbuild; direct lint was green. `pnpm typecheck` and `pnpm test` not rerun after merge due to the same install blocker. No build run.
+
 ## 5 Dec 2026: B7 security remainder (Claude Code, Backend Engineer)
 
 - **Permissions-Policy** added in `next.config.ts` (camera, microphone, geolocation, payment, usb, motion sensors, interest-cohort all off). The existing headers and the report-only CSP are unchanged.

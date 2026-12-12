@@ -16,7 +16,7 @@ export type UsageRights = (typeof USAGE_RIGHTS)[number];
 export type OfferDeliverable = {
   format: string;
   quantity: number;
-  dueDate: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD when provided by the API
 };
 
 export type OfferStatus = "live" | "full" | "ended";
@@ -41,6 +41,8 @@ export type OfferView = {
   audienceProblem: string;
   mustShow: string;
   mustAvoid: string;
-  paymentDays: number;
+  paymentDays?: number;
   status: OfferStatus;
 };
+
+export type OfferListItem = { offer: OfferView; publishedAt: string };
