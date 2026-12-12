@@ -1,3 +1,5 @@
+import { generateKeyPairSync, sign, verify } from "node:crypto";
+import { createCorrectionService } from "./correction.drizzle";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { offers, startups, users } from "@/db/schema";
 import { createTestDatabase, type Connection, type TestDatabase } from "@/db/db-harness.test-utils";
@@ -352,5 +354,57 @@ describe("statement run through the tick", () => {
     expect(counted(again)).toEqual({ step: "statement_run", status: "done", count: 0 });
     expect(await settlementsOf(dealId)).toHaveLength(1);
     expect(await noticesOf(dealId)).toHaveLength(2);
+  });
+});
+
+describe("OQ-59 integrity correction as bp_app", () => {
+  it("serializes corrections and creator answers without touching the payment or the single receipt", async () => {
+    const { dealId, deliverableIds } = await seedDeal({ terms: terms(true) });
+    await run().run("measuring", input());
+    const [first] = await settlementsOf(dealId);
+    await owner.client.query("update deals set status='completed' where id=$1", [dealId]);
+    await owner.client.query("insert into payment_confirmations (settlement_id, kind, amount_cents) values ($1, 'founder_marked_paid', $2), ($1, 'creator_acknowledged', null)", [first.id, first.total_cents]);
+    await owner.client.query("insert into receipts (deal_id, settlement_id, payload, content_hash) values ($1, $2, '{}', 'fixture')", [dealId, first.id]);
+    const link = id();
+    await owner.client.query("insert into tracking_links (id, deliverable_id, code, destination_url) values ($1, $2, $3, 'https://example.com')", [link, deliverableIds[0], link]);
+    await owner.client.query(
+      "insert into conversion_events (site_id, startup_id, link_id, event_id, event_type, occurred_at, received_at, source) values ('site', $1, $2, $3, 'signup', $4, $4, 'server')",
+      [makeStartup().id, link, dealId, new Date(POSTED_AT.getTime() + DAY)],
+    );
+    await owner.client.query("insert into integrity_flags (rule_code, severity, entity_type, entity_id, status) values ('IR-10', 'high', 'deal', $1, 'cleared')", [dealId]);
+
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const keys = {
+      sign: (message: string) => sign(null, Buffer.from(message), privateKey).toString("base64url"),
+      verify: (message: string, signature: string) => verify(null, Buffer.from(message), publicKey, Buffer.from(signature, "base64url")),
+    };
+    const service = createCorrectionService(app.db, keys);
+    const issue = { dealId, previousId: first.id, requestId: id(), body: { reason: "Flag cleared" } };
+    expect(await service.issue("user", issue)).toBe("forbidden");
+    await owner.client.query("insert into integrity_flags (rule_code, severity, entity_type, entity_id, status) values ('IR-11', 'high', 'deal', $1, 'open')", [dealId]);
+    expect(await service.issue("operator", issue)).toBe("conflict");
+    await owner.client.query("update integrity_flags set status='cleared' where entity_id=$1", [dealId]);
+    await expect(createCorrectionService(app.db, { ...keys, verify: () => false }).issue("operator", issue)).rejects.toThrow(/signature/);
+    expect(await settlementsOf(dealId)).toHaveLength(1);
+    expect(await service.issue("operator", issue)).toBe("issued");
+    expect(await service.issue("operator", issue)).toBe("conflict");
+    const versions = await settlementsOf(dealId);
+    expect(versions).toHaveLength(2);
+    const revised = versions.find((row) => row.version === 2);
+    expect(revised).toMatchObject({ total_cents: addCents(first.total_cents, 300), revision_reason: "IR-10, IR-11" });
+    const answer = { dealId, settlementId: revised.id, requestId: id() };
+    expect(await service.acknowledge(id(), answer)).toBe("not_found");
+    expect(await service.acknowledge(USER_A, answer)).toBe("forbidden");
+    expect(await service.acknowledge(CREATOR_USER, { ...answer, settlementId: first.id })).toBe("conflict");
+    expect(await service.acknowledge(CREATOR_USER, answer)).toBe("acknowledged");
+    expect(await service.acknowledge(CREATOR_USER, answer)).toBe("acknowledged");
+    const audits = await auditsOf(dealId);
+    const corrections = audits.filter((entry) => entry.action === "statement.integrity_correction");
+    expect(corrections).toHaveLength(1);
+    expect(corrections[0].after).toMatchObject({ reason: "Flag cleared", ruleCodes: ["IR-10", "IR-11"], settlementId: revised.id });
+    expect(audits.filter((entry) => entry.action === "statement.correction_acknowledged")).toHaveLength(1);
+    expect((await owner.client.query("select settlement_id from receipts where deal_id=$1", [dealId])).rows).toEqual([{ settlement_id: first.id }]);
+    expect((await owner.client.query("select settlement_id from payment_confirmations where settlement_id in ($1,$2)", [first.id, revised.id])).rows).toEqual([{ settlement_id: first.id }, { settlement_id: first.id }]);
+    expect((await dealState(dealId)).status).toBe("completed");
   });
 });
