@@ -12,6 +12,10 @@ export const APPLY_COPY = {
     "{startup} pays you {pay} for {deliverables}. {rights} They pay you directly, {days} days after the statement.", // unworded
   "ap.terms.paragraph.nopay":
     "{startup} asks for {deliverables}. {rights} They pay you directly, {days} days after the statement.", // unworded
+  "ap.terms.paragraph.noTiming":
+    "{startup} pays you {pay} for {deliverables}. {rights} They pay you directly. Payment timing isn't included in this offer data.", // unworded; API gap is shown rather than guessed
+  "ap.terms.paragraph.nopay.noTiming":
+    "{startup} asks for {deliverables}. {rights} Payment timing isn't included in this offer data.", // unworded
   "ap.terms.rights.none": "They don't get usage rights.", // unworded
   "ap.terms.rights.repost": "They can repost your content.", // unworded
   "ap.terms.rights.ads": "They can use your content in ads.", // unworded

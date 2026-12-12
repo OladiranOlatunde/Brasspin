@@ -46,16 +46,20 @@ export function EvidencePanel({ dealId, startupName, deliverable }: EvidencePane
           </p>
         </div>
       );
-    case "api_verified":
+    case "api_verified": {
+      // "Live on YouTube" needs a YouTube post with a live verdict. Any other post, or a YouTube post with no
+      // verdict, is reported by the creator. No view count is shown here: none is ever read from a platform.
+      const post = deliverable.posts[0];
+      const live = post?.platform === "youtube" && post.liveCheck?.status === "live" ? post.liveCheck : null;
       return (
         <div className="flex flex-col items-start gap-4">
           {back}
           {title}
-          <ViewsLine views={evidence.views} />
-          <EvidenceLabel kind="verified" />
-          <p className="max-w-prose text-body text-ink-soft">{copy["dv.ev.api_verified"]}</p>
+          {live ? <EvidenceLabel kind="live" checkedOn={live.checkedOn} /> : <EvidenceLabel kind="reported" />}
+          <p className="max-w-prose text-body text-ink-soft">{live ? copy["dv.ev.api_live"] : copy["dv.ev.api_unchecked"]}</p>
         </div>
       );
+    }
     case "api_retrying":
       return (
         <div className="flex flex-col items-start gap-4">

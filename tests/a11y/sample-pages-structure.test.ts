@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { auditDocument } from "../../e2e/helpers/audit-document";
 
 import MarketingLayout from "@/app/(marketing)/layout";
@@ -34,6 +34,15 @@ import CreatorProfilePage from "@/app/(app)/creator/profile/page";
  */
 
 vi.mock("@/auth", () => ({ getSession: vi.fn(async () => null) }));
+vi.mock("@/components/offers/load-offer", async () => {
+  const { findMockOffer } = await import("@/components/offers/mock-offers");
+  return {
+    loadOffer: async (slug: string) => {
+      const found = findMockOffer(slug);
+      return found ? { state: "ready", offer: found.offer } : { state: "missing" };
+    },
+  };
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => "/offers",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -82,20 +91,7 @@ const SCENARIOS = ["busy", "waiting", "quiet", "first"] as const;
 //   UX-A11Y-01: the not-found page has no h1.
 //   UX-A11Y-02: an empty-state or card title renders as h3 directly under the page h1 (WCAG 1.3.1 best practice).
 // Both come from shared components (EmptyState, Card), so one fix in the frontend lane clears every case.
-const HEADING_ORDER_CASES = [
-  "founder offers, first",
-  "founder deals, waiting",
-  "founder deals, first",
-  "founder results, busy",
-  "founder results, waiting",
-  "founder results, quiet",
-  "founder results, first",
-  "creator deals, first",
-  "creator earnings, busy",
-  "creator earnings, waiting",
-  "creator earnings, quiet",
-  "creator earnings, first",
-];
+const HEADING_ORDER_CASES: string[] = []; // UX-A11Y-02 fixed in the a11y pass; every case now runs as a normal test.
 const KNOWN_DEFECTS: Record<string, string> = {
   "offer not found": "UX-A11Y-01 no h1",
   ...Object.fromEntries(HEADING_ORDER_CASES.map((name) => [name, "UX-A11Y-02 h1 then h3"])),
@@ -121,6 +117,13 @@ const CASES: Case[] = [
 ];
 
 const OPTIONS = { requireLang: true, requireTitle: true, requireMain: true, requireViewport: false };
+
+// The board and apply pages are flag-gated (founder decision 2); audit them with the flags on.
+beforeAll(() => {
+  vi.stubEnv("BOARD_ENABLED", "true");
+  vi.stubEnv("APPLICATIONS_ENABLED", "true");
+});
+afterAll(() => vi.unstubAllEnvs());
 
 describe("sample pages: structural accessibility audit of the real server-rendered markup", () => {
   it.each(CASES.filter(([name]) => !(name in KNOWN_DEFECTS)))("%s has no structural violations", async (_name, build) => {

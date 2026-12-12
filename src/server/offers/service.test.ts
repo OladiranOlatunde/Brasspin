@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { FOUNDING_COHORT_SIZE, LISTING_DAYS, LISTING_PRICE_CENTS } from "@/config/constants";
 import { createOfferSchema } from "@/server/domain/offer-input";
 import {
   FakeOfferRepository,
@@ -10,6 +9,7 @@ import {
   makeOfferRow,
   makeStartup,
 } from "@/server/offers/fake-repository.test-utils";
+import { fakePasses } from "@/server/offers/fake-passes.test-utils";
 import { validCreateBody } from "@/server/offers/fixtures.test-utils";
 import { decodeCursor, encodeCursor } from "@/server/offers/cursor";
 import { allowedActions, createOfferService } from "@/server/offers/service";
@@ -18,18 +18,21 @@ import type { OfferRow } from "@/server/offers/repository";
 const NOW = new Date("2026-12-02T12:00:00.000Z");
 const OFFER_ID = "33333333-3333-4333-8333-333333333333";
 
-function setup() {
+function setup(boardEnabled?: () => boolean) {
   const repo = new FakeOfferRepository();
   repo.addStartup(makeStartup());
   let counter = 0;
   const suffixes = ["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff", "gggg"];
+  const { passes, state: passState } = fakePasses(repo);
   const service = createOfferService({
     repo,
+    passes,
     now: () => NOW,
     newId: () => `44444444-4444-4444-8444-${String(++counter).padStart(12, "0")}`,
     randomSuffix: () => suffixes[(counter + 100) % suffixes.length] ?? "zzzz",
+    boardEnabled,
   });
-  return { repo, service };
+  return { repo, service, passState };
 }
 
 const input = (change: Record<string, unknown> = {}) => createOfferSchema.parse({ ...validCreateBody(), ...change });
@@ -156,6 +159,23 @@ describe("createOffer", () => {
     const second = await service.createOffer(USER_A, input(), "req_2");
     if (!first.ok || !second.ok) throw new Error("expected success");
     expect(first.value.slug).not.toBe(second.value.slug);
+  });
+});
+
+describe("readOffer with the board off (BOARD_ENABLED)", () => {
+  it("a visitor and another signed-in user get 404 for a live offer; the owner still reads it", async () => {
+    const { repo, service } = setup(() => false);
+    repo.addOffer(draft({ status: "live" }));
+    expect(await service.readOffer(null, "make-videos-abcd")).toMatchObject({ ok: false, code: "not_found" });
+    expect(await service.readOffer(USER_B, "make-videos-abcd")).toMatchObject({ ok: false, code: "not_found" });
+    const own = await service.readOffer(USER_A, "make-videos-abcd");
+    expect(own.ok).toBe(true);
+  });
+
+  it("with the board on, a visitor reads a live offer as before", async () => {
+    const { repo, service } = setup(() => true);
+    repo.addOffer(draft({ status: "live" }));
+    expect((await service.readOffer(null, "make-videos-abcd")).ok).toBe(true);
   });
 });
 
@@ -329,19 +349,28 @@ describe("listOffers", () => {
 });
 
 describe("publishOffer", () => {
-  it("publishes a draft as live under a free founding slot, setting a 30-day listing", async () => {
+  it("publishes a draft as live under an active pass, with no listing clock and no free listing (ADR-035)", async () => {
     const { repo, service } = setup();
     repo.addOffer(draft());
     const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
-    expect(result).toEqual({ ok: true, value: { status: "live", founding_partner_number: 1 } });
+    expect(result).toEqual({ ok: true, value: { status: "live", founding_partner_number: null } });
 
     const stored = repo.offers.get(OFFER_ID);
     expect(stored?.status).toBe("live");
-    expect(stored?.isFoundingListing).toBe(true);
-    expect(stored?.listingStartsAt).toEqual(NOW);
-    expect(stored?.listingEndsAt).toEqual(new Date(NOW.getTime() + LISTING_DAYS * 86_400_000));
-    expect(LISTING_DAYS).toBe(30);
-    expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBe(1);
+    expect(stored?.isFoundingListing).toBe(false);
+    expect(stored?.listingStartsAt).toBeNull();
+    expect(stored?.listingEndsAt).toBeNull();
+    expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBeNull();
+  });
+
+  it("answers payment_required with no pass, leaves the draft alone and writes no audit row", async () => {
+    const { repo, service, passState } = setup();
+    passState.entitled = false;
+    repo.addOffer(draft());
+    const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
+    expect(result).toMatchObject({ ok: false, code: "payment_required", details: { reason: "no_pass" } });
+    expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
+    expect(repo.audit).toHaveLength(0);
   });
 
   it("refuses a draft whose required columns are still empty (R3), names them, and changes nothing", async () => {
@@ -378,68 +407,12 @@ describe("publishOffer", () => {
       action: "offer.transition",
       entityId: OFFER_ID,
       before: { status: "draft" },
-      after: { status: "live", is_founding_listing: true, founding_partner_number: 1 },
+      after: { status: "live", pass_id: null },
       requestId: "req_9",
     });
   });
 
-  it("numbers founders in order: the second startup is number 2", async () => {
-    const { repo, service } = setup();
-    repo.addStartup(makeStartup({ id: STARTUP_B, ownerUserId: USER_B, slug: "other" }));
-    repo.addOffer(draft());
-    repo.addOffer(draft({ id: "55555555-5555-4555-8555-555555555555", slug: "other-offer", startupId: STARTUP_B }));
-    expect(await service.publishOffer(USER_A, OFFER_ID, "r1")).toMatchObject({ value: { founding_partner_number: 1 } });
-    expect(await service.publishOffer(USER_B, "55555555-5555-4555-8555-555555555555", "r2")).toMatchObject({
-      value: { founding_partner_number: 2 },
-    });
-  });
-
-  it("asks for payment once the founding cohort is full, and changes nothing", async () => {
-    const { repo, service } = setup();
-    for (let i = 1; i <= FOUNDING_COHORT_SIZE; i += 1) {
-      repo.addStartup(
-        makeStartup({
-          id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
-          ownerUserId: `ffffffff-0000-4000-8000-${String(i).padStart(12, "0")}`,
-          slug: `founder-${i}`,
-          foundingPartnerNumber: i,
-        }),
-      );
-    }
-    repo.addOffer(draft());
-    const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
-    expect(result).toMatchObject({
-      ok: false,
-      code: "payment_required",
-      extra: { amount_cents: LISTING_PRICE_CENTS },
-    });
-    expect(LISTING_PRICE_CENTS).toBe(3900);
-    expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
-    expect(repo.startups.get(STARTUP_A)?.foundingPartnerNumber).toBeNull();
-    expect(repo.audit).toHaveLength(0);
-  });
-
-  it("charges for a second listing: the free one is the startup's first", async () => {
-    const { repo, service } = setup();
-    repo.addStartup(makeStartup({ foundingPartnerNumber: 4 }));
-    repo.addOffer(draft({ id: "66666666-6666-4666-8666-666666666666", slug: "first", status: "live", isFoundingListing: true }));
-    repo.addOffer(draft());
-    const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
-    expect(result).toMatchObject({ ok: false, code: "payment_required" });
-    expect(repo.offers.get(OFFER_ID)?.status).toBe("draft");
-  });
-
-  it("lets a startup that holds a number but never got its free listing use it", async () => {
-    const { repo, service } = setup();
-    repo.addStartup(makeStartup({ foundingPartnerNumber: 7 }));
-    repo.addOffer(draft());
-    expect(await service.publishOffer(USER_A, OFFER_ID, "req_9")).toEqual({
-      ok: true,
-      value: { status: "live", founding_partner_number: 7 },
-    });
-  });
-
-  it("does not use up a founding slot on an offer that is not valid", async () => {
+  it("does not bind a pass or touch a startup on an offer that is not valid", async () => {
     const { repo, service } = setup();
     repo.addOffer(draft({ terms: { currency: "USD", deliverablesTotal: 5, baseCents: 100, totalCapCents: 100000, bonus: { capCents: 0 } } }));
     const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
@@ -464,7 +437,7 @@ describe("publishOffer", () => {
       bonus: { capCents: 50000, conversions: { event: "signup", perConversionCents: 500, maxPaidConversions: 100 } },
     };
 
-    it("refuses without one, and spends no founding slot", async () => {
+    it("refuses without one, and changes nothing", async () => {
       const { repo, service } = setup();
       repo.addOffer(draft({ terms: withConversions }));
       const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
@@ -541,9 +514,9 @@ describe("publishOffer", () => {
     });
 
     it("answers 409 when the offer changes between the check and the write", async () => {
-      const { repo, service } = setup();
+      const { repo, service, passState } = setup();
       repo.addOffer(draft());
-      repo.loseNextPublish = true;
+      passState.loseNextPublish = true;
       const result = await service.publishOffer(USER_A, OFFER_ID, "req_9");
       // The fake closed the offer meanwhile; a closed offer has no actions left.
       expect(result).toMatchObject({ ok: false, code: "state_conflict", details: { allowed: [] } });

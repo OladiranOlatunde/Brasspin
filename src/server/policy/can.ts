@@ -17,6 +17,9 @@ export type OfferAction = "offer:create" | "offer:read" | "offer:publish";
 
 export type StartupAction = "startup:write";
 
+// Sending, listing, resending and revoking invites: the founder who owns the offer (ADR-038 2.10).
+export type InviteAction = "invite:manage";
+
 // Applying needs only the offer's owner, to keep a founder from applying to their own offer.
 export type ApplyResource = { offerOwnerUserId: string };
 
@@ -25,7 +28,14 @@ export type ApplicationResource = { offerOwnerUserId: string; applicantUserId: s
 
 export type ApplicationAction = "application:create" | "application:read" | "application:decide";
 
+// A deal as the policy sees it: the creator on it and the founder who owns the offer.
+export type DealResource = { creatorUserId: string; founderUserId: string };
+
+export type DealAction = "deal:read" | "deal:confirm" | "deal:mark_paid" | "deliverable:submit" | "deliverable:review";
+
 export function can(user: PolicyUser | null, action: "offer:create" | StartupAction): boolean;
+export function can(user: PolicyUser | null, action: InviteAction, resource: Pick<OfferResource, "ownerUserId">): boolean;
+export function can(user: PolicyUser | null, action: DealAction, resource: DealResource): boolean;
 export function can(user: PolicyUser | null, action: Exclude<OfferAction, "offer:create">, resource: OfferResource): boolean;
 export function can(user: PolicyUser | null, action: "application:create", resource: ApplyResource): boolean;
 export function can(
@@ -35,10 +45,45 @@ export function can(
 ): boolean;
 export function can(
   user: PolicyUser | null,
-  action: OfferAction | StartupAction | ApplicationAction,
-  resource?: OfferResource | ApplyResource | ApplicationResource,
+  action: OfferAction | StartupAction | ApplicationAction | DealAction | InviteAction,
+  resource?: OfferResource | ApplyResource | ApplicationResource | DealResource | Pick<OfferResource, "ownerUserId">,
 ): boolean {
   switch (action) {
+    case "invite:manage": {
+      if (user === null || !resource || !("ownerUserId" in resource)) return false;
+      return user.id === resource.ownerUserId;
+    }
+
+    case "deal:read": {
+      // PRD 10.10: a deal is read by its two parties.
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId || user.id === resource.founderUserId;
+    }
+
+    case "deliverable:submit": {
+      // The creator logs drafts and posts (PRD 10.6.2: "Creator").
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId;
+    }
+
+    case "deal:mark_paid": {
+      // The founder pays off-platform and says so (PRD 10.5.3: "founder marks paid").
+      if (user === null || !resource || !("founderUserId" in resource)) return false;
+      return user.id === resource.founderUserId;
+    }
+
+    case "deliverable:review": {
+      // The founder approves drafts and posts and asks for changes or a fix (PRD 10.6.2: "Founder").
+      if (user === null || !resource || !("founderUserId" in resource)) return false;
+      return user.id === resource.founderUserId;
+    }
+
+    case "deal:confirm": {
+      // R22 (ADR-023): only the creator confirms. The founder's agreement is the published offer.
+      if (user === null || !resource || !("creatorUserId" in resource)) return false;
+      return user.id === resource.creatorUserId;
+    }
+
     case "application:create": {
       // Any signed-in user may apply (US-04: the creator profile is created on the first
       // application), except to their own offer: a founder cannot hire themselves. The PRD does

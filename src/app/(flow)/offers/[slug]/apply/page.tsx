@@ -12,6 +12,10 @@ import { mockExistingApplication } from "@/components/flows/apply/mock-applicati
 import { findMockOffer, MOCK_OFFERS } from "@/components/offers/mock-offers";
 import { listBoard, NO_FILTERS } from "@/components/offers/offer-filters";
 import { EnvError, readAuthEnv } from "@/config/env";
+import { isFeatureEnabled } from "@/config/feature-flags";
+
+// APPLICATIONS_ENABLED is read per request.
+export const dynamic = "force-dynamic";
 
 type ApplyPageProps = {
   params: Promise<{ slug: string }>;
@@ -38,6 +42,7 @@ export async function generateMetadata({ params }: ApplyPageProps): Promise<Meta
 // S-10. With sign-in on, a visitor without a session goes to sign-in and comes back here (US-04).
 // With sign-in off, the form runs against sample data only.
 export default async function ApplyPage({ params }: ApplyPageProps) {
+  if (!isFeatureEnabled("applications")) notFound();
   const { slug } = await params;
   const item = findMockOffer(slug);
   if (!item) notFound();
@@ -48,6 +53,7 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
     redirect(`/sign-in?${query}`);
   }
 
+  const boardOpen = isFeatureEnabled("board");
   const existing = mockExistingApplication(offer.slug);
   const similar = listBoard(MOCK_OFFERS, NO_FILTERS)
     .map((other) => other.offer)
@@ -65,9 +71,9 @@ export default async function ApplyPage({ params }: ApplyPageProps) {
       {existing ? (
         <ApplyExisting startupName={offer.startupName} existing={existing} />
       ) : offer.status === "live" ? (
-        <ApplyFlow offer={offer} similar={similar} />
+        <ApplyFlow offer={offer} similar={similar} boardOpen={boardOpen} />
       ) : (
-        <ApplyClosed reason={offer.status === "full" ? "full" : "ended"} similar={similar} />
+        <ApplyClosed reason={offer.status === "full" ? "full" : "ended"} similar={similar} boardOpen={boardOpen} />
       )}
     </div>
   );

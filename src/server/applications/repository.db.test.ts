@@ -5,7 +5,7 @@ import { createDrizzleApplicationRepository } from "@/server/applications/reposi
 import type { AcceptChange } from "@/server/applications/repository";
 import { createApplicationService } from "@/server/applications/service";
 import type { ApplyInput } from "@/server/domain/application-input";
-import { hashTerms } from "@/server/domain/terms-hash";
+import { hashTerms, termsHashMatches } from "@/server/domain/terms-hash";
 import { makeOfferRow, makeStartup, USER_A, USER_B } from "@/server/offers/fake-repository.test-utils";
 import { UniqueViolation } from "@/server/offers/repository";
 
@@ -272,6 +272,7 @@ describe("accept, decline and the slot race (SQL as bp_app)", () => {
       startupId: makeStartup().id,
       termsSnapshot: terms,
       termsHash: hashTerms(terms as never),
+      canonVersion: 1,
       measurementDays: 14,
       attributionDays: 14,
       promoCode: null,
@@ -306,6 +307,14 @@ describe("accept, decline and the slot race (SQL as bp_app)", () => {
     );
     expect(state.rows[0]).toMatchObject({ slots_filled: 1, offer_status: "live", app_status: "accepted", deal_status: "awaiting_confirmation" });
     expect(state.rows[0].audits).toBeGreaterThanOrEqual(2);
+  });
+
+  it("stores canon_version with the terms hash, and the stored snapshot verifies under the stored version (OQ-62)", async () => {
+    const stored = await owner.client.query("select terms_snapshot, terms_hash, canon_version from deals where offer_id = $1 limit 1", [OFFER]);
+    const row = stored.rows[0];
+    expect(row.canon_version).toBe(1);
+    expect(termsHashMatches(row.terms_snapshot, row.terms_hash, row.canon_version)).toBe(true);
+    expect(termsHashMatches({ ...row.terms_snapshot, totalCapCents: 1 }, row.terms_hash, row.canon_version)).toBe(false);
   });
 
   it("a second accept of the same application changes nothing and returns the same deal", async () => {
