@@ -24,7 +24,7 @@ const iso = (date: Date) => date.toISOString();
 const dateOf = (value: unknown): Date | null => (value === null || value === undefined ? null : new Date(value as string | Date));
 const num = (value: unknown): number => Number(value ?? 0);
 
-export function createDrizzleStatementRunRepository(db: Database): StatementRunRepository {
+export function createDrizzleStatementRunRepository(db: Pick<Database, "execute">): StatementRunRepository {
   return {
     async findDue(query: FindDue): Promise<DueDeal[]> {
       const dueColumn = query.status === "awaiting_founder_review" ? sql`review_deadline` : sql`settle_after`;
