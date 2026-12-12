@@ -7,7 +7,7 @@ import { PAYMENT_HANDSHAKE_COPY as copy } from "@/components/copy/payment-handsh
 import { FormField } from "@/components/kit/form-field";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { useOnline } from "@/components/hooks/use-online";
-import { formatCents } from "@/components/money/currency";
+import { formatUsd } from "@/lib/money";
 import { formatDay } from "@/components/offers/format-day";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,7 +17,7 @@ import { currentVersion } from "./handshake-model";
 type Props = {
   role: "founder" | "creator";
   data: StatementRead;
-  onResolve: (note: string) => Promise<{ ok: boolean }>;
+  onResolve?: (note: string) => Promise<{ ok: boolean }>;
 };
 
 // A disputed deal. Both sides see what was reported; either records the outcome. The creator's record completes the deal with
@@ -30,11 +30,11 @@ export function DisputePanel({ role, data, onResolve }: Props) {
   const [failed, setFailed] = useState(false);
   const dispute = data.dispute;
   const current = currentVersion(data);
-  if (dispute === null) return null;
+  if (!dispute) return null;
   const invalid = note.trim() === "" || [...note].length > DISPUTE_NOTE_MAX;
 
   async function submit() {
-    if (busy || !online) return;
+    if (busy || !online || !onResolve) return;
     if (invalid) {
       setShowError(true);
       return;
@@ -57,13 +57,13 @@ export function DisputePanel({ role, data, onResolve }: Props) {
           {current ? (
             <div>
               <dt className="text-caption text-ink-muted">{copy["ph.statement.total"]}</dt>
-              <dd className="mt-1 num text-body text-ink">{formatCents(current.total_cents)}</dd>
+              <dd className="mt-1 num text-body text-ink">{formatUsd(current.total_cents)}</dd>
             </div>
           ) : null}
           {data.payment ? (
             <div>
               <dt className="text-caption text-ink-muted">{copy["ph.amount.marked"]}</dt>
-              <dd className="mt-1 num text-body text-ink">{formatCents(data.payment.amount_cents)}</dd>
+              <dd className="mt-1 num text-body text-ink">{formatUsd(data.payment.amount_cents)}</dd>
             </div>
           ) : null}
           <div>
@@ -77,7 +77,7 @@ export function DisputePanel({ role, data, onResolve }: Props) {
         </dl>
       </section>
 
-      <section aria-labelledby="resolve-title" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-6">
+      {onResolve ? <section aria-labelledby="resolve-title" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-6">
         <h2 id="resolve-title" className="text-title-2 font-semibold text-ink">{copy["ph.dispute.resolve.title"]}</h2>
         <p className="max-w-prose text-body text-ink-soft">{role === "creator" ? copy["ph.dispute.resolve.creator"] : copy["ph.dispute.resolve.founder"]}</p>
         <FormField
@@ -97,7 +97,7 @@ export function DisputePanel({ role, data, onResolve }: Props) {
             {copy["ph.dispute.resolve.cta"]}
           </Button>
         </div>
-      </section>
+      </section> : null}
     </div>
   );
 }

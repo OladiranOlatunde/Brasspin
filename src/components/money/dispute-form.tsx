@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DISPUTE_NOTE_MAX, DISPUTE_REASONS, type DisputeInput, type DisputeReason } from "./contract";
 import { noteTooLong } from "./handshake-model";
+import type { ActionOutcome } from "./handshake-client";
 
 type Props = {
-  onSubmit: (input: DisputeInput) => Promise<{ ok: true } | { ok: false }>;
+  onSubmit: (input: DisputeInput) => Promise<ActionOutcome>;
   onCancel?: () => void;
 };
 
@@ -25,6 +26,8 @@ export function DisputeForm({ onSubmit, onCancel }: Props) {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [serverErrors, setServerErrors] = useState<NonNullable<Extract<ActionOutcome, { ok: false }>['errors']>>([]);
+  const [retryAfter, setRetryAfter] = useState<string | null>(null);
   const tooLong = noteTooLong(note);
 
   async function submit() {
@@ -38,6 +41,8 @@ export function DisputeForm({ onSubmit, onCancel }: Props) {
     const result = await onSubmit({ reason, note: note.trim() === "" ? null : note.trim() });
     if (!result.ok) {
       setFailed(true);
+      setServerErrors(result.reason === "invalid" ? result.errors ?? [] : []);
+      setRetryAfter(result.reason === "rate_limited" ? result.retryAfter ?? null : null);
       setBusy(false);
     }
   }
@@ -75,7 +80,9 @@ export function DisputeForm({ onSubmit, onCancel }: Props) {
           />
         )}
       </FormField>
-      {failed ? <InlineNotice tone="error">{copy["ph.action.error"]}</InlineNotice> : null}
+      {serverErrors.map((error) => <InlineNotice key={`${error.field}-${error.rule ?? ""}`} tone="error">{error.message}</InlineNotice>)}
+      {failed && serverErrors.length === 0 && retryAfter === null ? <InlineNotice tone="error">{copy["ph.action.error"]}</InlineNotice> : null}
+      {retryAfter !== null ? <InlineNotice tone="warn">{fillCopy(copy["ph.action.rate_limited"], { seconds: retryAfter })}</InlineNotice> : null}
       {!online ? <InlineNotice tone="warn">{copy["ph.offline"]}</InlineNotice> : null}
       <div className="flex flex-wrap items-center gap-4">
         <Button variant="secondary" loading={busy} loadingLabel={copy["ph.dispute.cta"]} disabled={!online} onClick={submit}>

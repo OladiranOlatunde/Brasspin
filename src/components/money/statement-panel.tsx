@@ -7,7 +7,7 @@ import { PAYMENT_HANDSHAKE_COPY as copy } from "@/components/copy/payment-handsh
 import { FormField } from "@/components/kit/form-field";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { useOnline } from "@/components/hooks/use-online";
-import { formatCents } from "@/components/money/currency";
+import { formatUsd } from "@/lib/money";
 import { formatDay } from "@/components/offers/format-day";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
@@ -20,7 +20,7 @@ type Props = {
   role: "founder" | "creator";
   data: StatementRead;
   paymentHref: string;
-  onRevise: (input: ReviseInput) => Promise<{ ok: boolean }>;
+  onRevise?: (input: ReviseInput) => Promise<{ ok: boolean }>;
 };
 
 const day = (iso: string) => formatDay(iso.slice(0, 10));
@@ -64,6 +64,7 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
       setShowErrors(true);
       return;
     }
+    if (!onRevise) return;
     await run(async () => {
       const result = await onRevise({ reason: checked.reason, adjustment_cents: checked.adjustment_cents });
       if (result.ok) {
@@ -80,7 +81,7 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4 text-body text-ink">
         <span>{fillCopy(copy["ph.statement.version"], { version: current.version, date: day(current.issued_at) })}</span>
         <span className="rounded-full bg-sunken px-3 py-1 text-label">
-          {acknowledged ? copy["ph.statement.status.acknowledged"] : copy["ph.statement.status.awaiting"]}
+          {data.status === "completed" || data.status === "completed_unacknowledged" ? copy["ph.statement.status.complete"] : acknowledged ? copy["ph.statement.status.acknowledged"] : copy["ph.statement.status.awaiting"]}
         </span>
       </div>
 
@@ -92,13 +93,13 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
           {current.lines.map((line, index) => (
             <li key={`${line.code}-${index}`} className="flex flex-wrap justify-between gap-3 py-3">
               <span className="text-body text-ink">{line.label}</span>
-              <span className="num text-body text-ink">{formatCents(line.cents)}</span>
+              <span className="num text-body text-ink">{formatUsd(line.cents)}</span>
             </li>
           ))}
         </ul>
         <div className="mt-4 flex justify-between border-t border-line pt-4 text-title-2 font-semibold text-ink">
           <span>{copy["ph.statement.total"]}</span>
-          <span className="num">{formatCents(current.total_cents)}</span>
+          <span className="num">{formatUsd(current.total_cents)}</span>
         </div>
       </section>
 
@@ -107,8 +108,8 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
         <ol className="flex flex-col gap-3">
           {data.versions.map((version) => (
             <li key={version.version} className="rounded-md bg-sunken p-3 text-body text-ink">
-              {fillCopy(copy["ph.statement.history.item"], { version: version.version, date: day(version.issued_at), total: formatCents(version.total_cents) })}
-              {version.reason ? <p className="mt-1 text-ink-soft">{fillCopy(copy["ph.statement.reason"], { reason: version.reason })}</p> : null}
+              {fillCopy(copy["ph.statement.history.item"], { version: version.version, date: day(version.issued_at), total: formatUsd(version.total_cents) })}
+              {(version.reason ?? version.revision_reason) ? <p className="mt-1 text-ink-soft">{fillCopy(copy["ph.statement.reason"], { reason: version.reason ?? version.revision_reason ?? "" })}</p> : null}
             </li>
           ))}
         </ol>
@@ -117,7 +118,7 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
       {failed ? <InlineNotice tone="error">{copy["ph.action.error"]}</InlineNotice> : null}
       {!online ? <InlineNotice tone="warn">{copy["ph.offline"]}</InlineNotice> : null}
 
-      {role === "creator" ? (
+      {role === "creator" && data.status !== "completed" && data.status !== "completed_unacknowledged" ? (
         <section aria-labelledby="ack-heading" className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
           <h2 id="ack-heading" className="text-title-2 font-semibold text-ink">{copy["ph.statement.ack.title"]}</h2>
           <p className="max-w-prose text-body text-ink-soft">{copy["ph.statement.ack.body"]}</p>
@@ -129,7 +130,7 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
             <p className="text-body text-ink">{copy["ph.statement.ack.pending"]}</p>
           )}
         </section>
-      ) : (
+      ) : role === "founder" && onRevise ? (
         <section aria-labelledby="revise-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-6">
           <h2 id="revise-heading" className="text-title-2 font-semibold text-ink">{copy["ph.statement.revise.title"]}</h2>
           {canRevise(data) ? (
@@ -160,7 +161,7 @@ export function StatementPanel({ role, data, paymentHref, onRevise }: Props) {
             <p className="text-body text-ink">{copy["ph.statement.revise.closed"]}</p>
           )}
         </section>
-      )}
+      ) : null}
 
       {role === "founder" && data.status === "statement_issued" ? (
         <Link href={paymentHref} className={buttonStyles({ className: "self-start" })}>

@@ -274,16 +274,16 @@ Built against a PROPOSED contract (`results-contract.ts`, zod) that Backend 2 ha
 
 ## Payment handshake (`src/components/money`)
 
-Replaces the sample-data StatementView, PaymentHandshake and DisputeResolution. Talks to an injected client against the proposed contract in `contract.ts` (Backend has not published `docs/api/` yet).
+Replaces the sample-data StatementView, PaymentHandshake and DisputeResolution. The live client follows the B1 contract documented in PR #187 (`docs/api/`). Receipt links require an issued receipt returned by the API; that read endpoint is pending #178 and is not available on main.
 
 | Component | Purpose | States | Tests |
 | --- | --- | --- | --- |
-| `HandshakeLive` | Mounted by the six real deal routes (statement, payment, dispute for creator and founder). Builds the client for the deal and renders the screen. | n/a | `handshake-client.test.ts` |
-| `HandshakeScreen` | Owns load, action outcomes and the one help line. Server answers replace on-screen state. | loading, ready, error, permission, expired, changed, offline | `handshake-screen.render.test.tsx` |
-| `StatementPanel` | Lines, total, history of versions, acknowledge and revise (founder). | no statement yet, issued, revised, acknowledged | `handshake-screen.render.test.tsx` |
-| `MarkPaidForm` | Founder marks paid: amount, method, reference, then a review step showing "Marked paid: $X. Statement total: $Y." and requiring the amount typed back. | form, review, mismatch, sending, failed, offline | `handshake-model.test.ts`, `handshake-screen.render.test.tsx` |
-| `DisputeForm` | Reason (not received, wrong amount, other) and a note of at most 300 characters. | idle, invalid, sending, failed | `handshake-screen.render.test.tsx` |
-| `DisputePanel` | Dispute details and the resolve note. Brasspin never decides. | open, resolved | `handshake-screen.render.test.tsx` |
+| `HandshakeLive` | Mounted by the six real deal routes. Loads the documented statement response and sends supported payment actions; receipt links wait for an issued receipt response. | n/a | `handshake-client.test.ts` |
+| `HandshakeScreen` | Owns loading, action outcomes, receipt availability check and the help line. It draws only fields returned by the API. | loading, not issued, issued, paid marked, disputed, completed, no receipt, rate limited, error, permission, expired, offline | `handshake-screen.render.test.tsx` |
+| `StatementPanel` | Itemised lines, total and version history; an empty `versions` list is a not-issued state. No local acknowledgement action. | no statement yet, issued, revised, acknowledged, complete | `handshake-screen.render.test.tsx` |
+| `MarkPaidForm` | Founder enters amount, method and reference; review repeats "Marked paid: $X. Statement total: $Y." and requires the amount typed back. Preserves input and field errors from the API. | form, review, mismatch, sending, failed, rate limited, offline | `handshake-model.test.ts`, `handshake-screen.render.test.tsx` |
+| `DisputeForm` | Creator selects `not_received`, `wrong_amount` or `other` and may add a note up to 300 characters. Preserves values on API errors. | idle, invalid, sending, failed, rate limited | `handshake-screen.render.test.tsx` |
+| `DisputePanel` | Shows dispute details. Resolution controls remain preview-only because no resolution route exists on main. | open, resolved | `handshake-screen.render.test.tsx` |
 | `HelpLine` | "Need help? Email" link from one constant (`support.ts`). | n/a | `handshake-screen.render.test.tsx` |
 | `MoneyPreview` | Review-aid wrapper with a sample client that changes nothing. | n/a | n/a |
 

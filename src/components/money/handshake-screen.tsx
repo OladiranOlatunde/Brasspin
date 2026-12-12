@@ -7,12 +7,12 @@ import { fillCopy } from "@/components/copy/fill-copy";
 import { PAYMENT_HANDSHAKE_COPY as copy } from "@/components/copy/payment-handshake";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { useOnline } from "@/components/hooks/use-online";
-import { formatCents } from "@/components/money/currency";
 import { formatDay } from "@/components/offers/format-day";
+import { formatUsd } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { DisputeInput, MarkPaidInput, StatementRead } from "./contract";
+import type { DisputeInput, MarkPaidInput, ReviseInput, StatementRead } from "./contract";
 import { DisputeForm } from "./dispute-form";
 import { DisputePanel } from "./dispute-panel";
 import type { ActionOutcome, HandshakeClient } from "./handshake-client";
@@ -28,11 +28,12 @@ export type HandshakeScreenName = "statement" | "payment" | "dispute";
 export type HandshakeView =
   | { state: "loading" }
   | { state: "ready"; data: StatementRead }
+  | { state: "rate_limited"; retryAfter?: string }
   | { state: "error" }
   | { state: "permission" }
   | { state: "expired" };
 
-export type HandshakeHrefs = { statement: string; payment: string; dispute: string; receipt: (receiptId: string) => string };
+export type HandshakeHrefs = { statement: string; payment: string; dispute: string; receipt: () => string };
 
 type Props = {
   role: HandshakeRole;
@@ -64,6 +65,8 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
   const [disputing, setDisputing] = useState(false);
   const [acking, setAcking] = useState(false);
   const [ackFailed, setAckFailed] = useState(false);
+  const [receiptState, setReceiptState] = useState<"none" | "checking" | "available" | "absent" | "error">("none");
+  const [receiptAttempt, setReceiptAttempt] = useState(0);
   const moved = useRef(false);
 
   useEffect(() => setPhase(view), [view]);
@@ -78,14 +81,26 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
     document.getElementById("handshake-heading")?.focus();
   }, [status, phase.state]);
 
-  // Every action's outcome goes through here: the server's fresh state, or a reason in words.
-  async function apply(run: () => Promise<ActionOutcome>): Promise<{ ok: boolean }> {
+  useEffect(() => {
+    if (status !== "completed") {
+      setReceiptState("none");
+      return;
+    }
+    let active = true;
+    setReceiptState("checking");
+    client.hasReceipt().then((result) => {
+      if (active) setReceiptState(result === "available" ? "available" : result === "none" ? "absent" : "error");
+    });
+    return () => { active = false; };
+  }, [client, status, receiptAttempt]);
+
+  // Every action's outcome goes through here: server state replaces local state; refusals keep their input and show a reason.
+  async function applyOutcome(outcome: ActionOutcome): Promise<boolean> {
     setNotice(null);
-    const outcome = await run();
     if (outcome.ok) {
       setPhase({ state: "ready", data: outcome.data });
       setDisputing(false);
-      return { ok: true };
+      return true;
     }
     if (outcome.reason === "expired") setPhase({ state: "expired" });
     else if (outcome.reason === "permission") setPhase({ state: "permission" });
@@ -94,10 +109,21 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
       if (fresh.ok) {
         setPhase({ state: "ready", data: fresh.data });
         setNotice(copy["ph.changed"]);
-      } else setPhase({ state: "error" });
-      return { ok: true };
+      } else if (fresh.reason === "permission") setPhase({ state: "permission" });
+      else if (fresh.reason === "expired") setPhase({ state: "expired" });
+      else setPhase({ state: "error" });
+      return false;
+    } else if (outcome.reason === "rate_limited") {
+      const seconds = outcome.retryAfter && /^\d+$/.test(outcome.retryAfter) ? outcome.retryAfter : null;
+      setNotice(seconds ? fillCopy(copy["ph.action.rate_limited"], { seconds }) : copy["ph.action.rate_limited.generic"]);
+    } else if (outcome.reason === "invalid") {
+      setNotice(copy["ph.action.invalid"]);
     }
-    return { ok: false };
+    return false;
+  }
+
+  async function apply(run: () => Promise<ActionOutcome>): Promise<{ ok: boolean }> {
+    return { ok: await applyOutcome(await run()) };
   }
 
   if (phase.state === "loading") {
@@ -116,6 +142,18 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
       <div className="flex flex-col items-start gap-3">
         <Title>{copy["ph.error.title"]}</Title>
         <p className="max-w-prose text-body-lg text-ink-soft">{copy["ph.error.body"]}</p>
+        {onRetry ? <Button variant="secondary" onClick={onRetry}>{copy["ph.error.action"]}</Button> : null}
+        <HelpLine />
+      </div>
+    );
+  }
+
+  if (phase.state === "rate_limited") {
+    const seconds = phase.retryAfter && /^\d+$/.test(phase.retryAfter) ? phase.retryAfter : null;
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Title>{copy["ph.error.title"]}</Title>
+        <InlineNotice tone="warn">{seconds ? fillCopy(copy["ph.load.rate_limited"], { seconds }) : copy["ph.load.rate_limited.generic"]}</InlineNotice>
         {onRetry ? <Button variant="secondary" onClick={onRetry}>{copy["ph.error.action"]}</Button> : null}
         <HelpLine />
       </div>
@@ -145,24 +183,24 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
   const data = phase.data;
   const current = currentVersion(data);
   const total = current?.total_cents ?? 0;
-  const creatorName = data.creator_name;
+  const creatorName = data.creator_name ?? "the creator";
+  const revise = client.revise;
+  const onRevise = revise ? (input: ReviseInput) => apply(() => revise(input)) : undefined;
 
   const payment =
-    data.payment === null ? null : (
+    !data.payment ? null : (
       <p className="text-body text-ink">
-        {fillCopy(copy["ph.sent.detail"], {
-          amount: formatCents(data.payment.amount_cents),
-          method: copy[`ph.method.${data.payment.method}`],
-          reference: data.payment.reference,
-        })}
+        {data.payment.reference
+          ? fillCopy(copy["ph.sent.detail"], { amount: formatUsd(data.payment.amount_cents), method: copy[`ph.method.${data.payment.method}`], reference: data.payment.reference })
+          : fillCopy(copy["ph.sent.detail.no-reference"], { amount: formatUsd(data.payment.amount_cents), method: copy[`ph.method.${data.payment.method}`] })}
       </p>
     );
 
   async function acknowledge() {
-    if (!current || acking || !online) return;
+    if (acking || !online) return;
     setAcking(true);
     setAckFailed(false);
-    const result = await apply(() => client.acknowledge(current.version));
+    const result = await apply(() => client.acknowledge());
     if (!result.ok) setAckFailed(true);
     setAcking(false);
   }
@@ -170,7 +208,7 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-2">
-        <Title>{fillCopy(copy["ph.title"], { startup: data.startup_name })}</Title>
+        <Title>{data.startup_name ? fillCopy(copy["ph.title"], { startup: data.startup_name }) : copy["ph.title.generic"]}</Title>
         <p className="max-w-prose text-body text-ink-soft">{fillCopy(copy["ph.trust"], { brand: BRAND.name })}</p>
       </header>
       {notice ? <InlineNotice tone="info">{notice}</InlineNotice> : null}
@@ -180,7 +218,7 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
           role={role}
           data={data}
           paymentHref={hrefs.payment}
-          onRevise={(input) => apply(() => client.revise(input))}
+          onRevise={onRevise}
         />
       ) : null}
 
@@ -189,7 +227,7 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
           {current ? (
             <section aria-labelledby="statement-total" className="flex items-baseline justify-between gap-4 rounded-xl border border-line bg-surface p-6">
               <h2 id="statement-total" className="text-title-3 font-semibold text-ink">{copy["ph.statement.total"]}</h2>
-              <p className="num text-title-1 text-ink">{formatCents(total)}</p>
+              <p className="num text-title-1 text-ink">{formatUsd(total)}</p>
             </section>
           ) : (
             <section aria-labelledby="no-statement" className="rounded-xl border border-line bg-surface p-6">
@@ -203,24 +241,25 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
               creatorName={creatorName}
               statementTotalCents={total}
               onSubmit={async (input: MarkPaidInput) => {
-                const result = await apply(() => client.markPaid(input));
-                return result.ok ? { ok: true } : { ok: false, reason: "error" };
+                const result = await client.markPaid(input);
+                await applyOutcome(result);
+                return result;
               }}
             />
           ) : null}
 
           {role === "creator" && data.status === "statement_issued" ? <InlineNotice tone="info">{copy["ph.creator.waiting"]}</InlineNotice> : null}
 
-          {data.status === "paid_marked" && data.payment ? (
+          {data.status === "paid_marked" ? (
             <section aria-labelledby="paid-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-6">
               <h2 id="paid-heading" className="text-title-2 font-semibold text-ink">
                 {role === "founder"
                   ? fillCopy(copy["ph.sent.founder"], { creator: creatorName })
-                  : fillCopy(copy["ph.sent.creator"], { startup: data.startup_name, date: day(data.payment.marked_at) })}
+                  : data.payment?.marked_at && data.startup_name
+                    ? fillCopy(copy["ph.sent.creator"], { startup: data.startup_name, date: day(data.payment.marked_at) })
+                    : copy["ph.sent.creator.generic"]}
               </h2>
-              <p className="text-body text-ink">
-                {fillCopy(copy["ph.marked"], { marked: formatCents(data.payment.amount_cents), total: formatCents(total) })}
-              </p>
+              {data.payment && current ? <p className="text-body text-ink">{fillCopy(copy["ph.marked"], { marked: formatUsd(data.payment.amount_cents), total: formatUsd(data.payment.statement_total_cents ?? total) })}</p> : null}
               {payment}
               {role === "founder" ? <p className="text-body text-ink-soft">{fillCopy(copy["ph.waiting.founder"], { creator: creatorName })}</p> : null}
               {role === "creator" ? (
@@ -230,7 +269,7 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
                   {!online ? <InlineNotice tone="warn">{copy["ph.offline"]}</InlineNotice> : null}
                   {disputing ? (
                     <DisputeForm
-                      onSubmit={async (input: DisputeInput) => apply(() => client.dispute(input))}
+                      onSubmit={async (input: DisputeInput) => { const outcome = await client.dispute(input); await applyOutcome(outcome); return outcome; }}
                       onCancel={() => setDisputing(false)}
                     />
                   ) : (
@@ -252,7 +291,10 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
             <section className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
               <InlineNotice tone="success">{copy["ph.settled"]}</InlineNotice>
               {payment}
-              {data.receipt_id ? <Link href={hrefs.receipt(data.receipt_id)} className={buttonStyles()}>{copy["ph.receipt"]}</Link> : null}
+              {receiptState === "available" ? <Link href={hrefs.receipt()} className={buttonStyles()}>{copy["ph.receipt"]}</Link> : null}
+              {receiptState === "checking" ? <p role="status" className="text-body text-ink-soft">{copy["ph.receipt.checking"]}</p> : null}
+              {receiptState === "absent" ? <p className="text-body text-ink-soft">{copy["ph.receipt.unavailable"]}</p> : null}
+              {receiptState === "error" ? <div className="flex flex-col items-start gap-3"><InlineNotice tone="error">{copy["ph.receipt.error"]}</InlineNotice><Button variant="secondary" onClick={() => setReceiptAttempt((count) => count + 1)}>{copy["ph.error.action"]}</Button></div> : null}
             </section>
           ) : null}
 
@@ -266,7 +308,7 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
           {data.status === "disputed" ? (
             <section className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
               <InlineNotice tone="warn">{fillCopy(copy["ph.dispute.notice"], { brand: BRAND.name })}</InlineNotice>
-              <Link href={hrefs.dispute} className={buttonStyles()}>{copy["ph.dispute.resolve.cta"]}</Link>
+              {client.resolve ? <Link href={hrefs.dispute} className={buttonStyles()}>{copy["ph.dispute.resolve.cta"]}</Link> : null}
             </section>
           ) : null}
         </>
@@ -274,9 +316,9 @@ export function HandshakeScreen({ role, screen, view, client, hrefs, signInHref 
 
       {screen === "dispute" ? (
         data.status === "disputed" ? (
-          <DisputePanel role={role} data={data} onResolve={(note) => apply(() => client.resolve(note))} />
+          data.dispute ? <DisputePanel role={role} data={data} onResolve={client.resolve ? (note) => apply(() => client.resolve?.(note) ?? Promise.resolve({ ok: false, reason: "error" })) : undefined} /> : <InlineNotice tone="warn">{fillCopy(copy["ph.dispute.notice"], { brand: BRAND.name })}</InlineNotice>
         ) : role === "creator" && data.status === "paid_marked" ? (
-          <DisputeForm onSubmit={async (input: DisputeInput) => apply(() => client.dispute(input))} />
+          <DisputeForm onSubmit={async (input: DisputeInput) => { const outcome = await client.dispute(input); await applyOutcome(outcome); return outcome; }} />
         ) : (
           <section className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
             <InlineNotice tone="info">{data.status === "completed_unacknowledged" ? copy["ph.unacknowledged"] : copy["ph.statement.empty.body"]}</InlineNotice>
