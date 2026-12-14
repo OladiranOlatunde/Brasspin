@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const hrefs = { statement: "/s", payment: "/p", dispute: "/d", receipt: (id: string) => `/r/${id}` };
+const hrefs = { statement: "/s", payment: "/p", dispute: "/d", receipt: () => "/creator/deals/sample/receipt" };
 const mock = (key: string) => findMockMoney(key)!;
 const dataOf = (key: string): StatementRead => {
   const view = mock(key).view;
@@ -53,6 +53,7 @@ describe("statement (US-10)", () => {
     const out = html("creator-statement-empty");
     expect(out).toContain("No statement yet");
     expect(out).not.toContain("Total due");
+    expect(out).not.toContain("Acknowledge statement");
   });
 
   it("the founder can revise until the creator acknowledges, and then cannot", async () => {
@@ -158,11 +159,11 @@ describe("the creator's side: acknowledge and dispute", () => {
 
   it("'I received it' acknowledges the current version and then shows the receipt", async () => {
     const acknowledge = vi.fn(async () => ({ ok: true as const, data: dataOf("creator-payment-completed") }));
-    show("creator-payment-marked", { acknowledge });
+    show("creator-payment-marked", { acknowledge, hasReceipt: async () => "available" });
     fireEvent.click(button("I received it"));
-    await waitFor(() => expect(acknowledge).toHaveBeenCalledWith(1));
-    expect(await screen.findByText("Confirmed. Your receipt is ready.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/r/sample-receipt");
+    await waitFor(() => expect(acknowledge).toHaveBeenCalledWith());
+    expect(await screen.findByText("This deal is complete.")).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "View receipt" })).getAttribute("href")).toBe("/creator/deals/sample/receipt");
     await waitFor(() => expect(document.activeElement?.id).toBe("handshake-heading"));
   });
 
@@ -172,6 +173,12 @@ describe("the creator's side: acknowledge and dispute", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Nothing was changed");
     expect(button("I received it").disabled).toBe(false);
     expect(screen.queryByText(/Confirmed/)).toBeNull();
+  });
+
+  it("a statement GET rate limit displays Retry-After and offers retry", () => {
+    render(<HandshakeScreen role="creator" screen="statement" view={{ state: "rate_limited", retryAfter: "30" }} client={clientFor("creator-payment-marked")} hrefs={hrefs} onRetry={() => undefined} />);
+    expect(screen.getByText("Too many attempts. Try again in 30 seconds.")).toBeTruthy();
+    expect(button("Try again")).toBeTruthy();
   });
 
   it("reporting a problem needs a reason; the note counts to 300; the help line is visible", async () => {
@@ -215,9 +222,9 @@ describe("outcomes (ruling 1: silence never makes a receipt)", () => {
     }
   });
 
-  it("a completed deal with no receipt id shows no receipt link", () => {
+  it("a completed deal shows no receipt link until the API confirms one exists", () => {
     const base = dataOf("creator-payment-completed");
-    const out = renderToStaticMarkup(<HandshakeScreen role="creator" screen="payment" view={{ state: "ready", data: { ...base, receipt_id: null } }} client={sampleClient(base)} hrefs={hrefs} />);
+    const out = renderToStaticMarkup(<HandshakeScreen role="creator" screen="payment" view={{ state: "ready", data: { ...base, receipt_id: null } }} client={{ ...sampleClient(base), hasReceipt: async () => "none" }} hrefs={hrefs} />);
     expect(out).not.toContain("View receipt");
   });
 

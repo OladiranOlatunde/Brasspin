@@ -6,8 +6,8 @@ import { HandshakeScreen, type HandshakeRole, type HandshakeScreenName, type Han
 
 type Props = { dealId: string; role: HandshakeRole; screen: HandshakeScreenName };
 
-// The real screen on a real deal: loads the statement from /api/v1/deals/{dealId}/statement and hands the actions to the
-// screen. Until Backend ships the routes (see contract.ts) this shows the error state, never invented numbers.
+// The real screen loads the documented statement API and sends only the documented payment actions. Receipt links wait
+// for a server response confirming an issued receipt; the read endpoint is still pending on main.
 export function HandshakeLive({ dealId, role, screen }: Props) {
   const [client] = useState(() => createHandshakeClient(dealId));
   const [view, setView] = useState<HandshakeView>({ state: "loading" });
@@ -18,6 +18,7 @@ export function HandshakeLive({ dealId, role, screen }: Props) {
     client.load().then((result) => {
       if (!active) return;
       if (result.ok) setView({ state: "ready", data: result.data });
+      else if (result.reason === "rate_limited") setView({ state: "rate_limited", retryAfter: result.retryAfter });
       else setView({ state: result.reason === "expired" ? "expired" : result.reason === "permission" ? "permission" : "error" });
     });
     return () => {

@@ -8,7 +8,13 @@ import type { HandshakeRole, HandshakeScreenName, HandshakeView } from "./handsh
 const v1 = {
   version: 1,
   issued_at: "2026-12-02T09:00:00.000Z",
+  terms_hash: "sample-terms-hash",
+  inputs_hash: "sample-inputs-hash",
+  base_cents: 50000,
+  bonus_cents: 25000,
+  excluded_would_add_cents: 0,
   total_cents: 75000,
+  revision_reason: null,
   reason: null,
   lines: [
     { code: "BASE", label: "Base fee, 3 approved deliverables", cents: 50000 },
@@ -19,6 +25,7 @@ const v1 = {
 
 const base: StatementRead = {
   deal_id: "sample",
+  currency: "USD",
   startup_name: "Northwind Notes",
   creator_name: "Mei",
   status: "statement_issued",
@@ -96,12 +103,14 @@ export function findMockMoney(key: string): MockMoney | null {
 
 // Each sample action answers with the next plausible state.
 export function sampleClient(current: StatementRead): HandshakeClient {
+  let receiptAvailable = Boolean(current.receipt_id);
   return {
     load: async () => ({ ok: true, data: current }),
+    hasReceipt: async () => receiptAvailable ? "available" : "none",
     markPaid: async (input) => ({ ok: true, data: { ...current, status: "paid_marked", payment: { amount_cents: input.amount_cents, method: input.method, reference: input.reference, marked_at: "2026-12-05T10:00:00.000Z" }, respond_by: "2026-12-12T10:00:00.000Z" } }),
-    acknowledge: async (version) => ({ ok: true, data: { ...current, status: "completed", acknowledged_version: version, receipt_id: "sample-receipt" } }),
+    acknowledge: async () => { receiptAvailable = true; return { ok: true, data: { ...current, status: "completed", acknowledged_version: 1, receipt_id: "sample-receipt" } }; },
     dispute: async (input) => ({ ok: true, data: { ...current, status: "disputed", dispute: { reason: input.reason, note: input.note, opened_at: "2026-12-06T08:00:00.000Z" } } }),
-    resolve: async () => ({ ok: true, data: { ...current, status: "completed", receipt_id: "sample-receipt" } }),
+    resolve: async () => { receiptAvailable = true; return { ok: true, data: { ...current, status: "completed", receipt_id: "sample-receipt" } }; },
     revise: async (input) => {
       const last = current.versions.at(-1)!;
       return { ok: true, data: { ...current, versions: [...current.versions, { ...last, version: last.version + 1, total_cents: addCents(last.total_cents, input.adjustment_cents), reason: input.reason }] } };

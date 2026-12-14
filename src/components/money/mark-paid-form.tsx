@@ -7,18 +7,18 @@ import { PAYMENT_HANDSHAKE_COPY as copy } from "@/components/copy/payment-handsh
 import { FormField } from "@/components/kit/form-field";
 import { InlineNotice } from "@/components/kit/inline-notice";
 import { useOnline } from "@/components/hooks/use-online";
-import { formatCents } from "@/components/money/currency";
+import { formatUsd, formatUsdInput } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatUsdInput } from "@/lib/money";
 import { PAYMENT_METHODS, REFERENCE_MAX, type MarkPaidInput, type PaymentMethod } from "./contract";
 import { checkMarkPaid, typedBackMatches, type MarkPaidErrors } from "./handshake-model";
+import type { ActionOutcome } from "./handshake-client";
 
 type Props = {
   creatorName: string;
   statementTotalCents: number;
   // Resolves true when the server accepted the mark; the parent then shows the new state.
-  onSubmit: (input: MarkPaidInput) => Promise<{ ok: true } | { ok: false; reason: "network" | "invalid" | "error" | "permission" | "expired" | "changed" }>;
+  onSubmit: (input: MarkPaidInput) => Promise<ActionOutcome>;
 };
 
 // Founder: record a payment made outside the product (PRD US-11). Two steps. The review step restates the amount against the
@@ -37,6 +37,8 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
   const [typedWrong, setTypedWrong] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [serverErrors, setServerErrors] = useState<NonNullable<Extract<ActionOutcome, { ok: false }>['errors']>>([]);
+  const [retryAfter, setRetryAfter] = useState<string | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -61,6 +63,8 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
     setTyped("");
     setTypedWrong(false);
     setFailed(false);
+    setServerErrors([]);
+    setRetryAfter(null);
     setStep("review");
   }
 
@@ -75,18 +79,22 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
     const result = await onSubmit(reviewing);
     if (!result.ok) {
       setFailed(true);
+      setServerErrors(result.reason === "invalid" ? result.errors ?? [] : []);
+      setRetryAfter(result.reason === "rate_limited" ? result.retryAfter ?? null : null);
       setBusy(false);
     }
   }
 
+  const fieldError = (field: string) => serverErrors.find((error) => error.field === field)?.message;
+
   if (step === "review" && reviewing) {
-    const marked = formatCents(reviewing.amount_cents);
+    const marked = formatUsd(reviewing.amount_cents);
     return (
       <section aria-labelledby="mark-review" className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6">
         <h2 id="mark-review" ref={reviewHeading} tabIndex={-1} className="text-title-2 font-semibold text-ink">
           {copy["ph.review.title"]}
         </h2>
-        <p className="text-body-lg text-ink">{fillCopy(copy["ph.marked"], { marked, total: formatCents(statementTotalCents) })}</p>
+        <p className="text-body-lg text-ink">{fillCopy(copy["ph.marked"], { marked, total: formatUsd(statementTotalCents) })}</p>
         <p className="text-body text-ink-soft">{copy["ph.review.note"]}</p>
         <FormField
           label={copy["ph.review.type"]}
@@ -109,7 +117,9 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
             />
           )}
         </FormField>
-        {failed ? <InlineNotice tone="error">{copy["ph.action.error"]}</InlineNotice> : null}
+        {serverErrors.map((error) => <InlineNotice key={`${error.field}-${error.rule ?? ""}`} tone="error">{error.message}</InlineNotice>)}
+        {failed && serverErrors.length === 0 && retryAfter === null ? <InlineNotice tone="error">{copy["ph.action.error"]}</InlineNotice> : null}
+        {retryAfter !== null ? <InlineNotice tone="warn">{fillCopy(copy["ph.action.rate_limited"], { seconds: retryAfter })}</InlineNotice> : null}
         {!online ? <InlineNotice tone="warn">{copy["ph.offline"]}</InlineNotice> : null}
         <div className="flex flex-wrap items-center gap-4">
           <Button loading={busy} loadingLabel={copy["ph.review.submit"]} disabled={!online} onClick={submit}>
@@ -149,7 +159,7 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
       <FormField
         label={copy["ph.reference"]}
         helper={fillCopy(copy["ph.reference.help"], { max: REFERENCE_MAX })}
-        error={errors.reference ? fillCopy(copy["ph.err.reference"], { max: REFERENCE_MAX }) : undefined}
+          error={errors.reference ? fillCopy(copy["ph.err.reference"], { max: REFERENCE_MAX }) : fieldError("reference")}
       >
         {(control) => (
           <Input
@@ -161,7 +171,7 @@ export function MarkPaidForm({ creatorName, statementTotalCents, onSubmit }: Pro
           />
         )}
       </FormField>
-      <FormField label={copy["ph.currency"]} error={errors.amount ? copy["ph.err.amount"] : undefined}>
+      <FormField label={copy["ph.currency"]} error={errors.amount ? copy["ph.err.amount"] : fieldError("amount_cents")}>
         {(control) => (
           <Input
             id={control.id}

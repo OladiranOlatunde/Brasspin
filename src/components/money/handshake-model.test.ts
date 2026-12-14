@@ -3,9 +3,9 @@ import type { StatementRead } from "./contract";
 import { canRevise, checkMarkPaid, checkRevision, cleanReference, needsAcknowledgement, typedBackMatches } from "./handshake-model";
 
 const draft = { method: "bank" as const, reference: " TRF-1 ", amountText: "750.00", paidOutside: true };
-const version = { version: 1, issued_at: "2026-12-02T09:00:00.000Z", total_cents: 75000, lines: [], reason: null };
+const version = { version: 1, issued_at: "2026-12-02T09:00:00.000Z", terms_hash: "terms", inputs_hash: "inputs", base_cents: 75000, bonus_cents: 0, excluded_would_add_cents: 0, total_cents: 75000, lines: [], revision_reason: null, reason: null };
 const data = (over: Partial<StatementRead> = {}): StatementRead => ({
-  deal_id: "d", startup_name: "s", creator_name: "c", status: "statement_issued", versions: [version], acknowledged_version: null,
+  deal_id: "d", currency: "USD", startup_name: "s", creator_name: "c", status: "statement_issued", versions: [version], acknowledged_version: null,
   payment: null, respond_by: null, dispute: null, receipt_id: null, ...over,
 });
 
@@ -19,6 +19,8 @@ describe("mark paid, step one", () => {
     expect(checkMarkPaid({ ...draft, reference: "  " })).toEqual({ ok: false, errors: { reference: true } });
     expect(checkMarkPaid({ ...draft, reference: "x".repeat(101) })).toEqual({ ok: false, errors: { reference: true } });
     expect(checkMarkPaid({ ...draft, reference: "x".repeat(100) }).ok).toBe(true);
+    expect(checkMarkPaid({ ...draft, reference: "🙂".repeat(100) }).ok).toBe(true);
+    expect(checkMarkPaid({ ...draft, reference: "🙂".repeat(101) })).toMatchObject({ ok: false, errors: { reference: true } });
     expect(checkMarkPaid({ ...draft, amountText: "0" })).toEqual({ ok: false, errors: { amount: true } });
     expect(checkMarkPaid({ ...draft, amountText: "12.345" })).toEqual({ ok: false, errors: { amount: true } });
     expect(checkMarkPaid({ ...draft, amountText: "abc" })).toEqual({ ok: false, errors: { amount: true } });
@@ -27,6 +29,7 @@ describe("mark paid, step one", () => {
 
   it("strips control characters from the reference", () => {
     expect(cleanReference("a\u0000b\nc\u007f ")).toBe("abc");
+    expect(cleanReference("ab\u200Bcd")).toBe("abcd");
   });
 });
 

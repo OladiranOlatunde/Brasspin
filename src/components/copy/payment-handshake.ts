@@ -6,6 +6,7 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.sample": "Sample statement. Nothing you press here is saved or sent.", // unworded
   "ph.loading": "Loading the statement…", // unworded
   "ph.title": "Statement for {startup}", // unworded
+  "ph.title.generic": "Statement", // unworded
   "ph.trust": "Payment happens directly between you and the creator. {brand} records the status and does not hold funds.", // PRD US-11
   "ph.offline": "You're offline. Reconnect to continue.", // unworded
   "ph.error.title": "We couldn't load this statement", // unworded
@@ -18,6 +19,11 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.expired.action": "Sign in", // unworded
   "ph.changed": "This deal changed while you were looking at it. We've loaded the latest.", // unworded
   "ph.action.error": "We couldn't do that. Nothing was changed. Try again.", // unworded
+  "ph.action.invalid": "Check the highlighted fields and try again.", // unworded
+  "ph.action.rate_limited": "Too many attempts. Try again in {seconds} seconds.", // unworded
+  "ph.action.rate_limited.generic": "Too many attempts. Wait a moment, then try again.", // unworded
+  "ph.load.rate_limited": "Too many attempts. Try again in {seconds} seconds.", // unworded
+  "ph.load.rate_limited.generic": "Too many attempts. Wait a moment, then try again.", // unworded
   "ph.help": "Need help? Email {email}.", // ruling 11
   // ---- statement
   "ph.statement.empty.title": "No statement yet", // unworded
@@ -25,6 +31,7 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.statement.version": "Version {version} · Issued {date}", // unworded
   "ph.statement.status.awaiting": "Awaiting creator acknowledgement", // unworded
   "ph.statement.status.acknowledged": "Acknowledged", // unworded
+  "ph.statement.status.complete": "Complete", // unworded
   "ph.statement.lines": "Itemised statement", // unworded
   "ph.statement.total": "Total due", // unworded
   "ph.statement.history": "Version history", // unworded
@@ -49,8 +56,9 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.mark.helper": "Pay {creator} the way you agreed, outside {brand}, then record it here.", // unworded
   "ph.method": "Payment method", // unworded
   "ph.method.bank": "Bank transfer", // unworded
-  "ph.method.paypal": "PayPal", // unworded
-  "ph.method.wise": "Wise", // unworded
+  "ph.method.PayPal": "PayPal", // unworded
+  "ph.method.Wise": "Wise", // unworded
+  "ph.method.Stripe": "Stripe", // unworded
   "ph.method.other": "Other", // unworded
   "ph.reference": "Payment reference", // unworded
   "ph.reference.help": "A transfer reference or a note you can both recognise. Up to {max} characters.", // unworded
@@ -70,9 +78,11 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.err.amount": "Enter a dollar amount, for example 750.00.", // unworded
   "ph.sent.founder": "Marked as paid. We've told {creator}.", // unworded
   "ph.sent.detail": "{amount} marked using {method}. Reference: {reference}", // unworded
+  "ph.sent.detail.no-reference": "{amount} marked using {method}.", // unworded
   "ph.waiting.founder": "Waiting for {creator} to confirm they received it.", // unworded
   // ---- acknowledge and dispute (creator)
   "ph.sent.creator": "{startup} marked this as paid on {date}. Check your account, then confirm.", // unworded
+  "ph.sent.creator.generic": "The founder marked this as paid. Check your account, then confirm.", // unworded
   "ph.creator.waiting": "The founder hasn't marked this as paid yet.", // unworded
   "ph.window": "You have until {date} to confirm or report a problem.", // PRD US-11
   "ph.cta.creator": "I received it", // unworded
@@ -99,8 +109,11 @@ export const PAYMENT_HANDSHAKE_COPY = {
   "ph.dispute.resolve.cta": "Record the outcome", // unworded
   "ph.dispute.resolve.err": "Say what was agreed, in up to {max} characters.", // unworded
   // ---- outcomes
-  "ph.settled": "Confirmed. Your receipt is ready.", // unworded
+  "ph.settled": "This deal is complete.", // unworded
   "ph.receipt": "View receipt", // unworded
+  "ph.receipt.checking": "Checking whether a receipt is ready…", // unworded
+  "ph.receipt.unavailable": "Your receipt isn't available yet.", // unworded
+  "ph.receipt.error": "We couldn't check whether a receipt is ready. Try again.", // unworded
   "ph.unacknowledged": "The creator did not confirm receipt in time. This is recorded as completed, unacknowledged, and no receipt is issued.", // ruling 1
 } as const;
 

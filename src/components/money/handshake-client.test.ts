@@ -1,81 +1,114 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHandshakeClient } from "./handshake-client";
 
-const read = {
-  deal_id: "d1", startup_name: "Northwind Notes", creator_name: "Mei", status: "statement_issued",
-  versions: [{ version: 1, issued_at: "2026-12-02T09:00:00.000Z", total_cents: 75000, lines: [{ code: "BASE", label: "Base", cents: 75000 }], reason: null }],
-  acknowledged_version: null, payment: null, respond_by: null, dispute: null, receipt_id: null,
+const version = {
+  version: 1,
+  issued_at: "2026-12-02T09:00:00.000Z",
+  terms_hash: "terms-hash",
+  inputs_hash: "inputs-hash",
+  lines: [{ code: "BASE", label: "Base", cents: 75000 }],
+  base_cents: 75000,
+  bonus_cents: 0,
+  total_cents: 75000,
+  excluded_would_add_cents: 0,
+  revision_reason: null,
 };
-const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const read = { deal_id: "d1", status: "statement_issued", currency: "USD", versions: [version] };
+const reply = (status: number, body: unknown, headers?: HeadersInit) => new Response(JSON.stringify(body), { status, headers });
 const call = (send: ReturnType<typeof vi.fn>, n: number) => send.mock.calls[n] as unknown as [string, RequestInit];
 const key = (send: ReturnType<typeof vi.fn>, n: number) => (call(send, n)[1].headers as Record<string, string>)["Idempotency-Key"];
 
-describe("loading the statement (GET /api/v1/deals/{id}/statement)", () => {
-  it("reads and checks the statement", async () => {
-    const send = vi.fn(async () => reply(200, read));
+describe("GET statement contract", () => {
+  it("accepts the real response, including versions: [] before issue", async () => {
+    const send = vi.fn(async () => reply(200, { deal_id: "d1", status: "measuring", currency: "USD", versions: [] }));
     const result = await createHandshakeClient("d1", send).load();
-    expect(result).toMatchObject({ ok: true, data: { status: "statement_issued" } });
+    expect(result).toMatchObject({ ok: true, data: { status: "measuring", versions: [] } });
     expect(call(send, 0)[0]).toBe("/api/v1/deals/d1/statement");
   });
 
-  it("maps 401 to expired, 403 and a not_found 404 to permission, and anything else to error", async () => {
-    const load = (status: number, body: unknown) => createHandshakeClient("d", vi.fn(async () => reply(status, body))).load();
+  it("maps the identical 404 response to the same generic permission state", async () => {
+    const load = (status: number, body: unknown, headers?: HeadersInit) => createHandshakeClient("d", vi.fn(async () => reply(status, body, headers))).load();
+    expect(await load(404, { error: { code: "not_found", message: "Deal not found." } })).toEqual({ ok: false, reason: "permission" });
+    expect(await load(404, { error: { code: "not_found", message: "Deal not found." } })).toEqual({ ok: false, reason: "permission" });
+    expect(await load(429, { error: { code: "rate_limited" } }, { "Retry-After": "30" })).toEqual({ ok: false, reason: "rate_limited", retryAfter: "30" });
     expect(await load(401, { error: { code: "unauthorized" } })).toEqual({ ok: false, reason: "expired" });
-    expect(await load(403, { error: { code: "forbidden" } })).toEqual({ ok: false, reason: "permission" });
-    expect(await load(404, { error: { code: "not_found" } })).toEqual({ ok: false, reason: "permission" });
-    expect(await load(404, null)).toEqual({ ok: false, reason: "error" });
     expect(await load(500, null)).toEqual({ ok: false, reason: "error" });
-    expect(await createHandshakeClient("d", vi.fn().mockRejectedValue(new TypeError("x"))).load()).toEqual({ ok: false, reason: "network" });
   });
 
-  it("a reply that does not fit the contract is an error, never numbers on screen", async () => {
-    for (const body of [{}, { ...read, status: "paid" }, { ...read, versions: [{ version: 1, total_cents: "1" }] }]) {
+  it("rejects malformed responses instead of drawing amounts", async () => {
+    for (const body of [{}, { ...read, currency: "EUR" }, { ...read, versions: [{ ...version, total_cents: "1" }] }]) {
       expect(await createHandshakeClient("d", vi.fn(async () => reply(200, body))).load()).toEqual({ ok: false, reason: "error" });
     }
+    expect(await createHandshakeClient("d", vi.fn().mockRejectedValue(new TypeError("offline"))).load()).toEqual({ ok: false, reason: "network" });
   });
 });
 
-describe("the four actions", () => {
-  it("post to their routes with an Idempotency-Key and the contract's field names", async () => {
-    const send = vi.fn(async () => reply(200, read));
-    const client = createHandshakeClient("d 1", send);
-    await client.markPaid({ amount_cents: 75000, method: "bank", reference: "TRF-1" });
-    await client.acknowledge(2);
-    await client.dispute({ reason: "wrong_amount", note: null });
-    await client.resolve("Agreed");
-    await client.revise({ reason: "Late", adjustment_cents: -5000 });
-    expect(call(send, 0)[0]).toBe("/api/v1/deals/d%201/payment");
-    expect(call(send, 0)[1].body).toBe('{"amount_cents":75000,"method":"bank","reference":"TRF-1"}');
-    expect(call(send, 1)[0]).toBe("/api/v1/deals/d%201/acknowledge");
-    expect(call(send, 1)[1].body).toBe('{"statement_version":2}');
-    expect(call(send, 2)[0]).toBe("/api/v1/deals/d%201/dispute");
-    expect(call(send, 2)[1].body).toBe('{"reason":"wrong_amount","note":null}');
-    expect(call(send, 3)[0]).toBe("/api/v1/deals/d%201/dispute/resolve");
-    expect(call(send, 4)[0]).toBe("/api/v1/deals/d%201/statement/revisions");
-    for (let n = 0; n < 5; n += 1) {
-      expect(call(send, n)[1].method).toBe("POST");
-      expect(key(send, n)).toBeTruthy();
-    }
+describe("documented mutation routes", () => {
+  it("uses the mark-paid endpoint and bodyless acknowledgement endpoint", async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce(reply(200, read))
+      .mockResolvedValueOnce(reply(201, { deal_id: "d1", status: "paid_marked", confirmation_id: "c1", settlement_version: 1, method: "Wise", amount_cents: 60000, statement_total_cents: 75000, marked_at: "2026-12-05T10:00:00.000Z" }))
+      .mockResolvedValueOnce(reply(200, { deal_id: "d1", status: "completed" }));
+    const client = createHandshakeClient("d1", send);
+    await client.load();
+    const marked = await client.markPaid({ amount_cents: 60000, method: "Wise", reference: "TRF-1" });
+    expect(marked).toMatchObject({ ok: true, data: { status: "paid_marked", payment: { amount_cents: 60000, statement_total_cents: 75000, method: "Wise", marked_at: "2026-12-05T10:00:00.000Z" } } });
+    const acknowledged = await client.acknowledge();
+    expect(acknowledged).toMatchObject({ ok: true, data: { status: "completed" } });
+    expect(call(send, 1)[0]).toBe("/api/v1/deals/d1/statement/mark-paid");
+    expect(call(send, 1)[1].body).toBe('{"amount_cents":60000,"method":"Wise","reference":"TRF-1"}');
+    expect(call(send, 2)[0]).toBe("/api/v1/deals/d1/acknowledge");
+    expect(call(send, 2)[1].body).toBeUndefined();
+    expect(key(send, 1)).toBeTruthy();
+    expect(key(send, 2)).toBeTruthy();
   });
 
-  it("keeps one key across a lost reply, so a retry never marks a second payment, and a new key after an answer", async () => {
-    const send = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(reply(500, null)).mockResolvedValue(reply(200, read));
-    const client = createHandshakeClient("d", send);
-    const input = { amount_cents: 1, method: "bank" as const, reference: "r" };
-    expect(await client.markPaid(input)).toEqual({ ok: false, reason: "network" });
-    expect(await client.markPaid(input)).toEqual({ ok: false, reason: "error" });
-    await client.markPaid(input);
-    expect(key(send, 0)).toBe(key(send, 1));
-    expect(key(send, 2)).not.toBe(key(send, 1));
+  it("sends only the documented dispute fields", async () => {
+    const send = vi.fn().mockResolvedValueOnce(reply(200, read)).mockResolvedValueOnce(reply(200, { deal_id: "d1", status: "disputed" }));
+    const client = createHandshakeClient("d1", send);
+    await client.load();
+    const result = await client.dispute({ reason: "wrong_amount", note: "It differs." });
+    expect(result).toMatchObject({ ok: true, data: { status: "disputed" } });
+    expect(call(send, 1)[0]).toBe("/api/v1/deals/d1/dispute");
+    expect(call(send, 1)[1].body).toBe('{"reason":"wrong_amount","note":"It differs."}');
   });
 
-  it("maps each refusal to a reason", async () => {
-    const act = (status: number, body: unknown) => createHandshakeClient("d", vi.fn(async () => reply(status, body))).acknowledge(1);
-    expect(await act(401, { error: { code: "unauthorized" } })).toEqual({ ok: false, reason: "expired" });
-    expect(await act(403, { error: { code: "forbidden" } })).toEqual({ ok: false, reason: "permission" });
-    expect(await act(409, { error: { code: "state_conflict" } })).toEqual({ ok: false, reason: "changed" });
-    expect(await act(422, { error: { code: "validation_failed", details: [{ field: "reference", rule: "x", message: "m" }] } })).toEqual({ ok: false, reason: "invalid", fields: ["reference"] });
-    expect(await act(429, { error: { code: "rate_limited" } })).toEqual({ ok: false, reason: "error" });
-    expect(await act(200, { nope: true })).toEqual({ ok: false, reason: "error" });
+  it("retains the action key after a lost response and renews it after a server answer", async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce(reply(200, read))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(reply(429, { error: { code: "rate_limited" } }, { "Retry-After": "45" }))
+      .mockResolvedValueOnce(reply(200, { deal_id: "d1", status: "disputed" }));
+    const client = createHandshakeClient("d1", send);
+    await client.load();
+    const input = { reason: "other" as const, note: null };
+    expect(await client.dispute(input)).toEqual({ ok: false, reason: "network" });
+    expect(await client.dispute(input)).toEqual({ ok: false, reason: "rate_limited", retryAfter: "45" });
+    expect(key(send, 1)).toBe(key(send, 2));
+    expect(await client.dispute(input)).toMatchObject({ ok: true, data: { status: "disputed" } });
+    expect(key(send, 3)).not.toBe(key(send, 2));
+  });
+
+  it("keeps 409 allowed[], 422 field errors, 429 Retry-After, and identical 404 as distinct outcomes", async () => {
+    const loadThen = (replyStatus: number, body: unknown, headers?: HeadersInit) => {
+      const send = vi.fn().mockResolvedValueOnce(reply(200, read)).mockResolvedValueOnce(reply(replyStatus, body, headers));
+      const client = createHandshakeClient("d1", send);
+      return client.load().then(() => client.acknowledge());
+    };
+    expect(await loadThen(409, { error: { code: "state_conflict" }, allowed: [] })).toEqual({ ok: false, reason: "changed", allowed: [] });
+    expect(await loadThen(422, { error: { code: "validation_error", details: [{ field: "reference", rule: "min", message: "Enter a reference." }] } })).toMatchObject({ ok: false, reason: "invalid", fields: ["reference"], errors: [{ field: "reference", message: "Enter a reference." }] });
+    expect(await loadThen(429, { error: { code: "rate_limited" } }, { "Retry-After": "30" })).toEqual({ ok: false, reason: "rate_limited", retryAfter: "30" });
+    expect(await loadThen(404, { error: { code: "not_found" } })).toEqual({ ok: false, reason: "permission" });
+  });
+});
+
+describe("receipt availability gate", () => {
+  it("accepts only an issued receipt with an allowed resolution and treats 404 as unavailable", async () => {
+    const issued = { id: "5b2a1969-17d8-4c36-b2a2-f7a4df944bc8", status: "issued", payload: { resolution: "acknowledged" } };
+    expect(await createHandshakeClient("d", vi.fn(async () => reply(200, issued))).hasReceipt()).toBe("available");
+    const creatorResolved = { ...issued, payload: { resolution: "dispute_resolved_by_creator" } };
+    expect(await createHandshakeClient("d", vi.fn(async () => reply(200, creatorResolved))).hasReceipt()).toBe("available");
+    expect(await createHandshakeClient("d", vi.fn(async () => reply(404, { error: { code: "not_found" } }))).hasReceipt()).toBe("none");
+    expect(await createHandshakeClient("d", vi.fn(async () => reply(200, { ...issued, status: "withdrawn" }))).hasReceipt()).toBe("error");
   });
 });
